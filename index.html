@@ -259,7 +259,7 @@ html[data-theme="light"] .pgload{background:rgba(255,255,255,.55)}
 @keyframes pgs{to{transform:rotate(360deg)}}
 /* floating */
 .help{position:fixed;right:14px;bottom:16px;z-index:25;background:#0e1730;border:1px solid var(--line);border-radius:999px;padding:11px 16px;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.45);display:flex;gap:8px;align-items:center}
-.help{width:56px;height:56px;padding:0;justify-content:center;background:#25D366;border:0;color:#fff}
+.help{width:56px;height:56px;padding:0;justify-content:center;background:linear-gradient(135deg,#8b3dff,#a566ff);border:0;color:#fff}
 .help svg{width:30px;height:30px;display:block}
 .toast{position:fixed;left:14px;bottom:70px;z-index:26;max-width:290px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .toast b{display:block;font-size:13px}
@@ -391,6 +391,7 @@ html[data-theme="light"] .kbox code{color:#15803d}
 @keyframes spn{to{transform:rotate(360deg)}}
 .pay b{display:block;font-size:14px}
 .pay small{color:var(--muted);font-size:11px}
+.pay .qlogo{margin-left:auto;height:26px;width:auto;flex:none;opacity:.95}
 .doc{color:var(--muted);font-size:14px}
 .doc ol{padding-left:18px;display:grid;gap:6px}
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(7,4,15,.96);border-top:1px solid var(--line)}
@@ -454,6 +455,18 @@ html[data-theme="light"] .kbox code{color:#15803d}
 
 /* halaman menu */
 .pg{padding-bottom:60px}
+.legal{color:var(--muted);font-size:13px;line-height:1.7;margin:14px 2px 0}
+.legal a,.hlp a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.hlp h3{font-size:20px;font-weight:800;margin:0 0 8px;letter-spacing:-.01em}
+.hlp h4{font-size:14px;font-weight:800;margin:16px 0 6px}
+.hlp p,.hlp li{color:var(--muted);font-size:14px;line-height:1.7}
+.hlp ul,.hlp ol{padding-left:20px;margin:6px 0;display:grid;gap:4px}
+.hlp b{color:var(--text)}
+.hlp section{scroll-margin-top:84px}
+.hlp details{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:8px}
+.hlp summary{font-weight:700;font-size:14px;cursor:pointer;color:var(--text)}
+.hlp details[open] summary{margin-bottom:8px}
+.hlp .sum{background:rgba(139,61,245,.1);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
 .pgh{font-size:26px;font-weight:800;margin-top:20px;letter-spacing:-.02em}
 .mut{color:var(--muted);font-size:13px;margin:6px 0 0}
 .pgcard{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:14px}
@@ -611,7 +624,7 @@ html[data-theme="light"] .kbox code{color:#15803d}
     <div class="wrap">
       <div class="logo" id="logo">A</div>
       <div class="brand" id="brand"></div>
-      <div class="hr"><button class="icon-btn" id="menuBtn" aria-label="Buka menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg></button></div>
+      <div class="hr"><button class="icon-btn" id="chatBtn" aria-label="Buka chat" onclick="location.href='chat.html'"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.5-4.6A8 8 0 1 1 21 12z"/><circle cx="9" cy="12" r=".8" fill="currentColor"/><circle cx="13" cy="12" r=".8" fill="currentColor"/><circle cx="17" cy="12" r=".8" fill="currentColor"/></svg></button><button class="icon-btn" id="menuBtn" aria-label="Buka menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg></button></div>
     </div>
   </header>
 
@@ -650,7 +663,7 @@ html[data-theme="light"] .kbox code{color:#15803d}
         <a id="soCh" href="#" target="_blank" rel="noopener" aria-label="Saluran">CH</a>
       </div>
       <div class="cols">
-        <div><h4>Informasi</h4><a href="#" data-info="how">Cara Beli</a><a href="#" data-info="faq">Bantuan / FAQ</a><a href="#" data-info="terms">Syarat Ketentuan</a><a href="#" data-info="privacy">Kebijakan Privasi</a></div>
+        <div><h4>Informasi</h4><a href="#" data-info="how">Cara Beli</a><a href="?halaman=faq" data-info="faq">Bantuan / FAQ</a><a href="?halaman=syarat" data-info="terms">Syarat Ketentuan</a><a href="?halaman=garansi" data-info="warranty">Kebijakan Garansi</a><a href="?halaman=privasi" data-info="privacy">Kebijakan Privasi</a></div>
         <div><h4>Layanan</h4><a href="#popSec">Produk Populer</a></div>
       </div>
       <div id="strips"></div>
@@ -659,7 +672,7 @@ html[data-theme="light"] .kbox code{color:#15803d}
     <div class="live" role="status"><i aria-hidden="true"></i><span>Toko online · sistem aktif</span></div>
   </footer>
 
-  <a class="help" id="help" href="#" target="_blank" rel="noopener" aria-label="Chat WhatsApp admin" title="Butuh bantuan? Chat WhatsApp"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16.04 3C8.84 3 3 8.83 3 16.02c0 2.3.6 4.54 1.74 6.52L3 29l6.6-1.73a13 13 0 0 0 6.44 1.64h.01C23.24 28.91 29 23.2 29 16.02 29 8.83 23.24 3 16.04 3zm0 23.7h-.01a10.7 10.7 0 0 1-5.45-1.49l-.39-.23-3.92 1.03 1.05-3.82-.25-.4a10.65 10.65 0 0 1-1.64-5.7c0-5.9 4.8-10.7 10.7-10.7 2.86 0 5.54 1.11 7.56 3.13a10.6 10.6 0 0 1 3.13 7.57c0 5.9-4.8 10.6-10.74 10.6zm5.87-8c-.32-.16-1.9-.94-2.2-1.05-.29-.11-.5-.16-.72.16-.21.32-.83 1.05-1.02 1.26-.19.21-.37.24-.7.08-.32-.16-1.36-.5-2.59-1.6-.96-.85-1.6-1.9-1.79-2.22-.19-.32-.02-.5.14-.66.15-.14.32-.37.48-.56.16-.19.21-.32.32-.54.11-.21.05-.4-.03-.56-.08-.16-.72-1.74-.99-2.38-.26-.62-.52-.54-.72-.55h-.61c-.21 0-.56.08-.85.4-.29.32-1.12 1.09-1.12 2.66s1.15 3.09 1.31 3.3c.16.21 2.26 3.45 5.47 4.84.76.33 1.36.53 1.82.68.77.24 1.46.21 2.01.13.61-.09 1.9-.78 2.17-1.53.27-.75.27-1.4.19-1.53-.08-.13-.29-.21-.61-.37z"/></svg></a>
+  <a class="help" id="help" href="chat.html" aria-label="Buka chat AL-STORE" title="Buka chat AL-STORE"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.5-4.6A8 8 0 1 1 21 12z"/><circle cx="9" cy="12" r=".8" fill="currentColor"/><circle cx="13" cy="12" r=".8" fill="currentColor"/><circle cx="17" cy="12" r=".8" fill="currentColor"/></svg></a>
   <div class="toast" id="toast" hidden></div>
 </div>
 
@@ -686,9 +699,10 @@ html[data-theme="light"] .kbox code{color:#15803d}
       </div>
       <div class="panel">
         <h4><em>2</em>Metode pembayaran</h4>
-        <button class="pay" data-m="QRIS" aria-pressed="true"><span class="r"></span><span><b>QRIS</b><small>Scan lewat e-wallet atau m-banking</small></span></button>
+        <button class="pay" data-m="QRIS" aria-pressed="true"><span class="r"></span><span><b>QRIS</b><small>Proses paling lambat 1-3 menit</small></span><img class="qlogo" alt="QRIS" src="data:image/png;base64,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"></button>
         <button class="pay" data-m="Saldo" aria-pressed="false"><span class="r"></span><span><b>Saldo</b><small>Bayar pakai saldo</small></span></button>
         <div class="err" id="err" role="alert"></div>
+        <p class="legal">Dengan membeli, kamu menyetujui <a href="?halaman=syarat" data-help="syarat">Syarat &amp; Ketentuan</a> dan <a href="?halaman=garansi" data-help="garansi">Kebijakan Garansi</a>. Ada pertanyaan? Cek <a href="?halaman=faq" data-help="faq">FAQ</a>.</p>
       </div>
     </div>
   </main>
@@ -874,7 +888,7 @@ function applyShop(){
     const md = document.querySelector('meta[name="description"]'); if(md) md.content = CONFIG.about; }
   { const lg = $("logo"); if(sh.logo) lg.innerHTML = `<img src="${esc(sh.logo)}" alt="">`; else lg.textContent = (CONFIG.brandA[0] || "A").toUpperCase(); }
   $("aboutText").textContent = CONFIG.about;
-  ["help","soWa","mWa"].forEach(i => $(i).href = waLink());
+  ["soWa","mWa"].forEach(i => $(i).href = waLink());
   const dead = u => !u || /\/username/i.test(u);
   [[["soTg"], CONFIG.telegram], [["soCh"], CONFIG.channel]].forEach(([ids, url]) => ids.forEach(i => { $(i).href = url; $(i).style.display = dead(url) ? "none" : ""; }));
 }
@@ -890,7 +904,13 @@ $("howBtn").addEventListener("click", () => {
   const u = String((DB.shop && DB.shop.howUrl) || "").trim();
   if(/^https:\/\//i.test(u)) window.open(u, "_blank", "noopener"); else showInfo("how");
 });
-document.addEventListener("click", e => { const a = e.target.closest("[data-info]"); if(a){ e.preventDefault(); showInfo(a.dataset.info); } });
+const HELP_OF = {faq:"faq", terms:"syarat", warranty:"garansi", privacy:"privasi"};
+document.addEventListener("click", e => {
+  const h = e.target.closest("[data-help]"); if(h){ e.preventDefault(); showPage("help", h.dataset.help); return; }
+  const a = e.target.closest("[data-info]"); if(!a) return;
+  e.preventDefault();
+  if(HELP_OF[a.dataset.info]) showPage("help", HELP_OF[a.dataset.info]); else showInfo(a.dataset.info);
+});
 
 /* ---------- tiles / cards ---------- */
 function tile(p){
@@ -1137,6 +1157,16 @@ function loginOk(acc){ runLoad(() => {
   closeAll(); syncPay(); dripBalLoad(true); flash("Login berhasil. Halo, " + USER.name + "!");
   if(PENDING_SLUG){ const h = PENDING_SLUG; PENDING_SLUG = ""; openBySlug(h); } else openDrawer();
 }); }
+function cloudMail(m){ return String(m).toLowerCase().replace("@", "_at_") + "@member.alstore.chat"; }
+async function cloudAuthEmail(mail, pw, name){
+  if(!cloudOn()) return; const sb = await cloudClient(); if(!sb) return;
+  try{
+    const em = cloudMail(mail);
+    let r = await sb.auth.signInWithPassword({email: em, password: pw});
+    if(r.error) r = await sb.auth.signUp({email: em, password: pw, options: {data: {name: name, real_email: mail}}});
+    if(r.error) console.warn("Supabase akun:", r.error.message);
+  }catch(_){}
+}
 async function doLogin(){
   const err = $("lgErr"), reg = LG_MODE === "register";
   const name = reg ? $("lgName").value.trim() : "", mail = $("lgMail").value.trim().toLowerCase(), pw = $("lgPass").value;
@@ -1150,11 +1180,13 @@ async function doLogin(){
     const salt = Math.random().toString(36).slice(2) + Date.now().toString(36);
     accs[mail] = {name, email: mail, salt, hash: await hashPw(pw, salt)};
     lsSet("alstore_accounts", accs);
+    await cloudAuthEmail(mail, pw, name);
     loginOk(accs[mail]);
   } else {
     const a = accs[mail];
     if(!a){ err.textContent = "Email belum terdaftar. Silakan daftar dulu."; return; }
     if(await hashPw(pw, a.salt) !== a.hash){ err.textContent = "Sandi salah."; return; }
+    await cloudAuthEmail(mail, pw, a.name);
     loginOk(a);
   }
 }
@@ -1242,8 +1274,8 @@ const PRODUCT_PATHS = false;   // true: /produk/nama-produk (butuh route Worker)
 let ROUTING = false;
 function brandName(){ return [CONFIG.brandA, CONFIG.brandB].filter(Boolean).join(""); }
 /* link per halaman: ?produk=slug | ?halaman=deposit|riwayat|lacak|leaderboard|cek-id|status-like|cara-beli|faq|syarat|privasi */
-const PAGE_SLUGS = {"admin-leaderboard":["adminlb","a",1], "admin-markup":["adminmarkup","a",1], "admin-drip":["admindrip","a",1], "admin-teks-berjalan":["adminticker","a",1], "admin-platform":["adminplat","a",1], "admin-banner":["adminbanner","a",1], "admin-saldo":["adminsaldo","a",1], "admin-produk-ppob":["adminppc","a",1], admin:["admin","a",1], "admin-panduan":["adminguide","a",1], panduan:["guide","a",1], "riwayat-key":["keys","a",1], pesanan:["order","a",0], deposit:["deposit","a",1], riwayat:["orders","a",1], lacak:["orders","b",1], leaderboard:["lb","a",0], "cek-id":["like","a",1], "status-like":["like","b",1], ppob:["ppob","a",1], "riwayat-ppob":["ppob","b",1]};
-const INFO_SLUGS = {"cara-beli":"how", faq:"faq", syarat:"terms", privasi:"privacy"};
+const PAGE_SLUGS = {"admin-leaderboard":["adminlb","a",1], "admin-markup":["adminmarkup","a",1], "admin-drip":["admindrip","a",1], "admin-teks-berjalan":["adminticker","a",1], "admin-platform":["adminplat","a",1], "admin-banner":["adminbanner","a",1], "admin-saldo":["adminsaldo","a",1], "admin-produk-ppob":["adminppc","a",1], admin:["admin","a",1], "admin-panduan":["adminguide","a",1], panduan:["guide","a",1], "riwayat-key":["keys","a",1], pesanan:["order","a",0], deposit:["deposit","a",1], riwayat:["orders","a",1], lacak:["orders","b",1], leaderboard:["lb","a",0], "cek-id":["like","a",1], "status-like":["like","b",1], ppob:["ppob","a",1], "riwayat-ppob":["ppob","b",1], faq:["help","faq",0], syarat:["help","syarat",0], garansi:["help","garansi",0], privasi:["help","privasi",0]};
+const INFO_SLUGS = {"cara-beli":"how"};
 const slugOfPage = (n, t) => Object.keys(PAGE_SLUGS).find(k => PAGE_SLUGS[k][0] === n && PAGE_SLUGS[k][1] === (t || "a")) || "";
 const slugOfInfo = k => Object.keys(INFO_SLUGS).find(x => INFO_SLUGS[x] === k) || "";
 let PENDING_SLUG = "";
@@ -1392,6 +1424,15 @@ function updTotal(){
   $("tl").textContent = `Total (${S.qty} item)`;
   $("tt").textContent = rp(total);
   refreshPay(total);
+  /* produk maintenance / stok habis: metode bayar abu-abu & tidak bisa ditekan, bar Beli Sekarang disembunyikan */
+  const offAll = !!dripOff(prod());
+  document.querySelectorAll(".pay").forEach(b => {
+    if(offAll){ b.disabled = true; b.classList.remove("nsf"); b.setAttribute("aria-disabled", "true"); b.setAttribute("aria-pressed", "false"); b.style.filter = "grayscale(1)"; }
+    else { b.style.filter = ""; if(b.dataset.m === "QRIS") b.disabled = false; }
+  });
+  if(!offAll){ const q = document.querySelector('.pay[data-m="QRIS"]'); if(q && S.pay === "QRIS") q.setAttribute("aria-pressed", "true"); }
+  const bar = document.querySelector(".bar"); if(bar) bar.style.display = offAll ? "none" : "";
+  const mw = document.querySelector("#productView main.wrap"); if(mw) mw.style.paddingBottom = offAll ? "24px" : "110px";
   return total;
 }
 
@@ -1433,6 +1474,7 @@ function orderMsg(o){
     "\nProduk: " + o.name + "\nPaket: " + o.pkg + " x" + o.qty + "\nTotal: " + rp(o.total) + "\nMetode bayar: " + o.method + (keysOf(o).length ? "\nKey: " + keysOf(o).join(", ") : "");
 }
 $("buy").onclick = () => {
+  if(dripOff(prod())) return;
   { const p0 = prod(), k0 = p0.packages[S.pkg]; if(p0.drip){ if(!k0 || k0[3] !== "ready"){ flash("Paket ini sedang tidak tersedia."); return; } if(!CONFIG.dripBuy){ flash("Pembelian produk ini segera dibuka."); return; } } }
   const name = (USER && USER.name) || S.guest || "Tamu";
   if(!USER && S.pay === "Saldo") S.pay = "QRIS";
@@ -1831,9 +1873,70 @@ function showPage(name, tab, extra){
 }
 function leavePage(){ clearInterval(cdTimer); showHome(); }
 function seg(a, b){ return `<div class="seg2" role="group"><button type="button" data-act="tab" data-t="a" aria-pressed="${PG.tab==="a"}">${a}</button><button type="button" data-act="tab" data-t="b" aria-pressed="${PG.tab==="b"}">${b}</button></div>`; }
+
+const RESET_BOT = "https://t.me/Dripclient_resetbot";   /* ‼️ 𝐃ʀɪᴩᴄʟɪᴇɴᴛ 𝐊ᴇʏ 𝐑ᴇꜱᴇᴛ 𝐁ᴏᴛ ‼️ */
+function helpHTML(){
+  const B = esc(brandName()), wa = waLink("Halo admin, saya butuh bantuan."), upd = "29 November 2026";
+  const q = (t, a) => `<details><summary>${t}</summary>${a}</details>`;
+  return `<div class="hlp">
+  <h2 class="pgh">Pusat Bantuan</h2>
+  <p class="mut">Jawaban cepat seputar pembelian, key, garansi, dan privasi. Terakhir diperbarui ${upd}.</p>
+  <div class="pgcard"><a href="${wa}" target="_blank" rel="noopener" style="text-decoration:none;color:var(--text)"><b>WhatsApp Admin</b><small>Komplain, klaim garansi, bantuan pesanan</small></a></div>
+  <div class="pgcard"><a href="${RESET_BOT}" target="_blank" rel="noopener" style="text-decoration:none;color:var(--text)"><b>Reset Key</b><small>Bot reset (produk tertentu)</small></a></div>
+  <div class="pills2" role="group" style="margin-top:14px">${[["faq","FAQ"],["syarat","Syarat &amp; Ketentuan"],["garansi","Garansi"],["privasi","Privasi"]].map(([k,l]) => `<button type="button" data-act="tab" data-t="${k}" aria-pressed="${PG.tab===k}">${l}</button>`).join("")}</div>
+
+  <section id="help-faq" class="pgcard"><h3>FAQ</h3><p>Ketuk pertanyaan untuk melihat jawabannya.</p>
+    <h4>Pembelian &amp; pembayaran</h4>
+    ${q("Bagaimana cara membeli?", `<ol><li>Buka halaman utama, pilih produk, lalu tekan <b>Beli</b>.</li><li>Pilih paket dan jumlah (maksimal 10 per transaksi), lalu pilih metode pembayaran.</li><li>Tekan <b>Beli Sekarang</b>, cek ringkasan, lalu konfirmasi pesanan.</li><li>Setelah pembayaran terkonfirmasi, pesananmu diproses otomatis.</li></ol>`)}
+    ${q("Metode pembayaran apa saja yang tersedia?", `<p><b>QRIS</b> (bisa dibayar dari e-wallet atau m-banking yang mendukung QRIS) dan <b>Saldo</b> (untuk akun yang sudah login dan punya saldo). Proses QRIS paling lambat 1-3 menit.</p>`)}
+    ${q("Sudah bayar, tapi pesanan belum masuk. Bagaimana?", `<p>Tunggu sampai 3 menit dan jangan menutup halaman. Jika lebih dari 10 menit belum ada, hubungi admin dan kirim <b>ID pesanan</b> (berawalan ALS-) beserta bukti pembayaran.</p>`)}
+    ${q("Saya lupa menyimpan key / halaman tertutup.", `<p>Buka <b>Pesanan Saya</b> di halaman utama. Kalau masih belum ketemu, hubungi admin dengan ID pesananmu. Sebaiknya simpan key begitu muncul.</p>`)}
+    ${q("Apakah harus daftar akun untuk membeli?", `<p>Tidak wajib. Akun dibutuhkan untuk membayar dengan saldo dan deposit.</p>`)}
+    <h4>Produk &amp; pemakaian</h4>
+    ${q("Key saya tidak bisa dipakai atau muncul error.", `<ul><li>Salin ulang key secara lengkap, tanpa spasi di awal atau akhir.</li><li>Pastikan versi aplikasi, perangkat, dan paket sesuai.</li></ul><p>Kalau masih gagal, ajukan klaim sesuai <a href="?halaman=garansi" data-help="garansi">Kebijakan Garansi</a>.</p>`)}
+    ${q("Bagaimana cara reset key atau ganti perangkat?", `<p>Untuk produk yang mendukung, gunakan bot <a href="${RESET_BOT}" target="_blank" rel="noopener">Reset Key</a> di Telegram. Jika produkmu tidak didukung bot, tanyakan ke admin.</p>`)}
+    ${q("Apakah akun game saya aman dari banned?", `<p>Kami <b>tidak dapat menjamin</b>. Penggunaan cheat atau mod dapat melanggar ketentuan game, dan semua risiko ada pada pengguna. Lihat <a href="?halaman=syarat" data-help="syarat">Syarat &amp; Ketentuan</a>.</p>`)}
+    <p class="mut" style="margin-top:12px">Tidak ada yang cocok? <a href="${wa}" target="_blank" rel="noopener">Tanya admin</a>.</p>
+  </section>
+
+  <section id="help-syarat" class="pgcard"><h3>Syarat &amp; Ketentuan</h3>
+    <p>Dengan membeli atau membuat akun di ${B}, kamu dianggap telah membaca dan menyetujui ketentuan berikut.</p>
+    <h4>1. Produk</h4><p>${B} menjual key lisensi digital untuk aplikasi, panel, dan mod game pihak ketiga. Produk berupa barang digital, dikirim otomatis setelah pembayaran terkonfirmasi. Tidak ada pengiriman fisik.</p>
+    <h4>2. Risiko penggunaan</h4><p>Penggunaan cheat atau mod dapat melanggar ketentuan penyedia game dan berisiko membuat akun dibatasi atau diblokir. Pembeli memakai produk atas kemauan dan risiko sendiri. ${B} tidak menjamin akun bebas dari sanksi dan tidak bertanggung jawab atas kehilangan akun, item, atau progres game.</p>
+    <h4>3. Pemesanan dan pembayaran</h4><ul><li>Harga yang berlaku adalah harga yang tampil saat pesanan dibuat. Harga dan promo dapat berubah sewaktu-waktu.</li><li>Pembeli wajib memastikan paket, durasi, dan perangkat sesuai sebelum membayar.</li><li>Maksimal 10 item per transaksi.</li></ul>
+    <h4>4. Pengiriman key</h4><p>Key tampil di halaman setelah pembayaran terkonfirmasi. Key juga bisa diambil lewat Pesanan Saya atau dengan ID pesanan melalui admin.</p>
+    <h4>5. Penggunaan yang dilarang</h4><ul><li>Membagikan, menjual ulang, atau menyebarkan key tanpa izin (kecuali reseller resmi).</li><li>Menyalahgunakan sistem: bot, eksploitasi celah, transaksi palsu, atau chargeback curang.</li><li>Menyerang atau mengganggu layanan dan pengguna lain.</li></ul><p>Pelanggaran dapat berakibat key dinonaktifkan, akun ditangguhkan, dan saldo ditahan tanpa penggantian.</p>
+    <h4>6. Akun dan saldo</h4><p>Kamu bertanggung jawab menjaga kerahasiaan password akunmu. Saldo hanya dapat dipakai untuk pembelian di ${B} dan tidak dapat diuangkan, kecuali ditentukan lain oleh admin.</p>
+    <h4>7. Perubahan layanan</h4><p>Kami dapat mengubah, menunda, atau menghentikan produk atau fitur sewaktu-waktu. Ketentuan ini dapat diperbarui, dan versi terbaru selalu ada di halaman ini.</p>
+  </section>
+
+  <section id="help-garansi" class="pgcard"><h3>Kebijakan Garansi</h3>
+    <p>Garansi berlaku untuk kendala dari sisi key atau layanan kami, bukan untuk risiko penggunaan.</p>
+    <div class="sum"><b>Ringkasnya:</b> key yang gagal terbit atau tidak dapat diaktifkan karena kesalahan dari kami akan <b>diganti atau dikembalikan dananya</b>, bila klaim diajukan maksimal <b>24 jam</b> setelah pembelian.</div>
+    <h4>Yang dijamin</h4><ul><li><b>Key tidak terbit.</b> Pembayaran sudah masuk tetapi key tidak diterima.</li><li><b>Key tidak valid sejak awal.</b> Key ditolak saat pertama kali diaktifkan padahal sudah dimasukkan dengan benar.</li><li><b>Stok habis setelah pembayaran.</b> Kamu bisa memilih key pengganti atau pengembalian dana.</li><li><b>Pembayaran ganda.</b> Dikembalikan atau dijadikan saldo.</li></ul>
+    <h4>Yang tidak termasuk garansi</h4><ul><li>Akun game terkena banned, dibatasi, atau kehilangan item dan progres.</li><li>Salah memilih produk, paket, durasi, atau perangkat.</li><li>Key yang sudah aktif dan terpakai, atau dibagikan ke pihak lain.</li><li>Kendala akibat perangkat, versi aplikasi, jaringan, atau pembaruan game, selama key sendiri berfungsi.</li><li>Penyalahgunaan yang melanggar <a href="?halaman=syarat" data-help="syarat">Syarat &amp; Ketentuan</a>.</li><li>Perubahan pikiran setelah key diterima.</li></ul>
+    <h4>Cara mengajukan klaim</h4><ol><li>Hubungi admin lewat <a href="${wa}" target="_blank" rel="noopener">WhatsApp</a>.</li><li>Sertakan <b>ID pesanan</b>, nama produk dan paket, bukti pembayaran, serta screenshot atau video kendala.</li><li>Admin memeriksa klaim. Jika disetujui, penggantian key atau pengembalian dana diproses setelah verifikasi.</li></ol>
+    <p>Klaim yang diajukan setelah jangka waktu di atas, atau tanpa data pendukung, dapat ditolak.</p>
+  </section>
+
+  <section id="help-privasi" class="pgcard"><h3>Kebijakan Privasi</h3>
+    <p>Data apa yang kami simpan dan untuk apa.</p>
+    <h4>Data yang kami kumpulkan</h4><ul><li>Nama dan data kontak yang kamu isi saat membeli.</li><li>Email dan akun Google jika kamu login, beserta saldo dan riwayat transaksi.</li><li>Data pesanan: produk, jumlah, nominal, status pembayaran, dan key yang diterbitkan.</li><li>Data teknis dasar untuk keamanan dan pencegahan penyalahgunaan.</li></ul>
+    <h4>Untuk apa data dipakai</h4><ul><li>Memproses pesanan dan mengirim key.</li><li>Memberikan bantuan, memeriksa klaim garansi, dan mencegah penipuan.</li></ul>
+    <h4>Dibagikan ke siapa</h4><p>Kami tidak menjual data pribadi. Data hanya diteruskan seperlunya ke penyedia layanan yang membantu operasional (misalnya penyedia pembayaran QRIS), serta ke pihak berwenang jika diwajibkan hukum.</p>
+    <h4>Penyimpanan dan hak kamu</h4><p>Data disimpan selama diperlukan untuk operasional, pembukuan, dan penanganan klaim. Kamu dapat meminta koreksi atau penghapusan data akun dengan menghubungi admin.</p>
+  </section>
+  <p class="mut" style="text-align:center;margin:18px 0"><a href="${wa}" target="_blank" rel="noopener">Masih butuh bantuan? Hubungi admin</a></p>
+  </div>`;
+}
 function renderPage(){
   const n = PG.name, body = $("pgBody");
-  if(n === "deposit"){
+  if(n === "help"){
+    $("pgTitle").textContent = "Pusat Bantuan";
+    body.innerHTML = helpHTML();
+    const sec = document.getElementById("help-" + PG.tab);
+    if(sec && !ROUTING) setTimeout(() => { try{ const y = sec.getBoundingClientRect().top + window.scrollY - 76; window.scrollTo({top: PG.tab === "faq" ? 0 : y, behavior: "instant"}); }catch(_){} }, 0);
+  } else if(n === "deposit"){
     $("pgTitle").textContent = "Isi Saldo";
     body.innerHTML = `<div class="pgcard row2"><div><small>${dripSaldoOn() ? "Saldo Drip" : "Saldo kamu"}</small><div class="big" id="depSaldo">${rp(getSaldo())}</div></div><span class="wic">${IC.wallet}</span></div>
       <div class="pgcard"><label class="lb" for="depIn">Nominal deposit (Rupiah)</label>
