@@ -97,6 +97,26 @@ button,input{font:inherit;color:inherit}
 .vl{position:absolute;top:max(18px,env(safe-area-inset-top));left:14px;font-size:13px;color:#ddd;z-index:2}
 .m.sys{align-self:center;max-width:92%;background:#ff4d6d1f;border:1px solid #ff4d6d55;color:#ffc4cf;font-size:12.5px;text-align:center;border-radius:12px;padding:6px 12px}
 .bar.off{opacity:.45;pointer-events:none}
+/* daftar chat ala WhatsApp */
+.rb{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.r1,.r2{display:flex;align-items:center;gap:8px;min-width:0}
+.r1 b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
+.tm{font-size:12px;color:var(--mut);flex:none}
+.tm.un{color:var(--pu2);font-weight:700}
+.pv{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;color:var(--mut)}
+.pv i{font-style:normal;color:var(--tx);opacity:.85}
+.mi{flex:none;font-size:13px;opacity:.7}
+.bd{flex:none;min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:linear-gradient(135deg,var(--pu),var(--pu2));color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center}
+.bd.mu{background:var(--line);color:var(--mut)}
+/* notifikasi dalam chat */
+#nt{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;width:calc(100% - 20px);max-width:520px;transform:translate(-50%,-160%);z-index:40;background:var(--sf2);border:1px solid var(--pu);border-radius:16px;padding:10px 14px;box-shadow:0 8px 28px #000b;transition:transform .28s ease;cursor:pointer;display:flex;gap:12px;align-items:center}
+#nt.on{transform:translate(-50%,0)}
+#nt .av{width:38px;height:38px}
+#nt .nx{min-width:0;display:flex;flex-direction:column}
+#nt .nx b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#nt .nx span{font-size:13.5px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tt{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#000c;border:1px solid var(--line);color:var(--tx);padding:8px 16px;border-radius:20px;font-size:13px;z-index:50;opacity:0;pointer-events:none;transition:opacity .2s}
+#tt.on{opacity:1}
 </style>
 </head>
 <body>
@@ -124,6 +144,7 @@ button,input{font:inherit;color:inherit}
   <div class="hd">
     <button class="ib" id="bBack">←</button>
     <h1 id="cTitle"></h1>
+    <button class="ib" id="bMute" title="Senyapkan notifikasi">🔔</button>
     <button class="ib" id="bShare" title="Salin link grup">🔗</button>
   </div>
   <div id="msgs"></div>
@@ -150,13 +171,16 @@ button,input{font:inherit;color:inherit}
   <button class="lnk" id="bClose">Tutup</button>
 </div></div>
 
+<div id="nt" role="status" aria-live="polite"></div>
+<div id="tt"></div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SB_URL="https://oktbpyuyveqegukfeydy.supabase.co", SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9rdGJweXV5dmVxZWd1a2ZleWR5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NzcwMDIsImV4cCI6MjExMTM1MzAwMn0.Z4OxloR_WEwTWBUSd9J4nyHMRCVjvql028xGHlWWaU4";
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let me=null, rooms=[], cur=null, chan=null, names={};
+let me=null, rooms=[], cur=null, names={};
 
 function show(v){["vAuth","vList","vChat"].forEach(x=>$(x).classList.toggle("on",x===v))}
 const hhmm=d=>new Date(d).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"});
@@ -202,11 +226,22 @@ async function boot(){
     history.replaceState(null,"",location.pathname);
   }
   await loadRooms();
+  startRealtime();
   open?openRoom(open):show("vList");
 }
 sb.auth.onAuthStateChange((ev)=>{if(ev==="SIGNED_OUT")location.reload()});
 
+/* ---------- pengaturan lokal: senyap & tanda sudah dibaca ---------- */
+const LS={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
+let MUTED=null, READ={};
+const LAST={}, UNREAD={};
+function prefs(){ if(MUTED) return; MUTED=new Set(LS.get("alstore_mute_"+me.id,[])); READ=LS.get("alstore_read_"+me.id,{}); }
+function markRead(rid){ const l=LAST[rid]; READ[rid]=l?l.created_at:new Date().toISOString(); UNREAD[rid]=0; LS.set("alstore_read_"+me.id,READ); }
+function touchLast(rid,m){ LAST[rid]={room_id:rid,user_id:m.user_id,body:m.body,kind:m.kind,once:m.once,created_at:m.created_at}; }
+function toast(t){ const e=$("tt"); e.textContent=t; e.classList.add("on"); clearTimeout(toast.t); toast.t=setTimeout(()=>e.classList.remove("on"),1800); }
+
 async function loadRooms(){
+  prefs();
   const {data}=await sb.from("members").select("room_id,rooms(id,name,code,kind)").eq("user_id",me.id);
   rooms=(data||[]).map(x=>x.rooms).filter(Boolean);
   const dm=rooms.filter(r=>r.kind==="dm");
@@ -214,15 +249,136 @@ async function loadRooms(){
     const {data:ms}=await sb.from("members").select("room_id,chat_profiles(username)").in("room_id",dm.map(r=>r.id)).neq("user_id",me.id);
     (ms||[]).forEach(m=>{const r=rooms.find(x=>x.id===m.room_id); if(r&&m.chat_profiles) r.name=m.chat_profiles.username;});
   }
+  try{ await loadLast(); }catch(e){ console.warn("loadLast",e); }
   renderRooms();
 }
+/* pesan terakhir + jumlah belum dibaca tiap ruang */
+async function loadLast(){
+  if(!rooms.length) return;
+  let rows;
+  const r=await sb.rpc("my_last_messages");
+  if(!r.error) rows=r.data||[];
+  else{
+    rows=[];
+    await Promise.all(rooms.map(async x=>{
+      const {data}=await sb.from("messages").select("room_id,user_id,body,kind,once,created_at").eq("room_id",x.id).order("created_at",{ascending:false}).limit(1);
+      if(data&&data[0]) rows.push(data[0]);
+    }));
+  }
+  rows.forEach(m=>LAST[m.room_id]=m);
+  const miss=[...new Set(rows.map(m=>m.user_id))].filter(u=>!names[u]);
+  if(miss.length){
+    const {data}=await sb.from("chat_profiles").select("id,username").in("id",miss);
+    (data||[]).forEach(p=>names[p.id]=p.username);
+  }
+  let fresh=false;
+  rooms.forEach(x=>{ if(!READ[x.id]){ READ[x.id]=LAST[x.id]?LAST[x.id].created_at:new Date().toISOString(); fresh=true; } });
+  if(fresh) LS.set("alstore_read_"+me.id,READ);
+  const since=new Date(Math.min(...rooms.map(x=>Date.parse(READ[x.id])))).toISOString();
+  const {data:un}=await sb.from("messages").select("room_id,created_at").in("room_id",rooms.map(x=>x.id)).neq("user_id",me.id).neq("kind","system").gt("created_at",since).limit(1000);
+  rooms.forEach(x=>UNREAD[x.id]=0);
+  (un||[]).forEach(m=>{ if(Date.parse(m.created_at)>Date.parse(READ[m.room_id])) UNREAD[m.room_id]++; });
+}
+function pvText(m){
+  if(m.kind==="image") return m.once?"🔒 Foto 1× lihat":"📷 "+(m.body||"Foto");
+  return m.body||"";
+}
+function listTime(iso){
+  const d=new Date(iso), n=new Date(), y=new Date(n.getFullYear(),n.getMonth(),n.getDate()-1);
+  if(d.toDateString()===n.toDateString()) return hhmm(iso);
+  if(d.toDateString()===y.toDateString()) return "Kemarin";
+  return d.toLocaleDateString("id-ID",{day:"2-digit",month:"2-digit",year:"2-digit"});
+}
 function renderRooms(){
-  const gr=rooms.filter(r=>r.kind==="group").sort((a,b)=>(a.code==="alstore"?-1:b.code==="alstore"?1:a.name.localeCompare(b.name)));
-  const dm=rooms.filter(r=>r.kind==="dm").sort((a,b)=>(a.name||"").localeCompare(b.name||""));
-  const row=r=>`<div class="row" data-id="${r.id}"><div class="av">${esc((r.name||"?")[0].toUpperCase())}</div><div><b>${esc(r.name||"Chat")}</b><span class="mut">${r.kind==="group"?"Grup":"Pribadi"}</span></div></div>`;
+  const ts=r=>LAST[r.id]?Date.parse(LAST[r.id].created_at):0;
+  const srt=(a,b)=>(ts(b)-ts(a))||(a.code==="alstore"?-1:b.code==="alstore"?1:(a.name||"").localeCompare(b.name||""));
+  const gr=rooms.filter(r=>r.kind==="group").sort(srt);
+  const dm=rooms.filter(r=>r.kind==="dm").sort(srt);
+  const row=r=>{
+    const l=LAST[r.id], un=UNREAD[r.id]||0, mu=MUTED&&MUTED.has(r.id);
+    let pv='<span class="pv">Belum ada pesan</span>';
+    if(l){
+      const mine=l.user_id===me.id;
+      const who=mine?"Anda: ":(r.kind==="group"?(names[l.user_id]||"?")+": ":"");
+      pv=`<span class="pv">${who?`<i>${esc(who)}</i>`:""}${esc(pvText(l))}</span>`;
+    }
+    return `<div class="row" data-id="${r.id}"><div class="av">${esc((r.name||"?")[0].toUpperCase())}</div><div class="rb">`+
+      `<div class="r1"><b>${esc(r.name||"Chat")}</b>${l?`<span class="tm${un&&!mu?" un":""}">${listTime(l.created_at)}</span>`:""}</div>`+
+      `<div class="r2">${pv}${mu?'<span class="mi">🔕</span>':""}${un?`<span class="bd${mu?" mu":""}">${un>99?"99+":un}</span>`:""}</div></div></div>`;
+  };
   $("rooms").innerHTML=`<div class="sec">Grup</div>${gr.map(row).join("")}`+(dm.length?`<div class="sec">Chat pribadi</div>${dm.map(row).join("")}`:"");
   $("rooms").querySelectorAll(".row").forEach(el=>el.onclick=()=>openRoom(el.dataset.id));
 }
+
+/* ---------- bunyi "ting" ---------- */
+let AC=null, lastTing=0;
+function unlockAudio(){ try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==="suspended") AC.resume(); }catch(_){} }
+["pointerdown","touchend","click","keydown"].forEach(ev=>addEventListener(ev,unlockAudio,{passive:true}));
+function ting(){
+  const now=Date.now(); if(now-lastTing<500) return; lastTing=now;
+  if(!AC) return; if(AC.state==="suspended") AC.resume();
+  const t0=AC.currentTime;
+  [[988,0],[1319,.11]].forEach(([f,d])=>{
+    const o=AC.createOscillator(), h=AC.createOscillator(), g=AC.createGain();
+    o.type="sine"; o.frequency.value=f; h.type="sine"; h.frequency.value=f*2;
+    const g2=AC.createGain(); g2.gain.value=.25; h.connect(g2); g2.connect(g); o.connect(g); g.connect(AC.destination);
+    g.gain.setValueAtTime(.0001,t0+d); g.gain.exponentialRampToValueAtTime(.35,t0+d+.012); g.gain.exponentialRampToValueAtTime(.0001,t0+d+.55);
+    o.start(t0+d); h.start(t0+d); o.stop(t0+d+.6); h.stop(t0+d+.6);
+  });
+}
+
+/* ---------- notifikasi dalam chat ---------- */
+let ntT;
+function hideBanner(){ $("nt").classList.remove("on"); }
+function banner(room,m){
+  const nm=names[m.user_id]||"?";
+  const title=room.kind==="group"?`${nm} · ${room.name||"Grup"}`:nm;
+  $("nt").innerHTML=`<div class="av">${esc(nm[0].toUpperCase())}</div><div class="nx"><b>${esc(title)}</b><span>${esc(pvText(m))}</span></div>`;
+  $("nt").onclick=()=>{ hideBanner(); openRoom(room.id); };
+  $("nt").classList.add("on"); clearTimeout(ntT); ntT=setTimeout(hideBanner,4500);
+}
+
+/* ---------- realtime semua ruang ---------- */
+async function onIncoming(p){
+  const m=p.new; if(!m||!m.room_id) return;
+  let room=rooms.find(r=>r.id===m.room_id);
+  if(!room){ await loadRooms(); room=rooms.find(r=>r.id===m.room_id); if(!room) return; }
+  if(!names[m.user_id]){
+    const {data:pf}=await sb.from("chat_profiles").select("username").eq("id",m.user_id).maybeSingle();
+    names[m.user_id]=pf?pf.username:"?";
+  }
+  const mine=m.user_id===me.id;
+  touchLast(m.room_id,m);
+  const inRoom=!!cur&&cur.id===m.room_id&&$("vChat").classList.contains("on");
+  if(inRoom){
+    const box=$("msgs"), near=box.scrollHeight-box.scrollTop-box.clientHeight<120;
+    addMsg(m); if(near||mine) scrollEnd();
+    markRead(m.room_id);
+  }else if(!mine&&m.kind!=="system"){
+    UNREAD[m.room_id]=(UNREAD[m.room_id]||0)+1;
+  }
+  if($("vList").classList.contains("on")) renderRooms();
+  if(mine||m.kind==="system"||MUTED.has(m.room_id)) return;
+  ting();
+  if(!inRoom&&$("vChat").classList.contains("on")) banner(room,m);
+}
+let chan=null;
+function startRealtime(){
+  if(chan) return;
+  chan=sb.channel("alstore-all")
+    .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},onIncoming)
+    .on("postgres_changes",{event:"UPDATE",schema:"public",table:"messages"},p=>{ if(cur&&p.new&&p.new.room_id===cur.id) updMsg(p.new); })
+    .subscribe();
+}
+
+/* ---------- senyap / bunyikan ---------- */
+function updMute(){ if(!cur) return; const m=MUTED.has(cur.id); $("bMute").textContent=m?"🔕":"🔔"; $("bMute").title=m?"Bunyikan notifikasi":"Senyapkan notifikasi"; }
+$("bMute").onclick=()=>{
+  if(!cur) return;
+  if(MUTED.has(cur.id)){ MUTED.delete(cur.id); toast("Notifikasi chat ini dibunyikan"); ting(); }
+  else{ MUTED.add(cur.id); toast("Chat ini disenyapkan"); }
+  LS.set("alstore_mute_"+me.id,[...MUTED]); updMute();
+};
 
 /* ---------- chat ---------- */
 const COLS="id,user_id,body,created_at,kind,media_id,once,viewed_at";
@@ -243,20 +399,7 @@ async function openRoom(id){
   }
   list.forEach(m=>{if(m.chat_profiles)names[m.user_id]=m.chat_profiles.username; addMsg(m)});
   scrollEnd();
-  if(chan) sb.removeChannel(chan);
-  const flt="room_id=eq."+id;
-  chan=sb.channel("room-"+id)
-  .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:flt},async p=>{
-    const m=p.new;
-    if(!names[m.user_id]){
-      const {data:pf}=await sb.from("chat_profiles").select("username").eq("id",m.user_id).maybeSingle();
-      names[m.user_id]=pf?pf.username:"?";
-    }
-    const near=$("msgs").scrollHeight-$("msgs").scrollTop-$("msgs").clientHeight<120;
-    addMsg(m); if(near||m.user_id===me.id) scrollEnd();
-  })
-  .on("postgres_changes",{event:"UPDATE",schema:"public",table:"messages",filter:flt},p=>updMsg(p.new))
-  .subscribe();
+  markRead(id); updMute(); hideBanner();
 }
 function bodyHTML(m){
   if(m.kind==="system") return esc(m.body);
@@ -375,6 +518,7 @@ $("pvSend").onclick=async()=>{
     reset();
     if(!once) MEDIA[id]=data;
     closePV();
+    touchLast(rid,ms.data);
     if(cur&&cur.id===rid){ addMsg(ms.data); scrollEnd(); }
   }catch(err){
     reset();
@@ -391,11 +535,11 @@ async function send(){
     $("ti").value=body;
     return alert("Gagal kirim: "+error.message);
   }
-  addMsg(data); scrollEnd();
+  touchLast(cur.id,data); addMsg(data); scrollEnd();
 }
 $("bSend").onclick=send;
 $("ti").onkeydown=e=>{if(e.key==="Enter")send()};
-$("bBack").onclick=()=>{if(chan){sb.removeChannel(chan);chan=null} cur=null; show("vList")};
+$("bBack").onclick=()=>{ if(cur) markRead(cur.id); cur=null; hideBanner(); renderRooms(); show("vList"); };
 $("bShare").onclick=async()=>{
   const link=location.origin+location.pathname+"?g="+cur.code;
   try{await navigator.clipboard.writeText(link); alert("Link grup disalin:\n"+link);}catch(_){prompt("Salin link grup:",link)}
