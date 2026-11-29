@@ -1,0 +1,12 @@
+# OPSIONAL — hanya kalau kamu deploy lewat terminal (wrangler). Lewat dashboard Cloudflare, file ini tidak dipakai.
+# Secret (key) JANGAN ditulis di sini. Pakai:  wrangler secret put GEMINI_API_KEY  (dst, lihat README)
+name = "cs-chat"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+SUPABASE_URL = "https://xxxxxxxx.supabase.co"
+ALLOWED_ORIGINS = "https://domain-toko-kamu.com"
+# GEMINI_MODEL = "gemini-3.5-flash"
+# OPENROUTER_MODEL = "isi-model-:free"
+# CEREBRAS_MODEL = "isi-model"
