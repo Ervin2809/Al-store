@@ -225,14 +225,38 @@ input,textarea{font-size:16px}
 .sz{position:absolute;top:120px;bottom:80px;z-index:2}.sz.l{left:0;width:30%}.sz.r{right:0;width:70%}
 #sc{position:fixed;inset:0;background:#000b;display:none;align-items:flex-end;justify-content:center;z-index:24}
 #sc.on{display:flex}
-#sc .box{background:var(--sf);width:100%;max-width:720px;max-height:94dvh;overflow:auto;border-radius:20px 20px 0 0;padding:16px;display:flex;flex-direction:column;gap:10px}
-.spv{height:230px;border-radius:16px;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
-#scTxt{background:transparent;border:0;outline:0;color:#fff;font:700 24px/1.3 system-ui,sans-serif;text-align:center;resize:none;width:100%;height:100%;padding:24px 18px}
+#sc .box{background:var(--sf);width:100%;max-width:720px;max-height:94dvh;overflow:auto;border-radius:20px 20px 0 0;padding:12px 16px 20px;display:flex;flex-direction:column;gap:14px}
+.scH{display:flex;align-items:center;justify-content:space-between}.scH b{font-size:18px}
+.scQ{display:flex;justify-content:space-around;gap:6px}
+.scQ button,.scG button{background:none;border:0;color:var(--tx);cursor:pointer;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.scQ i{font-style:normal;width:56px;height:56px;border-radius:50%;background:var(--sf2);border:1px solid var(--line);display:grid;place-items:center;font-size:24px}
+.scQ button:active i{background:var(--line)}
+.scG{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.scG button{aspect-ratio:1;background:var(--sf2);border:1px solid var(--line);border-radius:14px;justify-content:center}
+.scG i{font-style:normal;font-size:30px}
+.scG button:first-child{color:#3ddc84}
+.scG button:active{background:var(--line)}
+#se{position:fixed;inset:0;height:100dvh;background:#000;display:none;flex-direction:column;z-index:25;color:#fff}
+#se.on{display:flex}
+#scPrev{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#scTxt{background:transparent;border:0;outline:0;color:#fff;font:700 30px/1.3 system-ui,sans-serif;text-align:center;resize:none;width:100%;height:100%;padding:38% 24px 30%}
 #scTxt::placeholder{color:#fff9}
 #scImg,#scVid{max-width:100%;max-height:100%;object-fit:contain}
-#scVid{display:none;background:#000}
-#scCol{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-.seg{display:flex;gap:8px}.seg .tg{flex:1;text-align:center}
+#scVid{display:none;background:#000;width:100%;height:100%}
+#seTop{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:6px;padding:max(10px,env(safe-area-inset-top)) 10px 30px;background:linear-gradient(#000a,#0000);z-index:3}
+#seTop .ib{color:#fff}
+#seCol{display:none}
+#scTagL{position:absolute;left:14px;right:14px;top:calc(max(10px,env(safe-area-inset-top)) + 54px);z-index:3;font-size:13px;text-shadow:0 1px 3px #000;pointer-events:none}
+#seBot{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:10px;padding:30px 12px max(12px,env(safe-area-inset-bottom));background:linear-gradient(#0000,#000b);z-index:3}
+.seCap{display:flex;align-items:center;gap:8px;background:#1d1d24e6;border-radius:26px;padding:4px 6px 4px 16px}
+.seCap input{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font-size:16px;padding:10px 0}
+.seCap input::placeholder{color:#fffa}
+#scTag{background:none;border:0;color:#fff;font-size:22px;font-weight:700;width:44px;height:44px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:1px}
+#scTag b{font-size:13px;color:#3ddc84}
+.seRow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#scAud{background:#1d1d24e6;border:0;color:#fff;border-radius:22px;padding:11px 16px;font-size:14px;font-weight:600;cursor:pointer;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#scSend{width:54px;height:54px;border-radius:50%;border:0;background:#25d366;color:#fff;font-size:22px;cursor:pointer;display:grid;place-items:center;flex:none;box-shadow:0 4px 14px #0008}
+#scSend:disabled{opacity:.6}
 </style>
 <style>html,body,*{touch-action:pan-x pan-y}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}</style>
 <script>["gesturestart","gesturechange","gestureend"].forEach(function(e){document.addEventListener(e,function(ev){ev.preventDefault()},{passive:false})});document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault()},{passive:false});</script>
@@ -317,18 +341,35 @@ input,textarea{font-size:16px}
 </div>
 
 <div id="sc"><div class="box">
-  <div class="rowb"><b>Status baru</b><button class="lnk" id="scX" type="button">Batal</button></div>
-  <div class="seg"><button class="tg on" id="scT" type="button">✏️ Teks</button><button class="tg" id="scP" type="button">📷 Foto</button><button class="tg" id="scV" type="button">🎬 Video</button></div>
-  <div class="spv" id="scPrev"><textarea id="scTxt" maxlength="500" placeholder="Tulis status…"></textarea><img id="scImg" alt=""><video id="scVid" playsinline controls muted preload="metadata"></video></div>
-  <input class="in" id="scCap" placeholder="Tambah keterangan…" maxlength="300">
-  <div id="scCol"></div>
-  <input type="file" id="scFile" accept="image/*" hidden>
-  <input type="file" id="scVFile" accept="video/mp4,video/webm,video/quicktime,video/3gpp,video/x-matroska,video/*" hidden>
-  <button class="tg" id="scTag" type="button">🏷 Tandai orang / grup <span id="scTagN"></span><div class="mut" id="scTagL"></div></button>
-  <button class="tg" id="scAud" type="button"></button>
+  <div class="scH"><button class="ib" id="scX" type="button" aria-label="Tutup">✕</button><b>Tambah status</b><span style="width:40px"></span></div>
+  <div class="scQ">
+    <button id="scT" type="button"><i>✏️</i>Teks</button>
+    <button id="scP" type="button"><i>🖼</i>Foto</button>
+    <button id="scV" type="button"><i>🎬</i>Video</button>
+    <button id="scCamV" type="button"><i>🎥</i>Rekam</button>
+  </div>
+  <div class="sec" style="padding:4px 2px">Buat dari</div>
+  <div class="scG">
+    <button id="scCamP" type="button"><i>📷</i>Kamera</button>
+    <button id="scP2" type="button"><i>🖼</i>Galeri foto</button>
+    <button id="scV2" type="button"><i>🎞</i>Galeri video</button>
+  </div>
   <div class="mut" style="text-align:center">Status hilang otomatis setelah 24 jam. Kamu bisa menghapusnya kapan saja.</div>
-  <button class="pbtn" id="scSend" type="button">Kirim status</button>
+  <input type="file" id="scFile" accept="image/*" hidden>
+  <input type="file" id="scCamF" accept="image/*" capture="environment" hidden>
+  <input type="file" id="scVFile" accept="video/mp4,video/webm,video/quicktime,video/3gpp,video/x-matroska,video/*" hidden>
+  <input type="file" id="scCamVF" accept="video/*" capture="environment" hidden>
 </div></div>
+
+<div id="se">
+  <div id="scPrev"><textarea id="scTxt" maxlength="500" placeholder="Ketik status"></textarea><img id="scImg" alt=""><video id="scVid" playsinline controls muted preload="metadata"></video></div>
+  <div id="seTop"><button class="ib" id="seX" type="button" aria-label="Kembali">✕</button><span style="flex:1"></span><button class="ib" id="seCol" type="button" aria-label="Ganti warna">🎨</button></div>
+  <div id="scTagL"></div>
+  <div id="seBot">
+    <div class="seCap"><input id="scCap" placeholder="Tambah keterangan…" maxlength="300"><button id="scTag" type="button" aria-label="Tandai orang / grup">@<b id="scTagN"></b></button></div>
+    <div class="seRow"><button id="scAud" type="button"></button><button id="scSend" type="button" aria-label="Kirim status">➤</button></div>
+  </div>
+</div>
 
 <div id="jl"><div class="spn"></div><div>Memuat grup…</div></div>
 <div id="jp"><div class="box">
@@ -1386,48 +1427,57 @@ async function svViewers(s){
   s.views=l.length;
 }
 
-/* ---------- buat status ---------- */
+/* ---------- buat status (gaya WhatsApp) ---------- */
 function scRender(){
-  const t=SC.kind==="text", v=SC.kind==="video";
-  $("scT").classList.toggle("on",t); $("scP").classList.toggle("on",SC.kind==="image"); $("scV").classList.toggle("on",v);
-  $("scTxt").style.display=t?"block":"none"; $("scImg").style.display=SC.kind==="image"&&SC.img?"block":"none";
+  const t=SC.kind==="text", v=SC.kind==="video", im=SC.kind==="image";
+  $("scTxt").style.display=t?"block":"none";
+  $("scImg").style.display=im&&SC.img?"block":"none";
   $("scVid").style.display=v&&SC.vurl?"block":"none";
-  if(SC.img) $("scImg").src=SC.img;
+  if(im&&SC.img) $("scImg").src=SC.img;
   if(v&&SC.vurl&&$("scVid").getAttribute("src")!==SC.vurl) $("scVid").src=SC.vurl;
   $("scPrev").style.background=t?SC.bg:"#000";
-  $("scCap").style.display=t?"none":"block"; $("scCol").style.display=t?"flex":"none";
-  $("scCol").innerHTML=SBG.map(c=>`<button type="button" class="sw${SC.bg===c?" on":""}" data-c="${c}" style="background:${c}"></button>`).join("");
-  $("scCol").querySelectorAll("button").forEach(b=>b.onclick=()=>{ SC.bg=b.dataset.c; scRender(); });
-  const n=SC.tu.size+SC.tr.size; $("scTagN").textContent=n?"("+n+")":"";
-  $("scTagL").textContent=[...SC.tu].map(u=>"@"+(names[u]||"?")).concat([...SC.tr].map(r=>"👥 "+((rooms.find(x=>x.id===r)||{}).name||"Grup"))).join(", ");
-  $("scAud").textContent="👁 Yang bisa lihat: "+(SC.aud==="all"?"Semua pengguna chat":"Hanya yang ditandai");
+  $("scCap").parentNode.style.display=t?"none":"flex";
+  $("seCol").style.display=t?"grid":"none";
+  const n=SC.tu.size+SC.tr.size; $("scTagN").textContent=n?n:"";
+  $("scTagL").textContent=n?"🏷 "+[...SC.tu].map(u=>"@"+(names[u]||"?")).concat([...SC.tr].map(r=>"👥 "+((rooms.find(x=>x.id===r)||{}).name||"Grup"))).join(", "):"";
+  $("scAud").textContent=SC.aud==="all"?"👁 Status (Semua pengguna)":"👁 Status ("+n+" ditandai saja)";
 }
 function scClearVid(){
   const v=$("scVid"); try{ v.pause(); }catch(e){} v.removeAttribute("src"); try{ v.load(); }catch(e){}
-  if(SC.vurl) URL.revokeObjectURL(SC.vurl); SC.vid=null; SC.vurl=null; $("scVFile").value="";
+  if(SC.vurl) URL.revokeObjectURL(SC.vurl); SC.vid=null; SC.vurl=null;
+  ["scVFile","scCamVF","scFile","scCamF"].forEach(id=>{ $(id).value=""; });
 }
+function scEditor(on){ $("se").classList.toggle("on",on); $("sc").classList.toggle("on",!on); }
 function openSC(){
   scClearVid();
   SC.kind="text"; SC.img=null; SC.tu.clear(); SC.tr.clear(); SC.aud="all";
-  $("scTxt").value=""; $("scCap").value=""; $("scFile").value=""; $("scImg").removeAttribute("src");
-  scRender(); $("sc").classList.add("on");
+  $("scTxt").value=""; $("scCap").value=""; $("scImg").removeAttribute("src");
+  SC.bg=SBG[0]; scRender(); scEditor(false);
 }
-const closeSC=()=>{ $("sc").classList.remove("on"); scClearVid(); };
+const closeSC=()=>{ $("sc").classList.remove("on"); $("se").classList.remove("on"); scClearVid(); };
 $("scX").onclick=closeSC; $("sc").onclick=e=>{ if(e.target.id==="sc") closeSC(); };
-$("scT").onclick=()=>{ SC.kind="text"; try{ $("scVid").pause(); }catch(e){} scRender(); };
-$("scP").onclick=()=>$("scFile").click();
-$("scV").onclick=()=>$("scVFile").click();
-$("scVFile").onchange=()=>{
-  const f=$("scVFile").files[0]; if(!f) return;
-  if(!/^video\//.test(f.type)&&!/\.(mp4|webm|mov|3gp|mkv)$/i.test(f.name)){ $("scVFile").value=""; return alert("Pilih file video (MP4, WebM, MOV, 3GP, MKV)."); }
-  if(f.size>52428800){ $("scVFile").value=""; return alert("Video terlalu besar. Maksimal 50 MB."); }
-  scClearVid(); SC.vid=f; SC.vurl=URL.createObjectURL(f); SC.kind="video"; SC.img=null; scRender();
+$("seX").onclick=()=>{ try{ $("scVid").pause(); }catch(e){} scClearVid(); SC.img=null; SC.kind="text"; scEditor(false); };
+$("seCol").onclick=()=>{ SC.bg=SBG[(SBG.indexOf(SC.bg)+1)%SBG.length]; scRender(); };
+$("scT").onclick=()=>{ scClearVid(); SC.img=null; SC.kind="text"; scRender(); scEditor(true); setTimeout(()=>$("scTxt").focus(),60); };
+const scPickImg=async f=>{
+  if(!f) return;
+  if(!/^image\//.test(f.type)){ return alert("Pilih file gambar."); }
+  try{ SC.img=await compress(f); scClearVid(); SC.kind="image"; scRender(); scEditor(true); }catch(e){ alert(e.message); }
 };
-$("scFile").onchange=async()=>{
-  const f=$("scFile").files[0]; if(!f) return;
-  if(!/^image\//.test(f.type)){ $("scFile").value=""; return alert("Pilih file gambar."); }
-  try{ SC.img=await compress(f); scClearVid(); SC.kind="image"; scRender(); }catch(e){ alert(e.message); }
+const scPickVid=f=>{
+  if(!f) return;
+  if(!/^video\//.test(f.type)&&!/\.(mp4|webm|mov|3gp|mkv)$/i.test(f.name)) return alert("Pilih file video (MP4, WebM, MOV, 3GP, MKV).");
+  if(f.size>52428800) return alert("Video terlalu besar. Maksimal 50 MB.");
+  scClearVid(); SC.vid=f; SC.vurl=URL.createObjectURL(f); SC.kind="video"; SC.img=null; scRender(); scEditor(true);
 };
+$("scP").onclick=$("scP2").onclick=()=>$("scFile").click();
+$("scV").onclick=$("scV2").onclick=()=>$("scVFile").click();
+$("scCamP").onclick=()=>$("scCamF").click();
+$("scCamV").onclick=()=>$("scCamVF").click();
+$("scFile").onchange=()=>scPickImg($("scFile").files[0]);
+$("scCamF").onchange=()=>scPickImg($("scCamF").files[0]);
+$("scVFile").onchange=()=>scPickVid($("scVFile").files[0]);
+$("scCamVF").onchange=()=>scPickVid($("scCamVF").files[0]);
 $("scAud").onclick=()=>{
   if(SC.aud==="all"){ if(!(SC.tu.size+SC.tr.size)) return toast("Tandai minimal 1 orang atau grup dulu"); SC.aud="tagged"; } else SC.aud="all";
   scRender();
@@ -1454,21 +1504,21 @@ $("scSend").onclick=async()=>{
   if(t&&!body) return toast("Tulis statusnya dulu");
   if(SC.kind==="image"&&!SC.img) return toast("Pilih foto dulu");
   if(v&&!SC.vid) return toast("Pilih video dulu");
-  const b=$("scSend"); b.disabled=true; b.textContent=v?"Mengunggah video…":"Mengirim…";
+  const b=$("scSend"); b.disabled=true; b.textContent="…"; if(v) toast("Mengunggah video…");
   let vpath=null;
   if(v){
     const ext=((SC.vid.name.match(/\.([a-z0-9]{2,5})$/i)||[])[1]||(SC.vid.type.split("/")[1]||"mp4")).toLowerCase().replace(/[^a-z0-9]/g,"");
     vpath=me.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
     const up=await sb.storage.from("status-media").upload(vpath,SC.vid,{contentType:SC.vid.type||"video/mp4",cacheControl:"3600",upsert:false});
     if(up.error){
-      b.disabled=false; b.textContent="Kirim status";
+      b.disabled=false; b.textContent="➤";
       return alert("Gagal mengunggah video: "+up.error.message+"\n\nPastikan chat-permintaan-video.sql sudah dijalankan di Supabase (bucket status-media).");
     }
   }
   const args={k:SC.kind,b:body||null,bgc:t?SC.bg:null,med:SC.kind==="image"?SC.img:null,aud:SC.aud,tu:[...SC.tu],tr:[...SC.tr]};
   if(vpath) args.vpath=vpath; // teks/foto tetap jalan walau SQL video belum dijalankan
   const {error}=await sb.rpc("status_post",args);
-  b.disabled=false; b.textContent="Kirim status";
+  b.disabled=false; b.textContent="➤";
   if(error){
     if(vpath) sb.storage.from("status-media").remove([vpath]).then(()=>{},()=>{});
     return alert("Gagal kirim status: "+error.message+"\n\nPastikan chat-status.sql dan chat-permintaan-video.sql sudah dijalankan di Supabase.");
