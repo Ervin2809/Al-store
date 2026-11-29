@@ -2799,13 +2799,13 @@ $("pgBody").addEventListener("input", e => {
 });
 $("pgBody").addEventListener("click", e => {
   const b = e.target.closest("[data-act]"); if(!b) return; const a = b.dataset.act;
-  if(a === "tab"){ PG.tab = b.dataset.t; renderPage(); pushUrl(null, slugOfPage(PG.name, PG.tab)); }
+  if(a === "tab"){ PG.tab = b.dataset.t; renderPage(); replaceUrl(null, slugOfPage(PG.name, PG.tab)); }   /* ganti tab = halaman yang sama, jangan tambah riwayat back */
   else if(a === "filter"){ PG.filter = b.dataset.f; renderPage(); }
   else if(a === "quick"){ PG.dep = +b.dataset.v; renderPage(); }
   else if(a === "depchk"){ depCheck(true); }
   else if(a === "cp" || a === "cpk") copyText(b.dataset.id);
   else if(a === "payview"){ showPage("order", "a", b.dataset.id); }
-  else if(a === "trk"){ if(PG.name !== "orders") showPage("orders", "b"); PG.tab = "b"; renderPage(); pushUrl(null, slugOfPage(PG.name, "b")); $("trkIn").value = b.dataset.id; trackOrder(b.dataset.id); }
+  else if(a === "trk"){ if(PG.name !== "orders") showPage("orders", "b"); PG.tab = "b"; renderPage(); replaceUrl(null, slugOfPage(PG.name, "b")); $("trkIn").value = b.dataset.id; trackOrder(b.dataset.id); }
   else if(a === "track") trackOrder($("trkIn").value);
   else if(a === "home"){ clearGuestLock(); DRAWER_RET = false; leavePage(); }
   else if(a === "hist") showPage("orders", "a");
