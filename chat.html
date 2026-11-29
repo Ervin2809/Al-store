@@ -117,6 +117,41 @@ button,input{font:inherit;color:inherit}
 #nt .nx span{font-size:13.5px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #tt{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#000c;border:1px solid var(--line);color:var(--tx);padding:8px 16px;border-radius:20px;font-size:13px;z-index:50;opacity:0;pointer-events:none;transition:opacity .2s}
 #tt.on{opacity:1}
+/* avatar */
+.av{overflow:hidden}
+.av img{width:100%;height:100%;object-fit:cover;display:block}
+.hc{flex:1;min-width:0;display:flex;align-items:center;gap:10px;cursor:pointer}
+.hc h1{flex:1}
+#cAv .av{width:38px;height:38px;font-size:16px}
+/* link */
+.lk{color:#5ab0ff;text-decoration:underline;word-break:break-all}
+.m.me .lk{color:#c4e3ff}
+/* info & profil */
+#ibody{flex:1;overflow:auto}
+.prof{display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px 14px 18px;text-align:center}
+.prof .av{width:120px;height:120px;font-size:48px}
+.prof h2{margin:6px 0 0;font-size:22px;word-break:break-word}
+.sect{padding:12px 16px;border-top:8px solid #0006}
+.item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0}
+.item.lr{cursor:pointer}
+.dng{color:#ff6a85}
+.thumbs{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
+.th{flex:none;width:96px;height:96px;border-radius:12px;background:var(--sf2);overflow:hidden;cursor:zoom-in}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.sw2{flex:none;width:48px;height:28px;border-radius:14px;border:0;background:var(--line);position:relative;cursor:pointer}
+.sw2 i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .2s}
+.sw2.on{background:var(--pu)}
+.sw2.on i{left:23px}
+.mem{display:flex;align-items:center;gap:12px;padding:8px 0;cursor:pointer}
+.mem .av{width:40px;height:40px;font-size:16px}
+.mem small{color:var(--mut)}
+#pe{position:fixed;inset:0;background:#000b;display:none;align-items:flex-end;justify-content:center;z-index:25}
+#pe.on{display:flex}
+#pe .box{background:var(--sf);width:100%;max-width:720px;border-radius:20px 20px 0 0;padding:16px;display:flex;flex-direction:column;gap:12px;align-items:stretch}
+#peAv{align-self:center}
+#peCol{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.sw{width:34px;height:34px;border-radius:50%;border:2px solid transparent;cursor:pointer}
+.sw.on{border-color:#fff}
 </style>
 </head>
 <body>
@@ -143,7 +178,7 @@ button,input{font:inherit;color:inherit}
 <div class="view" id="vChat">
   <div class="hd">
     <button class="ib" id="bBack">←</button>
-    <h1 id="cTitle"></h1>
+    <div class="hc" id="hInfo" title="Lihat info"><div id="cAv"></div><h1 id="cTitle"></h1></div>
     <button class="ib" id="bMute" title="Senyapkan notifikasi">🔔</button>
     <button class="ib" id="bShare" title="Salin link grup">🔗</button>
   </div>
@@ -171,6 +206,20 @@ button,input{font:inherit;color:inherit}
   <button class="lnk" id="bClose">Tutup</button>
 </div></div>
 
+<div class="view" id="vInfo">
+  <div class="hd"><button class="ib" id="iBack">←</button><h1 id="iTitle">Info</h1></div>
+  <div id="ibody"></div>
+</div>
+
+<div id="pe"><div class="box">
+  <div id="peAv"></div>
+  <div class="rowb"><button class="tg" id="peFoto" type="button" style="flex:1">📷 Pilih foto</button><button class="tg" id="peDel" type="button">Hapus foto</button></div>
+  <div class="mut" style="text-align:center">Atau pakai inisial, pilih warna:</div>
+  <div id="peCol"></div>
+  <input type="file" id="peFile" accept="image/*" hidden>
+  <div class="rowb"><button class="lnk" id="peX" type="button">Batal</button><button class="pbtn" id="peSave" type="button">Simpan</button></div>
+</div></div>
+
 <div id="nt" role="status" aria-live="polite"></div>
 <div id="tt"></div>
 
@@ -182,7 +231,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let me=null, rooms=[], cur=null, names={};
 
-function show(v){["vAuth","vList","vChat"].forEach(x=>$(x).classList.toggle("on",x===v))}
+function show(v){["vAuth","vList","vChat","vInfo"].forEach(x=>$(x).classList.toggle("on",x===v))}
 const hhmm=d=>new Date(d).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"});
 
 /* ---------- boot ---------- */
@@ -194,15 +243,16 @@ function baseName(user){
   if(n.length<3) n=(n+"member").slice(0,8);
   return n.slice(0,14);
 }
-let PROFILE_ERR="";
+let PROFILE_ERR=""; let PC="username,avatar,color";
 async function ensureProfile(user){
-  let {data:pr,error:e0}=await sb.from("chat_profiles").select("id,username").eq("id",user.id).maybeSingle();
+  let {data:pr,error:e0}=await sb.from("chat_profiles").select("id,"+PC).eq("id",user.id).maybeSingle();
+  if(e0&&/avatar|color|column/i.test(e0.message||"")){ PC="username"; ({data:pr,error:e0}=await sb.from("chat_profiles").select("id,"+PC).eq("id",user.id).maybeSingle()); }
   if(e0) PROFILE_ERR=e0.message||String(e0.code);
   if(pr) return pr;
   const base=baseName(user);
   for(let i=0;i<6;i++){
     const un=i===0?base:base+Math.floor(100+Math.random()*900);
-    const r=await sb.from("chat_profiles").insert({id:user.id,username:un}).select("id,username").single();
+    const r=await sb.from("chat_profiles").insert({id:user.id,username:un}).select("id,"+PC).single();
     if(!r.error) return r.data;
     PROFILE_ERR=r.error.message||String(r.error.code);
     if(r.error.code!=="23505") break;
@@ -216,7 +266,7 @@ async function boot(){
   if(!session) return show("vAuth");
   const pr=await ensureProfile(session.user);
   if(!pr){$("amsg").textContent="Akun chat gagal dibuat"+(PROFILE_ERR?" ("+PROFILE_ERR+")":"")+". Coba logout lalu login lagi di AL-STORE."; return show("vAuth");}
-  me=pr; names[me.id]=me.username;
+  me=pr; setProf(me.id,me);
   await sb.rpc("join_room",{c:"alstore"});
   let g=q; try{g=g||localStorage.getItem("alstore_chat_g"); localStorage.removeItem("alstore_chat_g")}catch(_){}
   let open=null;
@@ -246,8 +296,8 @@ async function loadRooms(){
   rooms=(data||[]).map(x=>x.rooms).filter(Boolean);
   const dm=rooms.filter(r=>r.kind==="dm");
   if(dm.length){
-    const {data:ms}=await sb.from("members").select("room_id,chat_profiles(username)").in("room_id",dm.map(r=>r.id)).neq("user_id",me.id);
-    (ms||[]).forEach(m=>{const r=rooms.find(x=>x.id===m.room_id); if(r&&m.chat_profiles) r.name=m.chat_profiles.username;});
+    const {data:ms}=await sb.from("members").select("room_id,user_id,chat_profiles("+PC+")").in("room_id",dm.map(r=>r.id)).neq("user_id",me.id);
+    (ms||[]).forEach(m=>{const r=rooms.find(x=>x.id===m.room_id); if(r&&m.chat_profiles){ r.name=m.chat_profiles.username; r.peer=m.user_id; setProf(m.user_id,m.chat_profiles); }});
   }
   try{ await loadLast(); }catch(e){ console.warn("loadLast",e); }
   renderRooms();
@@ -268,8 +318,8 @@ async function loadLast(){
   rows.forEach(m=>LAST[m.room_id]=m);
   const miss=[...new Set(rows.map(m=>m.user_id))].filter(u=>!names[u]);
   if(miss.length){
-    const {data}=await sb.from("chat_profiles").select("id,username").in("id",miss);
-    (data||[]).forEach(p=>names[p.id]=p.username);
+    const {data}=await sb.from("chat_profiles").select("id,"+PC).in("id",miss);
+    (data||[]).forEach(p=>setProf(p.id,p));
   }
   let fresh=false;
   rooms.forEach(x=>{ if(!READ[x.id]){ READ[x.id]=LAST[x.id]?LAST[x.id].created_at:new Date().toISOString(); fresh=true; } });
@@ -302,12 +352,13 @@ function renderRooms(){
       const who=mine?"Anda: ":(r.kind==="group"?(names[l.user_id]||"?")+": ":"");
       pv=`<span class="pv">${who?`<i>${esc(who)}</i>`:""}${esc(pvText(l))}</span>`;
     }
-    return `<div class="row" data-id="${r.id}"><div class="av">${esc((r.name||"?")[0].toUpperCase())}</div><div class="rb">`+
+    return `<div class="row" data-id="${r.id}">${avRoom(r)}<div class="rb">`+
       `<div class="r1"><b>${esc(r.name||"Chat")}</b>${l?`<span class="tm${un&&!mu?" un":""}">${listTime(l.created_at)}</span>`:""}</div>`+
       `<div class="r2">${pv}${mu?'<span class="mi">🔕</span>':""}${un?`<span class="bd${mu?" mu":""}">${un>99?"99+":un}</span>`:""}</div></div></div>`;
   };
-  $("rooms").innerHTML=`<div class="sec">Grup</div>${gr.map(row).join("")}`+(dm.length?`<div class="sec">Chat pribadi</div>${dm.map(row).join("")}`:"");
-  $("rooms").querySelectorAll(".row").forEach(el=>el.onclick=()=>openRoom(el.dataset.id));
+  $("rooms").innerHTML=`<div class="row" id="meRow">${avHTML(me,me.username)}<div class="rb"><div class="r1"><b>${esc(me.username)} <span class="mut">(Anda)</span></b></div><div class="r2"><span class="pv">Ketuk untuk ubah foto profil</span></div></div></div><div class="sec">Grup</div>${gr.map(row).join("")}`+(dm.length?`<div class="sec">Chat pribadi</div>${dm.map(row).join("")}`:"");
+  $("rooms").querySelectorAll(".row[data-id]").forEach(el=>el.onclick=()=>openRoom(el.dataset.id));
+  $("meRow").onclick=openPE;
 }
 
 /* ---------- bunyi "ting" ---------- */
@@ -333,7 +384,7 @@ function hideBanner(){ $("nt").classList.remove("on"); }
 function banner(room,m){
   const nm=names[m.user_id]||"?";
   const title=room.kind==="group"?`${nm} · ${room.name||"Grup"}`:nm;
-  $("nt").innerHTML=`<div class="av">${esc(nm[0].toUpperCase())}</div><div class="nx"><b>${esc(title)}</b><span>${esc(pvText(m))}</span></div>`;
+  $("nt").innerHTML=`${avHTML(PROF[m.user_id],nm)}<div class="nx"><b>${esc(title)}</b><span>${esc(pvText(m))}</span></div>`;
   $("nt").onclick=()=>{ hideBanner(); openRoom(room.id); };
   $("nt").classList.add("on"); clearTimeout(ntT); ntT=setTimeout(hideBanner,4500);
 }
@@ -344,12 +395,12 @@ async function onIncoming(p){
   let room=rooms.find(r=>r.id===m.room_id);
   if(!room){ await loadRooms(); room=rooms.find(r=>r.id===m.room_id); if(!room) return; }
   if(!names[m.user_id]){
-    const {data:pf}=await sb.from("chat_profiles").select("username").eq("id",m.user_id).maybeSingle();
-    names[m.user_id]=pf?pf.username:"?";
+    const {data:pf}=await sb.from("chat_profiles").select(PC).eq("id",m.user_id).maybeSingle();
+    if(pf) setProf(m.user_id,pf); else names[m.user_id]="?";
   }
   const mine=m.user_id===me.id;
   touchLast(m.room_id,m);
-  const inRoom=!!cur&&cur.id===m.room_id&&$("vChat").classList.contains("on");
+  const inRoom=!!cur&&cur.id===m.room_id&&($("vChat").classList.contains("on")||$("vInfo").classList.contains("on"));
   if(inRoom){
     const box=$("msgs"), near=box.scrollHeight-box.scrollTop-box.clientHeight<120;
     addMsg(m); if(near||mine) scrollEnd();
@@ -360,7 +411,7 @@ async function onIncoming(p){
   if($("vList").classList.contains("on")) renderRooms();
   if(mine||m.kind==="system"||MUTED.has(m.room_id)) return;
   ting();
-  if(!inRoom&&$("vChat").classList.contains("on")) banner(room,m);
+  if(!inRoom&&($("vChat").classList.contains("on")||$("vInfo").classList.contains("on"))) banner(room,m);
 }
 let chan=null;
 function startRealtime(){
@@ -387,7 +438,7 @@ const MSG={}, MEDIA={}, SEEN=new Set();
 async function openRoom(id){
   if(!rooms.find(r=>r.id===id)) await loadRooms();
   cur=rooms.find(r=>r.id===id); if(!cur) return show("vList");
-  $("cTitle").textContent=cur.name||"Chat";
+  $("cTitle").textContent=cur.name||"Chat"; $("cAv").innerHTML=avRoom(cur);
   $("bShare").style.display=cur.kind==="group"?"grid":"none";
   $("msgs").innerHTML=""; show("vChat");
   const {data}=await sb.from("messages").select(COLS+",chat_profiles(username)").eq("room_id",id).order("created_at",{ascending:false}).limit(100);
@@ -412,8 +463,8 @@ function bodyHTML(m){
       else if(m.viewed_at||SEEN.has(m.media_id)) inner=`<div class="once gone">🔒 Foto sudah dilihat</div>`;
       else inner=`<button type="button" class="once" data-once="${m.media_id}">🔒 Foto 1× lihat<small>Ketuk untuk membuka</small></button>`;
     }else inner=`<div class="ph" data-ph="${m.media_id}"><span class="mut">Memuat foto…</span></div>`;
-    if(m.body) inner+=`<div class="cap">${esc(m.body)}</div>`;
-  }else inner=esc(m.body);
+    if(m.body) inner+=`<div class="cap">${linkify(m.body)}</div>`;
+  }else inner=linkify(m.body);
   return nm+inner+`<div class="t">${hhmm(m.created_at)}</div>`;
 }
 function paint(d,m){
@@ -555,10 +606,11 @@ $("bNew").onclick=async()=>{
 let qT;
 async function findUsers(){
   const q=$("qs").value.trim().toLowerCase();
-  let r=sb.from("chat_profiles").select("id,username").neq("id",me.id).order("username").limit(50);
+  let r=sb.from("chat_profiles").select("id,"+PC).neq("id",me.id).order("username").limit(50);
   if(q) r=r.ilike("username","%"+q.replace(/[%_]/g,"")+"%");
   const {data}=await r;
-  $("ul").innerHTML=(data||[]).map(u=>`<div class="row" data-id="${u.id}"><div class="av">${esc(u.username[0].toUpperCase())}</div><b>${esc(u.username)}</b></div>`).join("")||`<div class="sec">Tidak ada user</div>`;
+  (data||[]).forEach(u=>setProf(u.id,u));
+  $("ul").innerHTML=(data||[]).map(u=>`<div class="row" data-id="${u.id}">${avHTML(u,u.username)}<b>${esc(u.username)}</b></div>`).join("")||`<div class="sec">Tidak ada user</div>`;
   $("ul").querySelectorAll(".row").forEach(el=>el.onclick=async()=>{
     const {data:rid,error}=await sb.rpc("open_dm",{other:el.dataset.id});
     if(error) return alert(error.message);
@@ -568,6 +620,151 @@ async function findUsers(){
 $("bUsers").onclick=()=>{$("md").classList.add("on");$("qs").value="";findUsers()};
 $("qs").oninput=()=>{clearTimeout(qT);qT=setTimeout(findUsers,250)};
 $("bClose").onclick=()=>$("md").classList.remove("on");
+
+/* ================= profil, tautan, info chat ================= */
+const PROF={};
+const PALET=["#8b3dff","#e0457b","#e8743b","#2fa66a","#1f8fd1","#c9a227","#5a6b8c","#d64545"];
+function setProf(id,o){ PROF[id]=Object.assign(PROF[id]||{},{username:o.username,avatar:o.avatar||null,color:o.color||null}); names[id]=o.username; }
+function avHTML(p,name,sz){
+  const st=sz?`width:${sz}px;height:${sz}px;font-size:${Math.round(sz*.4)}px;`:"";
+  if(p&&p.avatar&&/^data:image\//.test(p.avatar)) return `<div class="av" style="${st}"><img src="${p.avatar}" alt=""></div>`;
+  const bg=p&&p.color&&/^#[0-9a-f]{3,8}$/i.test(p.color)?`background:${p.color};`:"";
+  return `<div class="av" style="${st}${bg}">${esc((name||"?")[0].toUpperCase())}</div>`;
+}
+function avRoom(r,sz){ return r.kind==="dm"?avHTML(PROF[r.peer],r.name,sz):avHTML(null,r.name,sz); }
+
+/* link biru yang bisa diketuk */
+function linkify(t){
+  t=String(t); const re=/\b((?:https?:\/\/|www\.)[^\s<]+)/gi; let out="",last=0,m;
+  while((m=re.exec(t))){
+    let u=m[1], tail=""; const tr=u.match(/[.,!?;:)\]'"]+$/);
+    if(tr){ tail=tr[0]; u=u.slice(0,-tail.length); }
+    const href=/^www\./i.test(u)?"https://"+u:u;
+    out+=esc(t.slice(last,m.index))+`<a class="lk" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a>`+esc(tail);
+    last=m.index+m[1].length;
+  }
+  return out+esc(t.slice(last));
+}
+
+/* ---------- edit profil saya ---------- */
+const PE={avatar:null,color:null};
+function squarePhoto(file,sz){
+  return new Promise((ok,no)=>{
+    const url=URL.createObjectURL(file), im=new Image();
+    im.onload=()=>{ URL.revokeObjectURL(url); const s=Math.min(im.width,im.height), c=document.createElement("canvas"); c.width=c.height=sz;
+      c.getContext("2d").drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,sz,sz); ok(c.toDataURL("image/jpeg",.8)); };
+    im.onerror=()=>{ URL.revokeObjectURL(url); no(new Error("Gambar tidak bisa dibaca")); };
+    im.src=url;
+  });
+}
+function peRender(){
+  $("peAv").innerHTML=avHTML({avatar:PE.avatar,color:PE.color},me.username,110);
+  $("peCol").innerHTML=PALET.map(c=>`<button type="button" class="sw${!PE.avatar&&PE.color===c?" on":""}" data-c="${c}" style="background:${c}"></button>`).join("");
+  $("peCol").querySelectorAll("button").forEach(b=>b.onclick=()=>{ PE.color=b.dataset.c; PE.avatar=null; peRender(); });
+}
+function openPE(){ PE.avatar=me.avatar||null; PE.color=me.color||null; peRender(); $("pe").classList.add("on"); }
+$("peFoto").onclick=()=>$("peFile").click();
+$("peFile").onchange=async()=>{
+  const f=$("peFile").files[0]; $("peFile").value=""; if(!f) return;
+  if(!/^image\//.test(f.type)) return alert("Pilih file gambar.");
+  try{ PE.avatar=await squarePhoto(f,192); peRender(); }catch(e){ alert(e.message); }
+};
+$("peDel").onclick=()=>{ PE.avatar=null; peRender(); };
+$("peX").onclick=()=>$("pe").classList.remove("on");
+$("pe").onclick=e=>{ if(e.target.id==="pe") $("pe").classList.remove("on"); };
+$("peSave").onclick=async()=>{
+  const b=$("peSave"); b.disabled=true; b.textContent="Menyimpan…";
+  const {error}=await sb.from("chat_profiles").update({avatar:PE.avatar,color:PE.color}).eq("id",me.id);
+  b.disabled=false; b.textContent="Simpan";
+  if(error) return alert("Gagal simpan profil: "+error.message+"\n\nPastikan file chat-update-profil.sql sudah dijalankan di Supabase.");
+  me.avatar=PE.avatar; me.color=PE.color; setProf(me.id,me);
+  $("pe").classList.remove("on"); renderRooms();
+};
+
+/* ---------- info chat / grup ---------- */
+let IT=0;
+function copyLink(){
+  const link=location.origin+location.pathname+"?g="+cur.code;
+  (navigator.clipboard?navigator.clipboard.writeText(link):Promise.reject()).then(()=>alert("Link grup disalin:\n"+link)).catch(()=>prompt("Salin link grup:",link));
+}
+function muteUI(){
+  const m=cur&&MUTED.has(cur.id), sw=$("iMute"); if(!sw) return;
+  sw.classList.toggle("on",!m); $("iMuteT").textContent=m?"Disenyapkan":"Dibunyikan";
+}
+async function openInfo(){
+  if(!cur) return;
+  const r=cur, dm=r.kind==="dm", tok=++IT;
+  show("vInfo"); $("iTitle").textContent=dm?"Info kontak":"Info grup";
+  $("ibody").innerHTML=`<div class="prof">${avRoom(r,120)}<h2>${esc(r.name||"Chat")}</h2><div class="mut" id="iSub">${dm?"Chat pribadi":"Grup"}</div></div>`+
+    `<div class="sect"><div class="item"><b>Media</b><span class="mut" id="iCnt">…</span></div><div class="thumbs" id="iTh"></div></div>`+
+    `<div class="sect"><div class="item"><div><b>Notifikasi</b><div class="mut" id="iMuteT"></div></div><button class="sw2" id="iMute" type="button"><i></i></button></div></div>`+
+    (dm?"":`<div class="sect"><div class="item"><b>Anggota</b><span class="mut" id="iMc"></span></div><div id="iMl"></div><div id="iMore"></div></div>`+
+    `<div class="sect"><div class="item lr" id="iLink">🔗 Salin link grup</div>${r.code!=="alstore"?'<div class="item lr dng" id="iLeave">🚪 Keluar dari grup</div>':""}<div class="mut" id="iDate"></div></div>`);
+  muteUI();
+  $("iMute").onclick=()=>{
+    if(MUTED.has(r.id)){ MUTED.delete(r.id); ting(); } else MUTED.add(r.id);
+    LS.set("alstore_mute_"+me.id,[...MUTED]); muteUI(); updMute();
+  };
+  if(!dm){
+    $("iLink").onclick=copyLink;
+    if($("iLeave")) $("iLeave").onclick=async()=>{
+      if(!confirm("Keluar dari grup "+(r.name||"")+"?")) return;
+      const {error}=await sb.rpc("leave_room",{rid:r.id});
+      if(error) return alert("Gagal keluar: "+error.message+"\n\nPastikan chat-update-profil.sql sudah dijalankan.");
+      cur=null; await loadRooms(); show("vList");
+    };
+  }
+  /* media */
+  (async()=>{
+    const q=()=>sb.from("messages").select("media_id").eq("room_id",r.id).eq("kind","image").eq("once",false);
+    const {count}=await sb.from("messages").select("id",{count:"exact",head:true}).eq("room_id",r.id).eq("kind","image").eq("once",false);
+    if(tok!==IT) return; $("iCnt").textContent=count||0;
+    if(!count){ $("iTh").innerHTML='<span class="mut">Belum ada media</span>'; return; }
+    const {data}=await q().order("created_at",{ascending:false}).limit(12);
+    const ids=(data||[]).map(x=>x.media_id).filter(Boolean);
+    if(tok!==IT) return;
+    $("iTh").innerHTML=ids.map(id=>`<div class="th" data-m="${id}"></div>`).join("");
+    for(const id of ids){
+      if(tok!==IT) return;
+      let d=MEDIA[id];
+      if(!d){ const {data:x}=await sb.from("media").select("data").eq("id",id).maybeSingle(); d=x&&x.data; if(d) MEDIA[id]=d; }
+      const el=$("iTh")&&$("iTh").querySelector(`[data-m="${id}"]`); if(!el) continue;
+      if(d){ el.innerHTML=`<img src="${d}" alt="">`; el.onclick=()=>viewer(d,false); } else el.remove();
+    }
+  })();
+  /* anggota grup */
+  if(!dm){
+    let off=0; const PAGE=40;
+    const loadMem=async()=>{
+      const {data,count}=await sb.from("members").select("user_id,chat_profiles("+PC+")",{count:"exact"}).eq("room_id",r.id).order("joined_at").range(off,off+PAGE-1);
+      if(tok!==IT) return;
+      $("iMc").textContent=(count||0)+" anggota";
+      const rows=(data||[]).filter(x=>x.chat_profiles);
+      rows.forEach(x=>setProf(x.user_id,x.chat_profiles));
+      $("iMl").insertAdjacentHTML("beforeend",rows.map(x=>{
+        const mine=x.user_id===me.id, u=x.chat_profiles;
+        return `<div class="mem" data-u="${x.user_id}">${avHTML(u,u.username)}<div><b>${esc(u.username)}</b>${mine?' <small>(Anda)</small>':''}</div></div>`;
+      }).join(""));
+      $("iMl").querySelectorAll(".mem").forEach(el=>el.onclick=async()=>{
+        if(el.dataset.u===me.id) return openPE();
+        const {data:rid,error}=await sb.rpc("open_dm",{other:el.dataset.u});
+        if(error) return alert(error.message);
+        await loadRooms(); openRoom(rid);
+      });
+      off+=PAGE;
+      $("iMore").innerHTML=off<(count||0)?'<button class="lnk" id="iMoreB" type="button">Muat lebih banyak</button>':"";
+      if($("iMoreB")) $("iMoreB").onclick=()=>{ $("iMoreB").disabled=true; loadMem(); };
+    };
+    loadMem();
+    sb.from("rooms").select("created_at").eq("id",r.id).maybeSingle().then(({data})=>{
+      if(tok!==IT||!data||!$("iDate")) return;
+      $("iDate").textContent="Dibuat pada "+new Date(data.created_at).toLocaleDateString("id-ID",{day:"2-digit",month:"2-digit",year:"2-digit"});
+    });
+  }
+}
+$("hInfo").onclick=openInfo;
+$("iBack").onclick=()=>{ IT++; show("vChat"); };
+
 
 boot();
 
