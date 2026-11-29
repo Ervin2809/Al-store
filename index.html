@@ -906,7 +906,7 @@ $("howBtn").addEventListener("click", () => {
 });
 const HELP_OF = {faq:"faq", terms:"syarat", warranty:"garansi", privacy:"privasi"};
 document.addEventListener("click", e => {
-  const h = e.target.closest("[data-help]"); if(h){ e.preventDefault(); showPage("help", h.dataset.help); return; }
+  const h = e.target.closest("[data-help]"); if(h){ e.preventDefault(); if(PG.name === "help" && !$("pageView").hidden) helpGo(h.dataset.help); else showPage("help", h.dataset.help); return; }
   const a = e.target.closest("[data-info]"); if(!a) return;
   e.preventDefault();
   if(HELP_OF[a.dataset.info]) showPage("help", HELP_OF[a.dataset.info]); else showInfo(a.dataset.info);
@@ -1874,6 +1874,19 @@ function showPage(name, tab, extra){
 function leavePage(){ clearInterval(cdTimer); showHome(); }
 function seg(a, b){ return `<div class="seg2" role="group"><button type="button" data-act="tab" data-t="a" aria-pressed="${PG.tab==="a"}">${a}</button><button type="button" data-act="tab" data-t="b" aria-pressed="${PG.tab==="b"}">${b}</button></div>`; }
 
+/* geser halus ke bagian yang dipilih (tanpa render ulang halaman) */
+function helpGo(k, setUrl){
+  const sec = document.getElementById("help-" + k); if(!sec) return;
+  PG.tab = k;
+  document.querySelectorAll("[data-hgo]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.hgo === k)));
+  const y = k === "faq" ? 0 : sec.getBoundingClientRect().top + window.scrollY - 76;
+  window.scrollTo({top: Math.max(0, y), left: 0, behavior: "smooth"});
+  if(setUrl !== false) replaceUrl(null, k);
+}
+document.addEventListener("click", e => {
+  const g = e.target.closest("[data-hgo]"); if(!g) return;
+  e.preventDefault(); helpGo(g.dataset.hgo);
+});
 const RESET_BOT = "https://t.me/Dripclient_resetbot";   /* ‼️ 𝐃ʀɪᴩᴄʟɪᴇɴᴛ 𝐊ᴇʏ 𝐑ᴇꜱᴇᴛ 𝐁ᴏᴛ ‼️ */
 function helpHTML(){
   const B = esc(brandName()), wa = waLink("Halo admin, saya butuh bantuan."), upd = "29 November 2026";
@@ -1883,7 +1896,7 @@ function helpHTML(){
   <p class="mut">Jawaban cepat seputar pembelian, key, garansi, dan privasi. Terakhir diperbarui ${upd}.</p>
   <div class="pgcard"><a href="${wa}" target="_blank" rel="noopener" style="text-decoration:none;color:var(--text)"><b>WhatsApp Admin</b><small>Komplain, klaim garansi, bantuan pesanan</small></a></div>
   <div class="pgcard"><a href="${RESET_BOT}" target="_blank" rel="noopener" style="text-decoration:none;color:var(--text)"><b>Reset Key</b><small>Bot reset (produk tertentu)</small></a></div>
-  <div class="pills2" role="group" style="margin-top:14px">${[["faq","FAQ"],["syarat","Syarat &amp; Ketentuan"],["garansi","Garansi"],["privasi","Privasi"]].map(([k,l]) => `<button type="button" data-act="tab" data-t="${k}" aria-pressed="${PG.tab===k}">${l}</button>`).join("")}</div>
+  <div class="pills2" role="group" style="margin-top:14px">${[["faq","FAQ"],["syarat","Syarat &amp; Ketentuan"],["garansi","Garansi"],["privasi","Privasi"]].map(([k,l]) => `<button type="button" data-hgo="${k}" aria-pressed="${PG.tab===k}">${l}</button>`).join("")}</div>
 
   <section id="help-faq" class="pgcard"><h3>FAQ</h3><p>Ketuk pertanyaan untuk melihat jawabannya.</p>
     <h4>Pembelian &amp; pembayaran</h4>
@@ -1935,7 +1948,7 @@ function renderPage(){
     $("pgTitle").textContent = "Pusat Bantuan";
     body.innerHTML = helpHTML();
     const sec = document.getElementById("help-" + PG.tab);
-    if(sec && !ROUTING) setTimeout(() => { try{ const y = sec.getBoundingClientRect().top + window.scrollY - 76; window.scrollTo({top: PG.tab === "faq" ? 0 : y, behavior: "instant"}); }catch(_){} }, 0);
+    if(sec && !ROUTING && PG.tab !== "faq") setTimeout(() => helpGo(PG.tab, false), 250);
   } else if(n === "deposit"){
     $("pgTitle").textContent = "Isi Saldo";
     body.innerHTML = `<div class="pgcard row2"><div><small>${dripSaldoOn() ? "Saldo Drip" : "Saldo kamu"}</small><div class="big" id="depSaldo">${rp(getSaldo())}</div></div><span class="wic">${IC.wallet}</span></div>
