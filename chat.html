@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0c0716">
 <title>AL-STORE Chat</title>
 <style>
@@ -10,6 +10,7 @@
 :root{--bg:#0c0716;--sf:#161026;--sf2:#1f1735;--line:#2d2347;--pu:#8b3dff;--pu2:#a566ff;--tx:#f2ecff;--mut:#9a8fb8}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 button,input{font:inherit;color:inherit}
+input,textarea{font-size:16px}
 .view{display:none;height:100dvh;flex-direction:column;max-width:720px;margin:0 auto}
 .view.on{display:flex}
 .hd{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--sf);border-bottom:1px solid var(--line)}
@@ -145,14 +146,25 @@ button,input{font:inherit;color:inherit}
 .mem{display:flex;align-items:center;gap:12px;padding:8px 0;cursor:pointer}
 .mem .av{width:40px;height:40px;font-size:16px}
 .mem small{color:var(--mut)}
-#pe{position:fixed;inset:0;background:#000b;display:none;align-items:flex-end;justify-content:center;z-index:25}
-#pe.on{display:flex}
-#pe .box{background:var(--sf);width:100%;max-width:720px;border-radius:20px 20px 0 0;padding:16px;display:flex;flex-direction:column;gap:12px;align-items:stretch}
+#pe,#tm{position:fixed;inset:0;background:#000b;display:none;align-items:flex-end;justify-content:center;z-index:25}
+#pe.on,#tm.on{display:flex}
+#pe .box,#tm .box{background:var(--sf);width:100%;max-width:720px;border-radius:20px 20px 0 0;padding:16px;display:flex;flex-direction:column;gap:12px;align-items:stretch}
 #peAv{align-self:center}
+.rl{display:inline-block;font-size:10px;font-weight:800;padding:1px 8px;border-radius:99px;vertical-align:middle;margin-left:5px;line-height:1.5}
+.rl.ad{color:#f5a524;background:rgba(245,165,36,.14);border:1px solid #f5a52466}
+.rl.mb{color:var(--mut);background:#ffffff12}
+.tk{display:inline-flex;vertical-align:-1px;margin-left:4px;opacity:.7}
+.tk.rd{color:#53bdeb;opacity:1}
+.pv .tk{margin:0 4px 0 0;vertical-align:-2px}
+.m .ph{position:relative}
+.dl{position:absolute;right:8px;bottom:8px;width:34px;height:34px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:16px;cursor:pointer}
+.vdl{position:absolute;bottom:max(24px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:2;border:0;border-radius:22px;padding:12px 22px;background:#ffffff26;color:#fff;font-weight:700;cursor:pointer}
 #peCol{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .sw{width:34px;height:34px;border-radius:50%;border:2px solid transparent;cursor:pointer}
 .sw.on{border-color:#fff}
 </style>
+<style>html,body,*{touch-action:pan-x pan-y}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}</style>
+<script>["gesturestart","gesturechange","gestureend"].forEach(function(e){document.addEventListener(e,function(ev){ev.preventDefault()},{passive:false})});document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault()},{passive:false});</script>
 </head>
 <body>
 
@@ -198,7 +210,7 @@ button,input{font:inherit;color:inherit}
   <div class="rowb"><button class="lnk" id="pvX" type="button">Batal</button><button class="pbtn" id="pvSend" type="button">Kirim foto</button></div>
 </div></div>
 
-<div id="vw"><button class="vx" id="vwX" aria-label="Tutup">✕</button><div class="vl" id="vwL"></div><img id="vwImg" alt="" draggable="false"></div>
+<div id="vw"><button class="vx" id="vwX" aria-label="Tutup">✕</button><div class="vl" id="vwL"></div><img id="vwImg" alt="" draggable="false"><button class="vdl" id="vwDl" type="button">⬇ Unduh foto</button></div>
 
 <div id="md"><div class="box">
   <input class="in" id="qs" placeholder="Cari username…" autocapitalize="none">
@@ -210,6 +222,13 @@ button,input{font:inherit;color:inherit}
   <div class="hd"><button class="ib" id="iBack">←</button><h1 id="iTitle">Info</h1></div>
   <div id="ibody"></div>
 </div>
+
+<div id="tm"><div class="box">
+  <b>⏱ Pesan sementara</b>
+  <div class="mut">Pesan baru di chat ini akan hilang otomatis setelah waktu yang dipilih. Pesan yang sudah ada tidak berubah.</div>
+  <div id="tmOpts" style="display:flex;flex-direction:column;gap:8px"></div>
+  <button class="lnk" id="tmX" type="button">Tutup</button>
+</div></div>
 
 <div id="pe"><div class="box">
   <div id="peAv"></div>
@@ -243,10 +262,12 @@ function baseName(user){
   if(n.length<3) n=(n+"member").slice(0,8);
   return n.slice(0,14);
 }
-let PROFILE_ERR=""; let PC="username,avatar,color";
+let PROFILE_ERR=""; let PC="username,avatar,color,role";
 async function ensureProfile(user){
   let {data:pr,error:e0}=await sb.from("chat_profiles").select("id,"+PC).eq("id",user.id).maybeSingle();
-  if(e0&&/avatar|color|column/i.test(e0.message||"")){ PC="username"; ({data:pr,error:e0}=await sb.from("chat_profiles").select("id,"+PC).eq("id",user.id).maybeSingle()); }
+  for(const alt of ["username,avatar,color","username"]){
+    if(e0&&/avatar|color|role|column/i.test(e0.message||"")){ PC=alt; ({data:pr,error:e0}=await sb.from("chat_profiles").select("id,"+PC).eq("id",user.id).maybeSingle()); }
+  }
   if(e0) PROFILE_ERR=e0.message||String(e0.code);
   if(pr) return pr;
   const base=baseName(user);
@@ -267,6 +288,7 @@ async function boot(){
   const pr=await ensureProfile(session.user);
   if(!pr){$("amsg").textContent="Akun chat gagal dibuat"+(PROFILE_ERR?" ("+PROFILE_ERR+")":"")+". Coba logout lalu login lagi di AL-STORE."; return show("vAuth");}
   me=pr; setProf(me.id,me);
+  await probeV2(); try{ if(V2) await sb.rpc("purge_expired"); }catch(_){}
   await sb.rpc("join_room",{c:"alstore"});
   let g=q; try{g=g||localStorage.getItem("alstore_chat_g"); localStorage.removeItem("alstore_chat_g")}catch(_){}
   let open=null;
@@ -276,7 +298,7 @@ async function boot(){
     history.replaceState(null,"",location.pathname);
   }
   await loadRooms();
-  startRealtime();
+  startRealtime(); scheduleDelivered(); loadReceipts();
   open?openRoom(open):show("vList");
 }
 sb.auth.onAuthStateChange((ev)=>{if(ev==="SIGNED_OUT")location.reload()});
@@ -292,7 +314,7 @@ function toast(t){ const e=$("tt"); e.textContent=t; e.classList.add("on"); clea
 
 async function loadRooms(){
   prefs();
-  const {data}=await sb.from("members").select("room_id,rooms(id,name,code,kind)").eq("user_id",me.id);
+  const {data}=await sb.from("members").select("room_id,rooms("+RCOLS+")").eq("user_id",me.id);
   rooms=(data||[]).map(x=>x.rooms).filter(Boolean);
   const dm=rooms.filter(r=>r.kind==="dm");
   if(dm.length){
@@ -350,13 +372,13 @@ function renderRooms(){
     if(l){
       const mine=l.user_id===me.id;
       const who=mine?"Anda: ":(r.kind==="group"?(names[l.user_id]||"?")+": ":"");
-      pv=`<span class="pv">${who?`<i>${esc(who)}</i>`:""}${esc(pvText(l))}</span>`;
+      pv=`<span class="pv">${mine&&l.kind!=="system"?listTick(r.id,l):""}${who?`<i>${esc(who)}</i>`:""}${esc(pvText(l))}</span>`;
     }
     return `<div class="row" data-id="${r.id}">${avRoom(r)}<div class="rb">`+
-      `<div class="r1"><b>${esc(r.name||"Chat")}</b>${l?`<span class="tm${un&&!mu?" un":""}">${listTime(l.created_at)}</span>`:""}</div>`+
+      `<div class="r1"><b>${esc(r.name||"Chat")}${r.kind==="dm"?roleBadge(PROF[r.peer]):""}</b>${l?`<span class="tm${un&&!mu?" un":""}">${listTime(l.created_at)}</span>`:""}</div>`+
       `<div class="r2">${pv}${mu?'<span class="mi">🔕</span>':""}${un?`<span class="bd${mu?" mu":""}">${un>99?"99+":un}</span>`:""}</div></div></div>`;
   };
-  $("rooms").innerHTML=`<div class="row" id="meRow">${avHTML(me,me.username)}<div class="rb"><div class="r1"><b>${esc(me.username)} <span class="mut">(Anda)</span></b></div><div class="r2"><span class="pv">Ketuk untuk ubah foto profil</span></div></div></div><div class="sec">Grup</div>${gr.map(row).join("")}`+(dm.length?`<div class="sec">Chat pribadi</div>${dm.map(row).join("")}`:"");
+  $("rooms").innerHTML=`<div class="row" id="meRow">${avHTML(me,me.username)}<div class="rb"><div class="r1"><b>${esc(me.username)} <span class="mut">(Anda)</span>${roleBadge(me,true)}</b></div><div class="r2"><span class="pv">Ketuk untuk ubah foto profil</span></div></div></div><div class="sec">Grup</div>${gr.map(row).join("")}`+(dm.length?`<div class="sec">Chat pribadi</div>${dm.map(row).join("")}`:"");
   $("rooms").querySelectorAll(".row[data-id]").forEach(el=>el.onclick=()=>openRoom(el.dataset.id));
   $("meRow").onclick=openPE;
 }
@@ -401,10 +423,12 @@ async function onIncoming(p){
   const mine=m.user_id===me.id;
   touchLast(m.room_id,m);
   const inRoom=!!cur&&cur.id===m.room_id&&($("vChat").classList.contains("on")||$("vInfo").classList.contains("on"));
+  if(!mine) scheduleDelivered();
+  if(m.kind==="system") sysChanged(m.room_id);
   if(inRoom){
     const box=$("msgs"), near=box.scrollHeight-box.scrollTop-box.clientHeight<120;
     addMsg(m); if(near||mine) scrollEnd();
-    markRead(m.room_id);
+    markRead(m.room_id); if(!mine) scheduleRead(m.room_id);
   }else if(!mine&&m.kind!=="system"){
     UNREAD[m.room_id]=(UNREAD[m.room_id]||0)+1;
   }
@@ -432,30 +456,30 @@ $("bMute").onclick=()=>{
 };
 
 /* ---------- chat ---------- */
-const COLS="id,user_id,body,created_at,kind,media_id,once,viewed_at";
+let COLS="id,user_id,body,created_at,kind,media_id,once,viewed_at";
 const fmtT=iso=>new Date(iso).toLocaleString("id-ID",{hour:"2-digit",minute:"2-digit",day:"numeric",month:"short"});
 const MSG={}, MEDIA={}, SEEN=new Set();
 async function openRoom(id){
   if(!rooms.find(r=>r.id===id)) await loadRooms();
   cur=rooms.find(r=>r.id===id); if(!cur) return show("vList");
-  $("cTitle").textContent=cur.name||"Chat"; $("cAv").innerHTML=avRoom(cur);
+  setTitle(); $("cAv").innerHTML=avRoom(cur);
   $("bShare").style.display=cur.kind==="group"?"grid":"none";
   $("msgs").innerHTML=""; show("vChat");
-  const {data}=await sb.from("messages").select(COLS+",chat_profiles(username)").eq("room_id",id).order("created_at",{ascending:false}).limit(100);
+  const {data}=await sb.from("messages").select(COLS+",chat_profiles("+PC+")").eq("room_id",id).order("created_at",{ascending:false}).limit(100);
   const list=(data||[]).reverse();
   const oids=list.filter(m=>m.kind==="image"&&m.once&&m.user_id!==me.id).map(m=>m.media_id);
   if(oids.length){
     const {data:vs}=await sb.from("media_views").select("media_id").in("media_id",oids);
     (vs||[]).forEach(v=>SEEN.add(v.media_id));
   }
-  list.forEach(m=>{if(m.chat_profiles)names[m.user_id]=m.chat_profiles.username; addMsg(m)});
+  list.forEach(m=>{if(m.chat_profiles)setProf(m.user_id,m.chat_profiles); addMsg(m)});
   scrollEnd();
-  markRead(id); updMute(); hideBanner();
+  markRead(id); updMute(); hideBanner(); scheduleRead(id); loadReceipts(id);
 }
 function bodyHTML(m){
   if(m.kind==="system") return esc(m.body);
   const mine=m.user_id===me.id;
-  const nm=(!mine&&cur.kind==="group")?`<div class="n">${esc(names[m.user_id]||"?")}</div>`:"";
+  const nm=(!mine&&cur.kind==="group")?`<div class="n">${esc(names[m.user_id]||"?")}${roleBadge(PROF[m.user_id],true)}</div>`:"";
   let inner="";
   if(m.kind==="image"){
     if(m.once){
@@ -465,7 +489,7 @@ function bodyHTML(m){
     }else inner=`<div class="ph" data-ph="${m.media_id}"><span class="mut">Memuat foto…</span></div>`;
     if(m.body) inner+=`<div class="cap">${linkify(m.body)}</div>`;
   }else inner=linkify(m.body);
-  return nm+inner+`<div class="t">${hhmm(m.created_at)}</div>`;
+  return nm+inner+`<div class="t">${hhmm(m.created_at)}${mine?tkSpan(m):""}</div>`;
 }
 function paint(d,m){
   d.innerHTML=bodyHTML(m);
@@ -495,13 +519,14 @@ async function loadPhoto(el){
   }
   if(!d){ el.innerHTML='<span class="mut">Foto tidak tersedia</span>'; return; }
   const box=$("msgs"), near=box.scrollHeight-box.scrollTop-box.clientHeight<260;
-  el.innerHTML=`<img src="${d}" alt="foto" draggable="false">`;
+  el.innerHTML=`<img src="${d}" alt="foto" draggable="false"><button type="button" class="dl" data-dl="${id}" aria-label="Unduh foto">⬇</button>`;
   const im=el.firstChild; im.onclick=()=>viewer(d,false);
   im.onload=()=>{ if(near) scrollEnd(); };
 }
 
 /* ---------- penampil foto ---------- */
 function viewer(d,once){
+  VWD=d; $("vwDl").style.display=once?"none":"block";
   $("vwImg").src=d;
   $("vwL").textContent=once?"🔒 Foto 1× lihat · hilang setelah ditutup":"";
   $("vw").classList.add("on");
@@ -511,6 +536,7 @@ $("vwX").onclick=closeViewer;
 $("vw").onclick=e=>{ if(e.target.id==="vw") closeViewer(); };
 $("vwImg").oncontextmenu=e=>e.preventDefault();
 $("msgs").addEventListener("click",async e=>{
+  const dl=e.target.closest("[data-dl]"); if(dl){ const dd=MEDIA[dl.dataset.dl]; if(dd) dlImage(dd); return; }
   const b=e.target.closest("[data-once]"); if(!b) return;
   const mid=b.dataset.once; b.disabled=true;
   const {data,error}=await sb.rpc("open_once",{mid});
@@ -569,7 +595,7 @@ $("pvSend").onclick=async()=>{
     reset();
     if(!once) MEDIA[id]=data;
     closePV();
-    touchLast(rid,ms.data);
+    touchLast(rid,ms.data); afterSend();
     if(cur&&cur.id===rid){ addMsg(ms.data); scrollEnd(); }
   }catch(err){
     reset();
@@ -586,7 +612,7 @@ async function send(){
     $("ti").value=body;
     return alert("Gagal kirim: "+error.message);
   }
-  touchLast(cur.id,data); addMsg(data); scrollEnd();
+  touchLast(cur.id,data); addMsg(data); scrollEnd(); afterSend();
 }
 $("bSend").onclick=send;
 $("ti").onkeydown=e=>{if(e.key==="Enter")send()};
@@ -610,7 +636,7 @@ async function findUsers(){
   if(q) r=r.ilike("username","%"+q.replace(/[%_]/g,"")+"%");
   const {data}=await r;
   (data||[]).forEach(u=>setProf(u.id,u));
-  $("ul").innerHTML=(data||[]).map(u=>`<div class="row" data-id="${u.id}">${avHTML(u,u.username)}<b>${esc(u.username)}</b></div>`).join("")||`<div class="sec">Tidak ada user</div>`;
+  $("ul").innerHTML=(data||[]).map(u=>`<div class="row" data-id="${u.id}">${avHTML(u,u.username)}<b>${esc(u.username)}${roleBadge(u)}</b></div>`).join("")||`<div class="sec">Tidak ada user</div>`;
   $("ul").querySelectorAll(".row").forEach(el=>el.onclick=async()=>{
     const {data:rid,error}=await sb.rpc("open_dm",{other:el.dataset.id});
     if(error) return alert(error.message);
@@ -624,7 +650,7 @@ $("bClose").onclick=()=>$("md").classList.remove("on");
 /* ================= profil, tautan, info chat ================= */
 const PROF={};
 const PALET=["#8b3dff","#e0457b","#e8743b","#2fa66a","#1f8fd1","#c9a227","#5a6b8c","#d64545"];
-function setProf(id,o){ PROF[id]=Object.assign(PROF[id]||{},{username:o.username,avatar:o.avatar||null,color:o.color||null}); names[id]=o.username; }
+function setProf(id,o){ PROF[id]=Object.assign(PROF[id]||{},{username:o.username,avatar:o.avatar||null,color:o.color||null,role:o.role||null}); names[id]=o.username; }
 function avHTML(p,name,sz){
   const st=sz?`width:${sz}px;height:${sz}px;font-size:${Math.round(sz*.4)}px;`:"";
   if(p&&p.avatar&&/^data:image\//.test(p.avatar)) return `<div class="av" style="${st}"><img src="${p.avatar}" alt=""></div>`;
@@ -695,12 +721,14 @@ async function openInfo(){
   if(!cur) return;
   const r=cur, dm=r.kind==="dm", tok=++IT;
   show("vInfo"); $("iTitle").textContent=dm?"Info kontak":"Info grup";
-  $("ibody").innerHTML=`<div class="prof">${avRoom(r,120)}<h2>${esc(r.name||"Chat")}</h2><div class="mut" id="iSub">${dm?"Chat pribadi":"Grup"}</div></div>`+
+  $("ibody").innerHTML=`<div class="prof">${avRoom(r,120)}<h2>${esc(r.name||"Chat")}${dm?roleBadge(PROF[r.peer],true):""}</h2><div class="mut" id="iSub">${dm?"Chat pribadi":"Grup"}</div></div>`+
     `<div class="sect"><div class="item"><b>Media</b><span class="mut" id="iCnt">…</span></div><div class="thumbs" id="iTh"></div></div>`+
     `<div class="sect"><div class="item"><div><b>Notifikasi</b><div class="mut" id="iMuteT"></div></div><button class="sw2" id="iMute" type="button"><i></i></button></div></div>`+
+    (V2?`<div class="sect"><div class="item lr" id="iTtl"><div><b>⏱ Pesan sementara</b><div class="mut" id="iTtlT"></div></div><span class="mut">›</span></div></div>`:"")+
     (dm?"":`<div class="sect"><div class="item"><b>Anggota</b><span class="mut" id="iMc"></span></div><div id="iMl"></div><div id="iMore"></div></div>`+
     `<div class="sect"><div class="item lr" id="iLink">🔗 Salin link grup</div>${r.code!=="alstore"?'<div class="item lr dng" id="iLeave">🚪 Keluar dari grup</div>':""}<div class="mut" id="iDate"></div></div>`);
   muteUI();
+  if($("iTtl")){ $("iTtlT").textContent=ttlLabel(r.ttl_seconds); $("iTtl").onclick=openTtl; }
   $("iMute").onclick=()=>{
     if(MUTED.has(r.id)){ MUTED.delete(r.id); ting(); } else MUTED.add(r.id);
     LS.set("alstore_mute_"+me.id,[...MUTED]); muteUI(); updMute();
@@ -743,7 +771,7 @@ async function openInfo(){
       rows.forEach(x=>setProf(x.user_id,x.chat_profiles));
       $("iMl").insertAdjacentHTML("beforeend",rows.map(x=>{
         const mine=x.user_id===me.id, u=x.chat_profiles;
-        return `<div class="mem" data-u="${x.user_id}">${avHTML(u,u.username)}<div><b>${esc(u.username)}</b>${mine?' <small>(Anda)</small>':''}</div></div>`;
+        return `<div class="mem" data-u="${x.user_id}">${avHTML(u,u.username)}<div><b>${esc(u.username)}</b>${roleBadge(u,true)}${mine?' <small>(Anda)</small>':''}</div></div>`;
       }).join(""));
       $("iMl").querySelectorAll(".mem").forEach(el=>el.onclick=async()=>{
         if(el.dataset.u===me.id) return openPE();
@@ -763,7 +791,135 @@ async function openInfo(){
   }
 }
 $("hInfo").onclick=openInfo;
-$("iBack").onclick=()=>{ IT++; show("vChat"); };
+$("iBack").onclick=()=>{ IT++; show("vChat"); if(cur) scheduleRead(cur.id); };
+
+
+/* ================= role, centang, pesan sementara, unduh foto ================= */
+let V2=false, RCOLS="id,name,code,kind", VWD=null;
+async function probeV2(){
+  const r=await sb.from("messages").select("expires_at").limit(1);
+  V2=!r.error;
+  if(V2){ COLS+=",expires_at"; RCOLS+=",ttl_seconds,created_by"; }
+}
+function roleBadge(p,all){
+  if(!p||!p.role) return "";
+  if(p.role==="admin") return ' <span class="rl ad">Admin</span>';
+  return all?' <span class="rl mb">Member</span>':"";
+}
+function setTitle(){
+  if(!cur) return;
+  $("cTitle").innerHTML=esc(cur.name||"Chat")+(cur.kind==="dm"?roleBadge(PROF[cur.peer]):"")+(cur.ttl_seconds?' <span class="mut" title="Pesan sementara aktif">⏱</span>':"");
+}
+
+/* ---------- unduh foto ---------- */
+async function dlImage(d){
+  const name="alstore-foto-"+Date.now()+".jpg";
+  try{
+    const b=await (await fetch(d)).blob(), u=URL.createObjectURL(b), a=document.createElement("a");
+    a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(u),5000); toast("Foto diunduh");
+  }catch(_){
+    const a=document.createElement("a"); a.href=d; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+  }
+}
+$("vwDl").onclick=()=>{ if(VWD) dlImage(VWD); };
+
+/* ---------- centang ---------- */
+const TK1='<svg viewBox="0 0 16 11" width="16" height="11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 5.8l3.4 3.4L11.5 1.8"/></svg>';
+const TK2='<svg viewBox="0 0 21 11" width="21" height="11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 5.8l3.4 3.4L11.5 1.8"/><path d="M8.2 8.6l.6.6L16.8 1.8"/></svg>';
+const RC={};
+/* 1 = terkirim (✓) · 2 = diterima (✓✓ abu) · 3 = dibaca (✓✓ biru) · -1 = fitur belum aktif */
+function tickOf(rid,iso){
+  if(!V2) return -1;
+  const c=RC[rid], t=Date.parse(iso);
+  if(c&&c.r&&c.r>=t) return 3;
+  if(c&&c.d&&c.d>=t) return 2;
+  return 1;
+}
+function tkSpan(m){
+  if(!cur||m.kind==="system") return "";
+  const st=tickOf(cur.id,m.created_at); if(st<0) return "";
+  return `<span class="tk${st===3?" rd":""}">${st===1?TK1:TK2}</span>`;
+}
+function listTick(rid,l){
+  const st=tickOf(rid,l.created_at); if(st<0) return "";
+  return `<span class="tk${st===3?" rd":""}">${st===1?TK1:TK2}</span>`;
+}
+function refreshTicks(){
+  if(!cur) return;
+  document.querySelectorAll("#msgs .m.me[data-mid]").forEach(el=>{
+    const m=MSG[el.dataset.mid]; if(!m||m.kind==="system") return;
+    const st=tickOf(cur.id,m.created_at); let t=el.querySelector(".tk");
+    if(st<0){ if(t) t.remove(); return; }
+    if(!t){ const row=el.querySelector(".t"); if(!row) return; t=document.createElement("span"); row.appendChild(t); }
+    t.className="tk"+(st===3?" rd":""); t.innerHTML=st===1?TK1:TK2;
+  });
+}
+async function loadReceipts(rid){
+  if(!V2||!me) return;
+  const {data,error}=await sb.rpc("room_receipts",rid?{rid}:{});
+  if(error) return;
+  (data||[]).forEach(x=>{ RC[x.room_id]={d:x.max_delivered?Date.parse(x.max_delivered):0,r:x.min_read?Date.parse(x.min_read):0,n:x.others}; });
+  refreshTicks();
+  if($("vList").classList.contains("on")) renderRooms();
+}
+let rdT=null, rdR=null, dvT=null;
+function scheduleRead(rid){
+  if(!V2||!rid) return; rdR=rid; clearTimeout(rdT);
+  rdT=setTimeout(()=>{ if(document.hidden||!cur) return; sb.rpc("mark_read",{rid:rdR}).then(()=>{}); },500);
+}
+function scheduleDelivered(){
+  if(!V2) return; clearTimeout(dvT);
+  dvT=setTimeout(()=>{ sb.rpc("mark_delivered").then(()=>{}); },600);
+}
+function afterSend(){ [1500,4000,9000].forEach(ms=>setTimeout(()=>{ if(cur) loadReceipts(cur.id); },ms)); }
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden||!me) return;
+  scheduleDelivered();
+  if(cur&&($("vChat").classList.contains("on")||$("vInfo").classList.contains("on"))) scheduleRead(cur.id);
+});
+setInterval(()=>{ if(!me||!V2||document.hidden) return;
+  if(cur&&($("vChat").classList.contains("on")||$("vInfo").classList.contains("on"))) loadReceipts(cur.id);
+},6000);
+setInterval(()=>{ if(!me||!V2||document.hidden) return; sb.rpc("mark_delivered").then(()=>{}); },30000);
+
+/* ---------- pesan sementara ---------- */
+const TTLS=[[0,"Nonaktif"],[86400,"24 jam"],[259200,"3 hari"],[604800,"7 hari"],[2592000,"30 hari"]];
+function ttlLabel(s){ const f=TTLS.find(x=>x[0]===(s||0)); return f?f[1]:"Nonaktif"; }
+function openTtl(){
+  if(!cur) return; const r=cur;
+  if(r.kind==="group"&&!(r.created_by===me.id||me.role==="admin")) return toast("Hanya admin grup yang bisa mengubah ini");
+  $("tmOpts").innerHTML=TTLS.map(([sec,l])=>`<button type="button" class="tg${(r.ttl_seconds||0)===sec?" on":""}" data-s="${sec}">${l}</button>`).join("");
+  $("tmOpts").querySelectorAll("button").forEach(b=>b.onclick=async()=>{
+    const sec=+b.dataset.s;
+    const {error}=await sb.rpc("set_room_ttl",{rid:r.id,secs:sec});
+    if(error) return alert(error.message);
+    r.ttl_seconds=sec; if(cur&&cur.id===r.id){ cur.ttl_seconds=sec; setTitle(); }
+    if($("iTtlT")) $("iTtlT").textContent=ttlLabel(sec);
+    $("tm").classList.remove("on");
+  });
+  $("tm").classList.add("on");
+}
+$("tmX").onclick=()=>$("tm").classList.remove("on");
+$("tm").onclick=e=>{ if(e.target.id==="tm") $("tm").classList.remove("on"); };
+async function sysChanged(rid){
+  await loadRooms();
+  const nr=rooms.find(x=>x.id===rid);
+  if(nr&&cur&&cur.id===rid){ cur=nr; setTitle(); if($("iTtlT")) $("iTtlT").textContent=ttlLabel(cur.ttl_seconds); }
+}
+function sweepExpired(){
+  const now=Date.now();
+  document.querySelectorAll("#msgs .m[data-mid]").forEach(el=>{
+    const m=MSG[el.dataset.mid];
+    if(m&&m.expires_at&&Date.parse(m.expires_at)<=now) el.remove();
+  });
+}
+setInterval(sweepExpired,10000);
+setInterval(async()=>{
+  if(!me||!V2||document.hidden) return;
+  try{ await sb.rpc("purge_expired"); }catch(_){}
+  if($("vList").classList.contains("on")){ try{ await loadLast(); renderRooms(); loadReceipts(); }catch(_){} }
+},30000);
 
 
 boot();
