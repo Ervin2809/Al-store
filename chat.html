@@ -1465,7 +1465,9 @@ $("scSend").onclick=async()=>{
       return alert("Gagal mengunggah video: "+up.error.message+"\n\nPastikan chat-permintaan-video.sql sudah dijalankan di Supabase (bucket status-media).");
     }
   }
-  const {error}=await sb.rpc("status_post",{k:SC.kind,b:body||null,bgc:t?SC.bg:null,med:SC.kind==="image"?SC.img:null,aud:SC.aud,tu:[...SC.tu],tr:[...SC.tr],vpath:vpath});
+  const args={k:SC.kind,b:body||null,bgc:t?SC.bg:null,med:SC.kind==="image"?SC.img:null,aud:SC.aud,tu:[...SC.tu],tr:[...SC.tr]};
+  if(vpath) args.vpath=vpath; // teks/foto tetap jalan walau SQL video belum dijalankan
+  const {error}=await sb.rpc("status_post",args);
   b.disabled=false; b.textContent="Kirim status";
   if(error){
     if(vpath) sb.storage.from("status-media").remove([vpath]).then(()=>{},()=>{});
