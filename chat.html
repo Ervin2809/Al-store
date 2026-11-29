@@ -334,7 +334,7 @@ input,textarea{font-size:16px}
 <div id="sv">
   <div id="sBody"></div>
   <div id="sBars"></div>
-  <div class="shd"><div id="sAv"></div><div class="snm"><b id="sNm"></b><span id="sTm"></span></div><button class="ib" id="sDel" type="button" aria-label="Hapus status">🗑</button><button class="ib" id="sX" type="button" aria-label="Tutup">✕</button></div>
+  <div class="shd"><div id="sAv"></div><div class="snm"><b id="sNm"></b><span id="sTm"></span></div><button class="ib" id="sMute" type="button" aria-label="Suara" style="display:none">🔊</button><button class="ib" id="sDel" type="button" aria-label="Hapus status">🗑</button><button class="ib" id="sX" type="button" aria-label="Tutup">✕</button></div>
   <div id="sTag"></div>
   <div class="sz l" id="sL"></div><div class="sz r" id="sR"></div>
   <div id="sFt"></div>
@@ -1341,7 +1341,8 @@ $("tChat").onclick=()=>setTab("chat"); $("tSt").onclick=()=>setTab("st"); $("stF
 setInterval(()=>{ if(me&&V5&&!document.hidden&&$("vList").classList.contains("on")) loadStatuses(); },30000);
 
 /* ---------- penampil status ---------- */
-const SV={list:[],i:0,t:null,k:0};
+const SV={list:[],i:0,t:null,k:0,muted:false};
+const svMuteUI=()=>{ $("sMute").textContent=SV.muted?"🔇":"🔊"; };
 function openStory(uid){
   const l=ST.filter(s=>s.user_id===uid); if(!l.length) return;
   SV.list=l; const i=uid===me.id?0:l.findIndex(s=>!(STV.has(s.id)||s.viewed)); SV.i=i<0?0:i;
@@ -1354,6 +1355,7 @@ async function svShow(){
   $("sAv").innerHTML=avHTML(PROF[s.user_id],names[s.user_id]||"?",38);
   $("sNm").textContent=mine?"Status saya":(names[s.user_id]||"?"); $("sTm").textContent=stTime(s.created_at);
   $("sDel").style.display=mine?"grid":"none";
+  $("sMute").style.display=s.kind==="video"?"grid":"none"; svMuteUI();
   const tg=s.tags||[];
   $("sTag").innerHTML=tg.length?"🏷 "+tg.map(t=>t.k==="u"?"@"+esc(t.n):"👥 "+esc(t.n)).join(" · "):"";
   $("sFt").innerHTML=mine?`<button class="vbtn" id="sVw" type="button">👁 ${+s.views||0} dilihat</button>`:"";
@@ -1371,11 +1373,11 @@ async function svShow(){
     if(tok!==SV.k) return;
     if(!u){ body.innerHTML='<div class="mut">Video tidak tersedia</div>'; }
     else{
-      body.innerHTML=`<video src="${u.u}" playsinline autoplay preload="auto"></video>${s.body?`<div class="scap">${linkify(s.body)}</div>`:""}`;
+      body.innerHTML=`<video src="${u.u}" playsinline preload="auto"></video>${s.body?`<div class="scap">${linkify(s.body)}</div>`:""}`;
       vid=body.querySelector("video");
       vid.onerror=()=>{ if(tok!==SV.k) return; clearTimeout(SV.t); body.innerHTML='<div class="mut">Video gagal dimuat</div>'; SV.t=setTimeout(svNext,2500); };
-      const go=()=>{ vid.play().catch(()=>{ vid.muted=true; vid.play().catch(()=>{}); toast("Video diputar tanpa suara"); }); };
-      go();
+      vid.muted=SV.muted;
+      vid.play().catch(()=>{ SV.muted=true; vid.muted=true; svMuteUI(); vid.play().catch(()=>{}); toast("Ketuk 🔇 untuk menyalakan suara"); });
     }
   }
   else{
@@ -1407,6 +1409,10 @@ async function svShow(){
 function svNext(){ if(SV.i<SV.list.length-1){ SV.i++; svShow(); } else svClose(); }
 function svPrev(){ if(SV.i>0) SV.i--; svShow(); }
 function svClose(){ clearTimeout(SV.t); SV.k++; $("sv").classList.remove("on"); $("sBody").innerHTML=""; renderStatuses(); loadStatuses(); }
+$("sMute").onclick=e=>{
+  e.stopPropagation(); const v=$("sBody").querySelector("video"); SV.muted=!SV.muted; svMuteUI();
+  if(v){ v.muted=SV.muted; v.volume=1; if(v.paused&&!v.ended) v.play().catch(()=>{}); }
+};
 $("sL").onclick=svPrev; $("sR").onclick=svNext; $("sX").onclick=svClose;
 $("sDel").onclick=async()=>{
   const s=SV.list[SV.i]; if(!s) return; clearTimeout(SV.t);
@@ -1527,6 +1533,33 @@ $("scSend").onclick=async()=>{
 };
 
 boot().catch(bootFail);
+
+/* ================= tombol Back HP: tutup layar/popup teratas, bukan keluar halaman ================= */
+(function navBack(){
+  if(!/^https?:$/.test(location.protocol)) return;
+  const L=[ // paling atas → paling bawah
+    ["gm",()=>gmClose()], ["tm",()=>$("tmX").click()], ["se",()=>$("seX").click()], ["sc",()=>closeSC()],
+    ["sv",()=>svClose()], ["pv",()=>closePV()], ["vw",()=>closeViewer()], ["jp",()=>closeJP()],
+    ["pe",()=>$("pe").classList.remove("on")], ["md",()=>$("md").classList.remove("on")],
+    ["vInfo",()=>$("iBack").click()], ["vChat",()=>$("bBack").click()]
+  ];
+  const on=id=>{ const e=$(id); return !!(e&&e.classList.contains("on")); };
+  const depth=()=>L.reduce((n,[id])=>n+(on(id)?(id==="vInfo"?2:1):0),0); // info grup = di atas chat
+  let HD=0, IGN=0, tmr=null;
+  const sync=()=>{
+    const d=depth();
+    if(d>HD){ while(HD<d){ try{ history.pushState({chatNav:++HD},"",location.href); }catch(_){ HD=d; } } }
+    else if(d<HD){ const k=HD-d; HD=d; IGN++; history.go(-k); }   // ditutup lewat tombol di layar → buang entri riwayatnya
+  };
+  new MutationObserver(()=>{ clearTimeout(tmr); tmr=setTimeout(sync,0); })
+    .observe(document.body,{subtree:true,attributes:true,attributeFilter:["class"]});
+  window.addEventListener("popstate",()=>{
+    if(IGN>0){ IGN--; return; }
+    if(HD<=0) return;
+    HD--; const top=L.find(([id])=>on(id)); if(top) top[1]();
+  });
+})();
+
 
 /* ================= intro AlSTORE di header (tanpa robot) ================= */
 (function headerIntro(){
