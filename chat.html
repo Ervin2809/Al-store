@@ -170,14 +170,17 @@ function baseName(user){
   if(n.length<3) n=(n+"member").slice(0,8);
   return n.slice(0,14);
 }
+let PROFILE_ERR="";
 async function ensureProfile(user){
-  let {data:pr}=await sb.from("profiles").select("id,username").eq("id",user.id).maybeSingle();
+  let {data:pr,error:e0}=await sb.from("chat_profiles").select("id,username").eq("id",user.id).maybeSingle();
+  if(e0) PROFILE_ERR=e0.message||String(e0.code);
   if(pr) return pr;
   const base=baseName(user);
   for(let i=0;i<6;i++){
     const un=i===0?base:base+Math.floor(100+Math.random()*900);
-    const r=await sb.from("profiles").insert({id:user.id,username:un}).select("id,username").single();
+    const r=await sb.from("chat_profiles").insert({id:user.id,username:un}).select("id,username").single();
     if(!r.error) return r.data;
+    PROFILE_ERR=r.error.message||String(r.error.code);
     if(r.error.code!=="23505") break;
   }
   return null;
@@ -188,7 +191,7 @@ async function boot(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session) return show("vAuth");
   const pr=await ensureProfile(session.user);
-  if(!pr){$("amsg").textContent="Akun chat gagal dibuat. Coba logout lalu login lagi di AL-STORE."; return show("vAuth");}
+  if(!pr){$("amsg").textContent="Akun chat gagal dibuat"+(PROFILE_ERR?" ("+PROFILE_ERR+")":"")+". Coba logout lalu login lagi di AL-STORE."; return show("vAuth");}
   me=pr; names[me.id]=me.username;
   await sb.rpc("join_room",{c:"alstore"});
   let g=q; try{g=g||localStorage.getItem("alstore_chat_g"); localStorage.removeItem("alstore_chat_g")}catch(_){}
@@ -208,8 +211,8 @@ async function loadRooms(){
   rooms=(data||[]).map(x=>x.rooms).filter(Boolean);
   const dm=rooms.filter(r=>r.kind==="dm");
   if(dm.length){
-    const {data:ms}=await sb.from("members").select("room_id,profiles(username)").in("room_id",dm.map(r=>r.id)).neq("user_id",me.id);
-    (ms||[]).forEach(m=>{const r=rooms.find(x=>x.id===m.room_id); if(r&&m.profiles) r.name=m.profiles.username;});
+    const {data:ms}=await sb.from("members").select("room_id,chat_profiles(username)").in("room_id",dm.map(r=>r.id)).neq("user_id",me.id);
+    (ms||[]).forEach(m=>{const r=rooms.find(x=>x.id===m.room_id); if(r&&m.chat_profiles) r.name=m.chat_profiles.username;});
   }
   renderRooms();
 }
@@ -231,14 +234,14 @@ async function openRoom(id){
   $("cTitle").textContent=cur.name||"Chat";
   $("bShare").style.display=cur.kind==="group"?"grid":"none";
   $("msgs").innerHTML=""; show("vChat");
-  const {data}=await sb.from("messages").select(COLS+",profiles(username)").eq("room_id",id).order("created_at",{ascending:false}).limit(100);
+  const {data}=await sb.from("messages").select(COLS+",chat_profiles(username)").eq("room_id",id).order("created_at",{ascending:false}).limit(100);
   const list=(data||[]).reverse();
   const oids=list.filter(m=>m.kind==="image"&&m.once&&m.user_id!==me.id).map(m=>m.media_id);
   if(oids.length){
     const {data:vs}=await sb.from("media_views").select("media_id").in("media_id",oids);
     (vs||[]).forEach(v=>SEEN.add(v.media_id));
   }
-  list.forEach(m=>{if(m.profiles)names[m.user_id]=m.profiles.username; addMsg(m)});
+  list.forEach(m=>{if(m.chat_profiles)names[m.user_id]=m.chat_profiles.username; addMsg(m)});
   scrollEnd();
   if(chan) sb.removeChannel(chan);
   const flt="room_id=eq."+id;
@@ -246,7 +249,7 @@ async function openRoom(id){
   .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:flt},async p=>{
     const m=p.new;
     if(!names[m.user_id]){
-      const {data:pf}=await sb.from("profiles").select("username").eq("id",m.user_id).maybeSingle();
+      const {data:pf}=await sb.from("chat_profiles").select("username").eq("id",m.user_id).maybeSingle();
       names[m.user_id]=pf?pf.username:"?";
     }
     const near=$("msgs").scrollHeight-$("msgs").scrollTop-$("msgs").clientHeight<120;
@@ -408,7 +411,7 @@ $("bNew").onclick=async()=>{
 let qT;
 async function findUsers(){
   const q=$("qs").value.trim().toLowerCase();
-  let r=sb.from("profiles").select("id,username").neq("id",me.id).order("username").limit(50);
+  let r=sb.from("chat_profiles").select("id,username").neq("id",me.id).order("username").limit(50);
   if(q) r=r.ilike("username","%"+q.replace(/[%_]/g,"")+"%");
   const {data}=await r;
   $("ul").innerHTML=(data||[]).map(u=>`<div class="row" data-id="${u.id}"><div class="av">${esc(u.username[0].toUpperCase())}</div><b>${esc(u.username)}</b></div>`).join("")||`<div class="sec">Tidak ada user</div>`;
