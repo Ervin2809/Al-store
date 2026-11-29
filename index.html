@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#07040f">
 <script>try{var __t=localStorage.getItem("alstore_theme");if(__t==="light"||__t==="dark")document.documentElement.setAttribute("data-theme",__t)}catch(e){}</script>
 <title>AlSTORE — Digital Store Otomatis 24 Jam</title>
@@ -601,6 +601,8 @@ html[data-theme="light"] .kbox code{color:#15803d}
 .tile.off img,.tile.off .box{filter:grayscale(.75) brightness(.55)}
 .tile .mnt{position:absolute;left:8px;top:8px;z-index:2;background:#f5b400;color:#1a1200;font-weight:800;font-size:10px;letter-spacing:.06em;padding:3px 9px;border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,.4)}
 </style>
+<style>html,body,*{touch-action:pan-x pan-y}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}</style>
+<script>["gesturestart","gesturechange","gestureend"].forEach(function(e){document.addEventListener(e,function(ev){ev.preventDefault()},{passive:false})});document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault()},{passive:false});</script>
 </head>
 <body>
 <script>
