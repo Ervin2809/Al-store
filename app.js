@@ -667,7 +667,7 @@ function refreshPay(total){
   }
   b.hidden = false; b.style.display = "";
   const sal = getSaldo(), ok = sal >= total, sm = b.querySelector("small");
-  b.classList.toggle("nsf", !ok); b.disabled = false; b.setAttribute("aria-disabled", String(!ok));
+  b.classList.toggle("nsf", !ok); b.disabled = !ok; b.setAttribute("aria-disabled", String(!ok));   /* saldo kurang: abu-abu & tidak bisa ditekan */
   const sn = dripSaldoOn() ? "Saldo Drip" : "Saldo kamu";
   sm.textContent = ok ? "Bayar pakai saldo · " + sn + " " + rp(sal) : "Saldo tidak cukup · " + sn + " " + rp(sal);
   if(!ok && S.pay === "Saldo"){
@@ -2525,7 +2525,8 @@ async function loadTesti(){
   try{
     const sb = await cloudClient(); if(!sb) return;
     const {data, error} = await sb.from("testimonials").select("name,rating,body,product_name").eq("approved", true).order("created_at", {ascending: false}).limit(10);
-    if(error || !data || !data.length) return;
+    if(error || !data) return;
+    if(!data.length){ $("testiRail").innerHTML = `<p class="mut" style="padding:4px 2px">Belum ada ulasan. Ulasan dari pembeli akan tampil di sini setelah pesanan selesai.</p>`; sec.hidden = false; return; }
     $("testiRail").innerHTML = data.map(t => `<article class="tcard"><div class="tst" role="img" aria-label="Rating ${t.rating} dari 5">${starsTxt(t.rating)}</div><p>${esc(t.body)}</p><small><b>${esc(t.name)}</b>${t.product_name ? " · " + esc(t.product_name) : ""}</small></article>`).join("");
     sec.hidden = false;
   }catch(_){}
