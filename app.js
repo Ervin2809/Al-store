@@ -175,7 +175,7 @@ function tile(p){
     ? `<img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy">`
     : `<div class="box" style="color:#fff;background:linear-gradient(160deg,hsl(${p.hue} 70% 18%),#05020c);border:2px solid hsl(${p.hue} 90% 58%);box-shadow:0 0 18px hsl(${p.hue} 90% 50% / .45)">${esc(p.short)}</div>`;
   const off = dripOff(p);
-  return `<div class="tile${off ? " off" : ""}">${inner}<span class="plat">${esc(p.platform)}</span>${off ? `<span class="mnt">${off === "maintenance" ? "MAINTENANCE" : "STOK HABIS"}</span>` : ""}</div>`;
+  return `<div class="tile${off ? " off" : ""}">${inner}${off ? `<span class="mnt">${off === "maintenance" ? "MAINTENANCE" : "STOK HABIS"}</span>` : ""}</div>`;
 }
 /* produk Drip yang semua paketnya tidak bisa dibeli: "maintenance" atau "empty" ("" = ada yang bisa dibeli) */
 function dripOff(p){
@@ -620,7 +620,7 @@ function openProduct(id){
   { const lk = guestLock(); if(lk){ showPage("order", "a", lk); flash("Selesaikan pesananmu dulu. Tekan Kembali ke Beranda kalau sudah selesai."); return; } }
   DRAWER_RET = false; S.pid = id; S.pkg = 0; S.qty = 1; S.tab = "buy"; $("err").textContent = "";
   const p = prod();
-  $("pcard").innerHTML = `${tile(p)}<div><h2>${esc(p.name)}</h2><span class="badge">${esc(p.platform)}</span></div>`;
+  $("pcard").innerHTML = `${tile(p)}<div><h2>${esc(p.name)}</h2></div>`;
   clearInterval(cdTimer); $("pageView").hidden = true;
   $("homeView").hidden = true; $("productView").hidden = false;
   fillBuyer(); renderPkgs(); setTab("buy"); updTotal(); restoreScroll();
@@ -2132,15 +2132,31 @@ function dripMap(p){
     hue: dripHue(p.code), img: p.image || "", sold: 0, popular: 0, drip: 1,
     packages: (p.items || []).map(i => [i.duration || i.label, i.price, i.sku, i.status, i.stock])};
 }
+const DRIP_CK = "alstore_catalog_v1";
+let dripRetry = 0;
+function dripApply(j){
+  const list = normDB({products: j.products.map(dripMap)}).products;
+  if(!list.length) throw new Error("kosong");
+  DB.products = list; DRIP.failed = false;
+  captureBase(); applyMarkup(); applyPlatOverride(); refreshAll();
+  return list;
+}
 function dripLoad(){
   if(!DRIP.url) return Promise.resolve(false);
   if(DRIP.loading) return DRIP.loading;
+  /* katalog tersimpan di HP ditampilkan dulu (instan), lalu diperbarui dari Worker di belakang layar */
+  if(!DB.products.length){
+    try{
+      const c = JSON.parse(localStorage.getItem(DRIP_CK) || "null");
+      if(c && c.j && Array.isArray(c.j.products) && Date.now() - c.t < 7 * 864e5){ dripApply(c.j); DRIP.pending = false; renderGrid(); }
+    }catch(_){}
+  }
   DRIP.loading = fetch(DRIP.url + "/catalog").then(r => r.json().then(j => ({ok: r.ok, j}))).then(({ok, j}) => {
     if(!ok || !Array.isArray(j.products)) throw new Error("catalog");
-    const list = normDB({products: j.products.map(dripMap)}).products;
-    if(!list.length) throw new Error("kosong");
-    DB.products = list; DRIP.failed = false;
-    captureBase(); applyMarkup(); applyPlatOverride(); refreshAll();
+    const list = dripApply(j);
+    try{ localStorage.setItem(DRIP_CK, JSON.stringify({t: Date.now(), j})); }catch(_){}
+    /* ada produk yang fotonya belum terisi di Worker -> coba lagi diam-diam, tanpa perlu muat ulang halaman */
+    if(list.some(p => !p.img) && dripRetry < 5){ dripRetry++; setTimeout(dripLoad, 3000 + dripRetry * 2000); } else dripRetry = 0;
     return true;
   }).catch(() => { if(!DB.products.length){ DRIP.failed = true; renderGrid(); } return false; }).finally(() => { DRIP.loading = null; DRIP.pending = false; });
   return DRIP.loading;
