@@ -1,0 +1,2551 @@
+/* ================= EDIT BAGIAN INI ================= */
+const VERIF_IMG = "assets/image-c7069daf.png";
+const BRAND_IMG = "assets/image-08bbcee6.webp";
+const LOGO_MARK = "assets/image-9848dc10.webp";
+const CONFIG = {
+  supabaseUrl: "https://oktbpyuyveqegukfeydy.supabase.co",       // isi: Project URL dari Supabase (https://xxxx.supabase.co)
+  supabaseKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9rdGJweXV5dmVxZWd1a2ZleWR5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NzcwMDIsImV4cCI6MjExMTM1MzAwMn0.Z4OxloR_WEwTWBUSd9J4nyHMRCVjvql028xGHlWWaU4",       // isi: anon / publishable key dari Supabase (BUKAN service_role)
+  dripUrl: "https://dripervin.al-store.biz.id",   // Worker katalog Drip
+  dripBuy: false,   // ubah ke true HANYA setelah pembelian key dari Drip (pengiriman key asli) sudah dipasang
+  keyPrefix: "",   // opsional: 4 huruf awal key, mis. "rezz" -> rezz-xxxx-xxxx. Kosong = acak semua
+  googleClientId: "819412954986-q3fp052r1ts6i23f2imt2rt1ggggqt8m.apps.googleusercontent.com",           // isi Client ID dari Google Cloud Console (xxxx.apps.googleusercontent.com) agar tombol Google aktif
+  brandA: "Al", brandB: "STORE",
+  about: "Toko digital otomatis 24 jam. Pilih produk, bayar, pesanan diproses cepat. Ganti teks ini dengan deskripsi tokomu.",
+  wa: "6281234567890",              // format 62..., tanpa + dan spasi
+  telegram: "https://t.me/username",
+  channel: "https://t.me/username_channel",
+  channel2: "https://t.me/username_backup",
+  banners: [
+    // pic: gambar banner penuh (tanpa teks & tombol). Urutan = urutan tampil.
+    {title: "AL-STORE - al-store.biz.id", pic: "assets/image-a8ea2b20.webp"},
+    {title: "AL-STORE - Lebih mudah, lebih murah", pic: "assets/image-ad8f3f3b.webp"},
+    {title: "AL-STORE - Top Up, Game, E-Wallet & More", pic: "assets/image-93c8abdb.webp"}
+  ],
+  ticker: {on: true, speed: 5, items: ["Selamat datang di toko kami", "Website digital store otomatis 24 jam", "100% aman & terpercaya", "Pesanan diproses cepat"]}
+};
+const PRODUCTS = [
+  // img: URL gambar produk (opsional). sold: jumlah terjual (0 = disembunyikan).
+  {id:"p1", name:"Produk Contoh 01", short:"CONTOH 01", cat:"NON ROOT", platform:"ANDROID", hue:225, sold:0, popular:1,
+   how:["Langkah pertama","Langkah kedua","Langkah ketiga"],
+   packages:[["1 Hari",5000],["7 Hari",25000],["30 Hari",80000]]},
+  {id:"p2", name:"Produk Contoh 02", short:"CONTOH 02", cat:"IOS PANEL", platform:"iOS", hue:195, sold:0, popular:2,
+   how:["Langkah pertama","Langkah kedua"],
+   packages:[["1 Hari",6000],["7 Hari",30000]]},
+  {id:"p3", name:"Produk Contoh 03", short:"CONTOH 03", cat:"FF PROXY", platform:"ANDROID", hue:265, sold:0, popular:3,
+   how:["Langkah pertama","Langkah kedua"],
+   packages:[["1 Hari",4000],["3 Hari",10000],["7 Hari",20000]]},
+  {id:"p4", name:"Produk Contoh 04 (Android + iOS)", short:"CONTOH 04", cat:"ROOT PANEL", platform:"ANDROID", hue:210, sold:0,
+   how:["Langkah pertama"], packages:[["1 Hari",7000],["7 Hari",35000]]},
+  {id:"p5", name:"Produk Contoh 05", short:"CONTOH 05", cat:"PC PANEL", platform:"ANDROID", hue:240, sold:0,
+   how:["Langkah pertama"], packages:[["1 Hari",3500]]},
+  {id:"p6", name:"Produk Contoh 06", short:"CONTOH 06", cat:"IOS PANEL", platform:"iOS", hue:280, sold:0,
+   how:["Langkah pertama"], packages:[["1 Hari",9000],["30 Hari",90000]]}
+];
+/* Unduhan & panduan pasang (bisa ditimpa per produk: tambahkan files:{android:[[nama,tipe,url]], ios:[...]} dan setup:{android:[{t,video}], ios:[...]} di produk) */
+const GUIDE_DEFAULT = {
+  files: {
+    android: [["Aplikasi Utama (APK)", "APK", "#"], ["Tool Pendukung", "Tool", "#"]],
+    ios: [["Aplikasi Utama (iOS)", "IPA", "#"], ["Tool Pendukung", "Tool", "#"]]
+  },
+  setup: {
+    android: [{t: "TUTORIAL CARA PAKAI", video: ""}],
+    ios: [{t: "TUTORIAL CARA PAKAI", video: ""}]
+  }
+};
+/* Notifikasi "baru membeli": isi dari data ORDER ASLI tokomu. Kosong = tidak tampil. */
+const RECENT_ORDERS = []; // contoh: [{who:"ab***", item:"Produk Contoh 01", ago:"5 menit yang lalu"}]
+/* =================================================== */
+
+const $ = id => document.getElementById(id);
+const rp = n => "Rp" + Number(n).toLocaleString("id-ID");
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+const CHAT_URL = "chat.html";   /* admin dihubungi lewat halaman chat, bukan WhatsApp */
+const waLink = t => "https://wa.me/" + CONFIG.wa + (t ? "?text=" + encodeURIComponent(t) : "");
+const cssUrl = u => "url('" + encodeURI(u).replace(/'/g, "%27").replace(/&/g, "&amp;") + "')";
+const safeHref = h => (h === "WA" || /^#/.test(h) || /^https?:\/\//i.test(h)) ? h : "#list";
+
+const DEFAULT_SHOP = {
+  brandA: CONFIG.brandA, brandB: CONFIG.brandB, about: CONFIG.about,
+  wa: CONFIG.wa, telegram: CONFIG.telegram, channel: CONFIG.channel, channel2: CONFIG.channel2, logo: LOGO_MARK, howUrl: "",
+  how: "1. Pilih produk dan paket yang kamu mau.\n2. Isi nama dan nomor WhatsApp aktif.\n3. Tekan Beli Sekarang, lalu kirim pesanan ke admin lewat WhatsApp.\n4. Ikuti arahan admin untuk pembayaran dan penerimaan pesananmu.",
+  faq: "Berapa lama pesanan diproses?\nAdmin memproses secepatnya setelah pesananmu masuk. Jam proses mengikuti jam online admin.\n\nBagaimana cara membayar?\nAdmin akan memberi tahu metode pembayaran lewat WhatsApp setelah pesananmu masuk.\n\nBisa refund?\nProduk digital yang sudah dikirim tidak dapat direfund, kecuali ada kendala dari pihak toko.",
+  terms: "1. Dengan memesan, kamu setuju mengikuti syarat ini.\n2. Pastikan produk, paket, dan data yang kamu isi sudah benar sebelum memesan.\n3. Produk digital yang sudah dikirim tidak dapat dikembalikan, kecuali terbukti bermasalah dari pihak toko.\n4. Toko berhak menolak atau membatalkan pesanan yang mencurigakan.\n5. Syarat ini dapat berubah sewaktu-waktu.",
+  privacy: "Situs ini tidak menyimpan data pribadimu di server.\nNama dan nomor WhatsApp hanya dipakai untuk menyusun pesan pesanan yang kamu kirim sendiri ke admin lewat WhatsApp.\nUntuk pertanyaan soal data, hubungi admin lewat Chat."
+};
+const DEFAULT_DB = {products: PRODUCTS, banners: CONFIG.banners, ticker: CONFIG.ticker};
+function slugify(n){ return String(n || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "") || "produk"; }
+function ensureSlugs(list){ const used = new Set(); list.forEach(p => { const base = p.slug ? slugify(p.slug) : slugify(p.name); let s = base, n = 2; while(used.has(s)) s = base + "-" + n++; used.add(s); p.slug = s; }); return list; }
+function normDB(d){
+  d = d || {};
+  const t = Object.assign({on:true, speed:5, items:[]}, d.ticker || {});
+  const products = (Array.isArray(d.products) ? d.products : []).map(p => ({
+    id: p.id || "p" + Math.random().toString(36).slice(2, 8), name: p.name || "Produk", short: p.short || p.name || "PRODUK",
+    cat: p.cat || "Lainnya", platform: p.platform || "ANDROID", hue: 262 + ((+p.hue || 0) % 50), img: p.img || "", sold: p.sold || 0, rating: Math.min(5, Math.max(0, +p.rating || 0)), reviews: Math.max(0, Math.round(+p.reviews || 0)),
+    desc: p.desc || "", how: Array.isArray(p.how) ? p.how : [],
+    packages: (Array.isArray(p.packages) ? p.packages : []).filter(k => k && k[0] && k[1] > 0),
+    popular: p.popular || 0, slug: p.slug || "", drip: p.drip ? 1 : 0,
+    files: (p.files && typeof p.files === "object") ? p.files : null, setup: (p.setup && typeof p.setup === "object") ? p.setup : null, ver: p.ver || ""
+  })).filter(p => p.packages.length);
+  ensureSlugs(products);
+  const banners = (Array.isArray(d.banners) ? d.banners : []).map(b => ({
+    title: b.title || "", text: b.text || "", cta: b.cta || "", href: b.href || "#list", cls: b.cls || "s0", img: b.img || "", pic: b.pic || "",
+    logos: (Array.isArray(b.logos) ? b.logos : []).filter(x => typeof x === "string" && x)
+  })).filter(b => b.title);
+  const sd = d.strips || {}, mk = (k, ttl) => ({title: (sd[k] && sd[k].title) || ttl, items: ((sd[k] && sd[k].items) || []).filter(x => x && x.img).map(x => ({img: x.img}))});
+  const sh = d.shop || {}, shop = {};
+  Object.keys(DEFAULT_SHOP).forEach(k => shop[k] = (typeof sh[k] === "string" && sh[k].trim()) ? sh[k] : DEFAULT_SHOP[k]);
+  return {products, banners, ticker: t, shop, strips: {games: mk("games", "Game Populer"), pay: mk("pay", "Galeri Lainnya")}};
+}
+let DB = normDB(clone(DEFAULT_DB));
+const S = {cat:"ALL", q:"", pid:null, pkg:0, qty:1, pay:"QRIS", tab:"buy", guest:"", slide:0};
+const prod = () => DB.products.find(p => p.id === S.pid);
+
+let flashT = 0;
+function flash(msg){
+  const el = $("flash"); el.textContent = msg; el.hidden = false;
+  clearTimeout(flashT); flashT = setTimeout(() => el.hidden = true, 3200);
+}
+
+/* ---------- tema terang / gelap ---------- */
+const THEME_KEY = "alstore_theme";
+const getTheme = () => { try{ const t = localStorage.getItem(THEME_KEY); return t === "light" || t === "dark" ? t : null; }catch(_){ return null; } };
+function setTheme(t, keep = true){
+  document.documentElement.setAttribute("data-theme", t);
+  if(keep){ try{ localStorage.setItem(THEME_KEY, t); }catch(_){} }
+  const m = document.querySelector('meta[name="theme-color"]'); if(m) m.content = t === "light" ? "#f6f2ff" : "#07040f";
+  const mt = $("mTheme"); if(mt && mt.querySelector("span")) mt.querySelector("span").textContent = t === "light" ? "Ganti ke tema gelap" : "Ganti ke tema terang";
+}
+function askTheme(){
+  const w = document.createElement("div");
+  w.className = "thm"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); w.setAttribute("aria-label", "Pilih tema");
+  w.innerHTML = `<div class="box"><h3>Pilih tampilan</h3><p>Pilih warna yang nyaman untuk matamu. Bisa diganti kapan saja lewat menu.</p>
+    <div class="opts"><button type="button" data-t="light"><i></i>Terang</button><button type="button" data-t="dark"><i></i>Gelap</button></div></div>`;
+  w.addEventListener("click", e => { const b = e.target.closest("button[data-t]"); if(!b) return; setTheme(b.dataset.t); w.remove(); });
+  document.body.appendChild(w);
+  w.querySelector("button").focus();
+}
+{ const t = getTheme(); setTheme(t || "dark", false); }
+$("mTheme").addEventListener("click", e => { e.preventDefault(); setTheme((document.documentElement.getAttribute("data-theme") === "light") ? "dark" : "light"); });
+
+
+/* ---------- static bits ---------- */
+const waNum = v => { v = String(v || "").replace(/\D/g, ""); return v.startsWith("0") ? "62" + v.slice(1) : v; };
+function applyShop(){
+  const sh = DB.shop;
+  Object.assign(CONFIG, {brandA: sh.brandA, brandB: sh.brandB, about: sh.about, wa: waNum(sh.wa), telegram: sh.telegram, channel: sh.channel, channel2: sh.channel2});
+  { const pv = ($("productView") && !$("productView").hidden && S.pid) ? prod() : null; document.title = pv ? pv.name + " — " + brandName() : brandName() + " — Digital Store Otomatis 24 Jam"; }
+  const brandHTML = `<img class="brandimg" src="${BRAND_IMG}" alt="${esc(brandName())}">`;
+  const brandVHTML = brandHTML + `<img class="vbadge" src="${VERIF_IMG}" alt="Terverifikasi" title="Terverifikasi">`;
+  $("brand").innerHTML = brandVHTML; $("brandP").innerHTML = brandVHTML; $("brand2").innerHTML = brandHTML;
+  $("brand3").textContent = CONFIG.brandA + CONFIG.brandB;
+  { const l = ((CONFIG.brandA.match(/[A-Za-z0-9]/) || ["A"])[0]).toUpperCase();
+    { const fb = sh.logo || ("data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='#8b3df5'/><text x='32' y='45' font-size='38' font-family='Arial' font-weight='800' text-anchor='middle' fill='white'>" + l + "</text></svg>"));
+      document.querySelectorAll('link[rel~="icon"]').forEach(x => { x.removeAttribute("sizes"); x.removeAttribute("type"); x.href = fb; }); }
+    const md = document.querySelector('meta[name="description"]'); if(md) md.content = CONFIG.about; }
+  { const lg = $("logo"); if(sh.logo) lg.innerHTML = `<img src="${esc(sh.logo)}" alt="">`; else lg.textContent = (CONFIG.brandA[0] || "A").toUpperCase(); }
+  $("aboutText").textContent = CONFIG.about;
+  ["soWa","mWa"].forEach(i => { const a = $(i); a.href = CHAT_URL; a.removeAttribute("target"); a.removeAttribute("rel"); });
+  const dead = u => !u || /\/username/i.test(u);
+  [[["soTg"], CONFIG.telegram], [["soCh"], CONFIG.channel]].forEach(([ids, url]) => ids.forEach(i => { $(i).href = url; $(i).style.display = dead(url) ? "none" : ""; }));
+}
+$("yr").textContent = new Date().getFullYear();
+applyShop();
+let INFO_OPEN = false;
+const INFO_T = {how:"Cara Beli", faq:"Bantuan / FAQ", terms:"Syarat Ketentuan", privacy:"Kebijakan Privasi"};
+function showInfo(k){
+  const pushedInfo = pushUrl(null, slugOfInfo(k)); INFO_OPEN = true; if(pushedInfo) OV_HIST = true;
+  openModal(`<div class="hd"><h5>${esc(INFO_T[k])}</h5><button class="x" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="info">${esc(DB.shop[k])}</div>${k === "faq" ? `<a class="wa" href="${waLink("Halo admin, saya mau tanya.")}" target="_blank" rel="noopener" style="text-decoration:none;display:block;text-align:center">Chat admin</a>` : ""}`);
+}
+$("howBtn").addEventListener("click", () => {
+  const u = String((DB.shop && DB.shop.howUrl) || "").trim();
+  if(/^https:\/\//i.test(u)) window.open(u, "_blank", "noopener"); else showInfo("how");
+});
+const HELP_OF = {faq:"faq", terms:"syarat", warranty:"garansi", privacy:"privasi"};
+document.addEventListener("click", e => {
+  const h = e.target.closest("[data-help]"); if(h){ e.preventDefault(); if(PG.name === "help" && !$("pageView").hidden) helpGo(h.dataset.help); else showPage("help", h.dataset.help); return; }
+  const a = e.target.closest("[data-info]"); if(!a) return;
+  e.preventDefault();
+  if(HELP_OF[a.dataset.info]) showPage("help", HELP_OF[a.dataset.info]); else showInfo(a.dataset.info);
+});
+
+/* ---------- tiles / cards ---------- */
+function tile(p){
+  const inner = p.img
+    ? `<img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy">`
+    : `<div class="box" style="color:#fff;background:linear-gradient(160deg,hsl(${p.hue} 70% 18%),#05020c);border:2px solid hsl(${p.hue} 90% 58%);box-shadow:0 0 18px hsl(${p.hue} 90% 50% / .45)">${esc(p.short)}</div>`;
+  const off = dripOff(p);
+  return `<div class="tile${off ? " off" : ""}">${inner}<span class="plat">${esc(p.platform)}</span>${off ? `<span class="mnt">${off === "maintenance" ? "MAINTENANCE" : "STOK HABIS"}</span>` : ""}</div>`;
+}
+/* produk Drip yang semua paketnya tidak bisa dibeli: "maintenance" atau "empty" ("" = ada yang bisa dibeli) */
+function dripOff(p){
+  if(!p.drip || !p.packages.length || p.packages.some(k => k[3] === "ready")) return "";
+  return p.packages.some(k => k[3] === "maintenance") ? "maintenance" : "empty";
+}
+/* urutan produk di beranda: FF PROXY dulu, lalu NON ROOT, IOS, ROOT, PC; produk yang tidak bisa dibeli di paling bawah tiap kategori */
+const ALL_ORDER = ["FF PROXY", "NON ROOT", "IOS PANEL", "ROOT PANEL", "PC PANEL"];
+function gridRank(p){ const i = ALL_ORDER.indexOf(p.cat); return (i < 0 ? ALL_ORDER.length : i) * 2 + (dripOff(p) ? 1 : 0); }
+const minPrice = p => Math.min(...p.packages.map(x => x[1]));
+function card(p, rank){
+  return `<article class="card">${rank ? `<span class="rank">#${rank}</span>` : ""}${tile(p)}
+    <div class="name">${esc(p.name)}</div>
+    <div><small>Mulai dari</small><div class="price">${rp(minPrice(p))}</div></div>
+    ${p.sold ? `<div class="sold">${p.sold.toLocaleString("id-ID")} terjual</div>` : ""}
+    <button class="go" data-id="${esc(p.id)}">${dripOff(p) ? "Detail" : "Beli"}</button></article>`;
+}
+function gridCard(p){
+  const star = '<svg viewBox="0 0 24 24" width="14" height="14" fill="#facc15" aria-hidden="true"><path d="M12 2l3 6.9 7.5.7-5.7 5 1.7 7.4L12 18.1 5.5 22l1.7-7.4-5.7-5 7.5-.7z"/></svg>';
+  const pill = p.rating > 0 ? `<span class="pill2">${star}${p.rating.toFixed(1)}${p.reviews ? " (" + p.reviews.toLocaleString("id-ID") + ") ulasan" : ""}</span>` : (p.sold ? `<span class="pill2">${p.sold.toLocaleString("id-ID")} terjual</span>` : "");
+  return `<article class="pc"><div class="go" data-id="${esc(p.id)}">${tile(p)}</div>
+    <div class="pb"><div class="pcat">${esc(p.cat)}<span class="vf">${IC.check}</span></div>
+      <div class="pn go" data-id="${esc(p.id)}">${esc(p.name)}</div>
+      ${pill}
+      <div class="pp"><span class="pf">Mulai dari</span>${rp(minPrice(p))}</div>
+      <button type="button" class="go pbtn" data-id="${esc(p.id)}">${IC.bag}${dripOff(p) ? "Detail" : "Beli"}</button></div></article>`;
+}
+function renderRail(){
+  const pop = DB.products.filter(p => p.popular).sort((a,b) => a.popular - b.popular);
+  $("popSec").hidden = !pop.length;
+  $("rail").innerHTML = pop.map((p,i) => card(p, i + 1)).join("");
+}
+/* urutan kategori di beranda. Isi cat produk dengan salah satu nama ini; kategori lain di luar daftar tetap muncul di belakang */
+const CATEGORIES = ["NON ROOT", "FF PROXY", "IOS PANEL", "ROOT PANEL", "PC PANEL"];
+const cats = () => [...new Set([...CATEGORIES, ...DB.products.map(p => p.cat)])];
+function renderPills(){
+  if(S.cat !== "ALL" && !cats().includes(S.cat)) S.cat = "ALL";
+  $("pills").innerHTML = ["ALL", ...cats()].map(c =>
+    `<button class="pill" data-c="${esc(c)}" aria-pressed="${S.cat===c}">${esc(c)}</button>`).join("");
+}
+function renderGrid(){
+  const q = S.q.trim().toLowerCase();
+  const list = DB.products.filter(p => (S.cat==="ALL" || p.cat===S.cat) && p.name.toLowerCase().includes(q)).sort((a, b) => gridRank(a) - gridRank(b));
+  const dz = typeof DRIP !== "undefined" ? DRIP : {};
+  $("grid").innerHTML = list.length ? list.map(p => gridCard(p)).join("") : `<p class="empty">${dz.pending ? "Memuat produk…" : dz.failed ? "Gagal memuat produk. Muat ulang halaman." : !q && S.cat !== "ALL" ? "Belum ada produk di kategori ini." : "Produk tidak ditemukan."}</p>`;
+}
+
+/* ---------- banner ---------- */
+function renderBanner(){
+  const bs = DB.banners;
+  document.querySelector(".banner").hidden = !bs.length;
+  $("slides").innerHTML = bs.map(b => {
+    if(b.pic) return `<div class="slide pic"><img src="${esc(b.pic)}" alt="${esc(b.title)}" draggable="false"></div>`;
+    const href = safeHref(b.href);
+    const bg = b.img ? ` style="background-image:linear-gradient(90deg,rgba(5,2,12,.82),rgba(5,2,12,.3)),${cssUrl(b.img)};background-size:cover;background-position:center"` : "";
+    return `<div class="slide ${esc(b.cls)}"${bg}><h2>${esc(b.title)}</h2>${b.text ? `<p>${esc(b.text)}</p>` : ""}${(b.logos || []).length ? `<div class="lg">${b.logos.map(u => `<span><img src="${esc(u)}" alt="" loading="lazy"></span>`).join("")}</div>` : ""}${b.cta ? `<a href="${href === "WA" ? waLink() : esc(href)}" ${/^#/.test(href) ? "" : 'target="_blank" rel="noopener"'}>${esc(b.cta)}</a>` : ""}</div>`;
+  }).join("");
+  $("dots").innerHTML = bs.length > 1 ? bs.map((_,i) => `<button aria-label="Slide ${i+1}" data-i="${i}"></button>`).join("") : "";
+  goSlide(0);
+}
+function goSlide(i){
+  S.slide = i;
+  $("slides").style.transform = `translateX(-${i*100}%)`;
+  [...$("dots").children].forEach((d,k) => d.setAttribute("aria-current", k===i));
+  autoSlide();
+}
+let autoT = 0;
+function autoSlide(){
+  clearInterval(autoT);
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  autoT = setInterval(() => { if(DB.banners.length > 1) goSlide((S.slide + 1) % DB.banners.length); }, 4500);
+}
+$("dots").addEventListener("click", e => { const b = e.target.closest("button"); if(b) goSlide(+b.dataset.i); });
+/* geser manual (swipe / drag) */
+(function(){
+  const box = document.querySelector(".banner"), sl = $("slides");
+  let x0 = 0, y0 = 0, dx = 0, w = 1, down = false, lock = false, moved = false;
+  box.addEventListener("pointerdown", e => {
+    if(DB.banners.length < 2 || (e.pointerType === "mouse" && e.button !== 0) || e.target.closest(".dots")) return;
+    down = true; lock = false; moved = false; x0 = e.clientX; y0 = e.clientY; dx = 0; w = box.clientWidth || 1;
+  });
+  box.addEventListener("pointermove", e => {
+    if(!down) return;
+    dx = e.clientX - x0; const dy = e.clientY - y0;
+    if(!lock){
+      if(Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)){ down = false; return; }
+      if(Math.abs(dx) > 8){ lock = true; clearInterval(autoT); sl.style.transition = "none"; try{ box.setPointerCapture(e.pointerId); }catch(_){} }
+    }
+    if(lock){ moved = true; sl.style.transform = `translateX(calc(-${S.slide*100}% + ${dx}px))`; }
+  });
+  const end = () => {
+    if(!down) return; down = false;
+    if(!lock) return; lock = false;
+    sl.style.transition = "";
+    const n = DB.banners.length; let i = S.slide;
+    if(dx < -w * .15) i = (i + 1) % n; else if(dx > w * .15) i = (i - 1 + n) % n;
+    goSlide(i);
+  };
+  box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end);
+  box.addEventListener("click", e => { if(moved){ e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
+})();
+
+/* ---------- teks berjalan ---------- */
+function mountTicker(el, t){
+  const items = (t.items || []).map(s => String(s).trim()).filter(Boolean);
+  if(!t.on || !items.length){ el.hidden = true; el.innerHTML = ""; return; }
+  const reps = Math.max(2, Math.ceil(8 / items.length));
+  const grp = hid => `<div class="tk-group"${hid ? ' aria-hidden="true"' : ""}>${Array.from({length:reps}, () => items.map(s => `<span>${esc(s)}</span>`).join("")).join("")}</div>`;
+  el.hidden = false;
+  el.innerHTML = `<div class="tk-track">${grp(0)}${grp(1)}</div>`;
+  const tr = el.firstChild;
+  requestAnimationFrame(() => {
+    const w = tr.firstChild.offsetWidth || 800;
+    tr.style.setProperty("--dur", Math.max(8, w / ((+t.speed || 5) * 12)) + "s");
+  });
+}
+
+/* ---------- toast order ---------- */
+let ti = 0;
+function showToast(){
+  if(!RECENT_ORDERS.length || !$("homeView").offsetParent) return;
+  const o = RECENT_ORDERS[ti++ % RECENT_ORDERS.length];
+  $("toast").innerHTML = `<b>${esc(o.who)}</b>Membeli ${esc(o.item)}<br><small>${esc(o.ago)}</small>`;
+  $("toast").hidden = false;
+  setTimeout(() => $("toast").hidden = true, 4000);
+}
+if(RECENT_ORDERS.length){ setTimeout(showToast, 3000); setInterval(showToast, 12000); }
+
+
+/* ---------- layer: drawer & modal ---------- */
+function openModal(html){ ovPush(); $("ov").hidden = false; const m = $("modal"); m.innerHTML = html; m.hidden = false; const f = m.querySelector("button,a"); if(f) f.focus(); }
+/* history overlay: tombol back / swipe menutup drawer & popup, bukan keluar web */
+let OV_HIST = false, STALE = 0;
+const HTTPS_OK = () => /^https?:$/.test(location.protocol);
+function ovPush(){
+  if(OV_HIST || INFO_OPEN || ROUTING || !HTTPS_OK()) return;
+  if(STALE){ STALE = 0; OV_HIST = true; return; }
+  try{ history.pushState({n: ((history.state && history.state.n) || 0) + 1, ov: 1}, "", location.href); OV_HIST = true; }catch(_){}
+}
+function dismiss(){ if(OV_HIST && HTTPS_OK()) history.back(); else closeAll(); }
+function closeAll(){ if(INFO_OPEN){ INFO_OPEN = false; if(!OV_HIST && !ROUTING && HTTPS_OK()){ try{ history.replaceState({n: (history.state && history.state.n) || 0}, "", urlFor(null)); }catch(_){} } } if(OV_HIST){ OV_HIST = false; STALE = 1; } $("ov").hidden = true; $("drawer").hidden = true; $("modal").hidden = true; $("modal").innerHTML = ""; }
+$("modal").addEventListener("click", e => { if(e.target.closest("[data-close]")) dismiss(); });
+const ADMIN_EMAIL = "alpintandjung@gmail.com";
+let USER = null; try{ USER = JSON.parse(localStorage.getItem("alstore_user")); }catch(_){ USER = null; }
+const isAdmin = () => !!(USER && String(USER.email).toLowerCase() === ADMIN_EMAIL);
+function renderDrawer(){
+  const nm = (USER && USER.name) || S.guest || "Tamu";
+  $("drawerUser").innerHTML = `<div class="row"><div class="av">${esc(nm[0].toUpperCase())}</div>
+    <div><div class="nm">@${esc(nm)}</div><span class="role">${isAdmin() ? "Admin" : "Member"}</span></div></div>
+    <div class="sal-box"><div><small>${dripSaldoOn() ? "SALDO DRIP" + (DBAL.usd ? " · $" + esc(DBAL.usd) : "") : "SALDO KAMU"}</small><b>${dripSaldoOn() && DBAL.idr == null ? "Rp —" : rp(getSaldo())}</b>${dripSaldoOn() && DBAL.idr == null ? `<small style="display:block;font-size:11px;letter-spacing:0;opacity:.85">${esc(DBAL.err || "Menghubungkan ke Drip…")}</small>` : ""}</div><button type="button" class="topup" data-dm="topup"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Isi Saldo</button></div>
+    <div class="ubtns"><button type="button" class="ghost" data-dm="hist">Riwayat Order</button><button type="button" class="ghost out" data-dm="logout">Logout</button></div>`;
+  $("adminSlot").innerHTML = isAdmin() ? `<a href="#" data-dm="admin" role="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z" fill="currentColor"/><path d="M9 12l2 2 4-4" stroke="#07040f"/></svg><span>Panel Admin</span></a><a href="#" data-dm="adminguide" role="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg><span>Kelola Link Panduan</span></a>` : "";
+  try{ if(dripSaldoOn()){ const t = $("drawerUser").querySelector(".topup"); if(t) t.style.setProperty("display", "none", "important"); } syncPpobMenu(); }catch(_){}
+}
+let LG_MODE = "login";
+function openLogin(mode){
+  LG_MODE = mode === "register" ? "register" : "login";
+  const reg = LG_MODE === "register";
+  openModal(`<div class="hd"><h5>${reg ? "Daftar akun" : "Masuk"}</h5><button class="x" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p class="sub" style="margin-top:0">${reg ? "Buat akun baru dengan nama, email, dan sandi." : "Masuk dengan email dan sandi."}</p>
+    <button type="button" class="gbtn" id="lgGoogle" style="margin-top:0"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.9 2.4 30.4 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.5-4.1 7-10.2 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>${reg ? "Daftar dengan Google" : "Lanjutkan dengan Google"}</button>
+    <div class="gdiv">atau</div>
+    ${reg ? `<label class="lb" for="lgName" style="margin-top:10px;display:block">Nama</label>
+    <input class="in" id="lgName" autocomplete="name" placeholder="Nama kamu">` : ""}
+    <label class="lb" for="lgMail" style="margin-top:10px;display:block">Email</label>
+    <input class="in" id="lgMail" type="email" autocomplete="email" inputmode="email" placeholder="nama@email.com">
+    <label class="lb" for="lgPass" style="margin-top:10px;display:block">Sandi</label>
+    <input class="in" id="lgPass" type="password" autocomplete="${reg ? "new-password" : "current-password"}" placeholder="${reg ? "Minimal 6 karakter" : "Sandi kamu"}">
+    <div class="err" id="lgErr" role="alert"></div>
+    <button type="button" class="cta" id="lgGo" style="margin-top:14px;width:100%">${reg ? "Daftar" : "Masuk"}</button>
+    <p class="sub" style="text-align:center;margin:14px 0 0">${reg ? "Sudah punya akun?" : "Belum punya akun?"} <a href="#" data-lgmode="${reg ? "login" : "register"}" style="color:var(--accent-2);font-weight:800">${reg ? "Masuk" : "Daftar"}</a></p>`);
+  $(reg ? "lgName" : "lgMail").focus();
+  $("lgGoogle").onclick = googleLogin;
+}
+/* ---------- login Google (Google Identity Services) ---------- */
+let GIS_READY = null, GIS_INIT = false;
+function loadGIS(){
+  if(GIS_READY) return GIS_READY;
+  GIS_READY = new Promise((ok, no) => {
+    if(window.google && google.accounts && google.accounts.id) return ok();
+    const sc = document.createElement("script"); sc.src = "https://accounts.google.com/gsi/client"; sc.async = true; sc.defer = true;
+    sc.onload = ok; sc.onerror = () => { GIS_READY = null; no(new Error("gagal")); };
+    document.head.appendChild(sc);
+  });
+  return GIS_READY;
+}
+function jwtPayload(t){
+  const b = String(t).split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+  return JSON.parse(decodeURIComponent(atob(b).split("").map(c => "%" + c.charCodeAt(0).toString(16).padStart(2, "0")).join("")));
+}
+function onGoogle(resp){
+  try{
+    const d = jwtPayload(resp.credential);
+    if(!d.email || d.email_verified === false) throw new Error("email");
+    USER = {name: d.name || d.email.split("@")[0], email: String(d.email).toLowerCase(), pic: d.picture || "", via: "google"};
+    runLoad(() => {
+    lsSet("alstore_user", USER); S.guest = USER.name; fillBuyer(); try{ cloudSignIn(resp.credential); }catch(_){}
+    closeAll(); syncPay(); dripBalLoad(true); flash("Login berhasil. Halo, " + USER.name + "!");
+    if(PENDING_SLUG){ const h = PENDING_SLUG; PENDING_SLUG = ""; openBySlug(h); } else openDrawer();
+    });
+  }catch(_){ const e = $("lgErr"); if(e) e.textContent = "Login Google gagal. Coba lagi."; }
+}
+async function googleLogin(){
+  const err = $("lgErr"), btn = $("lgGoogle");
+  if(!CONFIG.googleClientId){ err.textContent = "Login Google belum dikonfigurasi (isi CONFIG.googleClientId)."; return; }
+  if(!/^https?:$/.test(location.protocol)){ err.textContent = "Login Google hanya jalan lewat https:// (hosting), bukan file lokal."; return; }
+  err.textContent = ""; btn.disabled = true;
+  try{
+    await loadGIS();
+    if(!GIS_INIT){ google.accounts.id.initialize({client_id: CONFIG.googleClientId, callback: onGoogle, auto_select: false, cancel_on_tap_outside: true}); GIS_INIT = true; }
+    google.accounts.id.prompt(n => { if(n.isNotDisplayed && (n.isNotDisplayed() || n.isSkippedMoment())){ renderGoogleBtn(); } });
+  }catch(_){ err.textContent = "Tidak bisa memuat Google. Cek koneksi lalu coba lagi."; }
+  btn.disabled = false;
+}
+function renderGoogleBtn(){
+  const m = $("modal"); if(!m || m.hidden || !$("lgGoogle")) return;
+  let box = $("gBox"); if(!box){ box = document.createElement("div"); box.id = "gBox"; box.style.cssText = "display:flex;justify-content:center;margin-top:10px"; $("lgGoogle").after(box); }
+  $("lgGoogle").hidden = true;
+  google.accounts.id.renderButton(box, {theme:"outline", size:"large", text:"continue_with", shape:"pill", width: Math.min(300, m.clientWidth - 40)});
+}
+async function hashPw(pw, salt){
+  const str = salt + ":" + pw;
+  try{
+    if(window.crypto && crypto.subtle){
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+  }catch(_){}
+  let h1 = 5381, h2 = 52711; for(let i = 0; i < str.length; i++){ const c = str.charCodeAt(i); h1 = (h1 * 33) ^ c; h2 = (h2 * 33) ^ c; }
+  return "f" + (h1 >>> 0).toString(16) + (h2 >>> 0).toString(16);
+}
+function syncPay(){ try{ if(!$("productView").hidden) updTotal(); }catch(_){} }
+function loginOk(acc){ runLoad(() => {
+  USER = {name: acc.name, email: acc.email};
+  lsSet("alstore_user", USER); S.guest = USER.name; fillBuyer();
+  closeAll(); syncPay(); dripBalLoad(true); flash("Login berhasil. Halo, " + USER.name + "!");
+  if(PENDING_SLUG){ const h = PENDING_SLUG; PENDING_SLUG = ""; openBySlug(h); } else openDrawer();
+}); }
+function cloudMail(m){ return String(m).toLowerCase().replace("@", "_at_") + "@member.alstore.chat"; }
+async function cloudAuthEmail(mail, pw, name){
+  if(!cloudOn()) return; const sb = await cloudClient(); if(!sb) return;
+  try{
+    const em = cloudMail(mail);
+    let r = await sb.auth.signInWithPassword({email: em, password: pw});
+    if(r.error) r = await sb.auth.signUp({email: em, password: pw, options: {data: {name: name, real_email: mail}}});
+    if(r.error) console.warn("Supabase akun:", r.error.message);
+  }catch(_){}
+}
+async function doLogin(){
+  const err = $("lgErr"), reg = LG_MODE === "register";
+  const name = reg ? $("lgName").value.trim() : "", mail = $("lgMail").value.trim().toLowerCase(), pw = $("lgPass").value;
+  if(reg && !name){ err.textContent = "Isi nama dulu."; return; }
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)){ err.textContent = "Email tidak valid."; return; }
+  if(!pw){ err.textContent = "Isi sandi dulu."; return; }
+  const accs = lsGet("alstore_accounts", {});
+  if(reg){
+    if(pw.length < 6){ err.textContent = "Sandi minimal 6 karakter."; return; }
+    if(accs[mail]){ err.textContent = "Email sudah terdaftar. Silakan masuk."; return; }
+    const salt = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    accs[mail] = {name, email: mail, salt, hash: await hashPw(pw, salt)};
+    lsSet("alstore_accounts", accs);
+    await cloudAuthEmail(mail, pw, name);
+    loginOk(accs[mail]);
+  } else {
+    const a = accs[mail];
+    if(!a){ err.textContent = "Email belum terdaftar. Silakan daftar dulu."; return; }
+    if(await hashPw(pw, a.salt) !== a.hash){ err.textContent = "Sandi salah."; return; }
+    await cloudAuthEmail(mail, pw, a.name);
+    loginOk(a);
+  }
+}
+function openAdmin(){ showPage("admin"); }
+function renderAdminPage(body){
+  $("pgTitle").textContent = "Panel Admin";
+  const orders = lsGet("alstore_orders", []), deps = lsGet("alstore_deps", []);
+  const pending = orders.filter(o => o.status === "pending").length;
+  const sum = orders.reduce((a, o) => a + (+o.total || 0), 0);
+  const stat = (l, v) => `<div class="pgcard" style="margin:0;text-align:center"><small class="mut">${l}</small><div style="font-weight:800;font-size:18px">${v}</div></div>`;
+  body.innerHTML = `<p class="mut" style="margin:0 0 12px">${esc(USER.email)} · data dari perangkat ini</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">${stat("Produk", DB.products.length)}${stat("Pesanan", orders.length)}${stat("Menunggu", pending)}${stat("Total order", rp(sum))}</div>
+    <button type="button" class="cta" data-gonav="admindrip" style="margin-top:0">Produk Drip &amp; Harga</button>
+    <button type="button" class="cta" data-gonav="adminmarkup" style="margin-top:10px">Markup Harga</button>
+    <button type="button" class="cta" data-gonav="adminbanner" style="margin-top:10px">Kelola Banner Beranda</button>
+    <button type="button" class="cta" data-gonav="adminlb" style="margin-top:10px">Edit Leaderboard</button>
+    <button type="button" class="cta" data-gonav="adminguide" style="margin-top:10px">Kelola Link Panduan</button>
+    <button type="button" class="cta" data-gonav="adminticker" style="margin-top:10px">Edit Teks Berjalan</button>
+    <button type="button" class="cta" data-gonav="adminplat" style="margin-top:10px">Label Platform Produk</button>
+    <button type="button" class="cta" data-gonav="adminppc" style="margin-top:10px">Produk PPOB (Tambah Manual)</button>
+    <button type="button" class="cta" data-gonav="adminsaldo" style="margin-top:10px">Saldo &amp; Order PPOB</button>
+    <div class="pgcard" style="margin-top:14px"><h4 class="ph">Pesanan terbaru</h4>${orders.length ? orders.slice(0, 20).map(o => `<div class="hist"><b>${esc(o.name)}</b> · ${esc(o.pkg)} x${+o.qty}<br><small>${esc(o.id)} · ${rp(o.total)} · ${esc(o.status)}</small></div>`).join("") : `<p class="mut">Belum ada pesanan.</p>`}</div>
+    <div class="pgcard"><h4 class="ph">Deposit terbaru</h4>${deps.length ? deps.slice(0, 20).map(d => `<div class="hist"><b>${rp(d.amount)}</b><br><small>${esc(fmtDate(d.ts))}</small></div>`).join("") : `<p class="mut">Belum ada deposit.</p>`}</div>
+    <a class="cta" style="text-decoration:none" href="${CHAT_URL}">Buka Chat Admin</a>`;
+}
+function openDrawer(){ renderDrawer(); dripBalLoad(); ovPush(); $("ov").hidden = false; $("drawer").hidden = false; $("closeD").focus(); }
+function infoModal(t, txt){ openModal(`<div class="hd"><h5>${esc(t)}</h5><button class="x" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="info">${esc(txt)}</div>`); }
+let DEFERRED_INSTALL = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); DEFERRED_INSTALL = e; });
+window.addEventListener("appinstalled", () => { DEFERRED_INSTALL = null; flash("Aplikasi berhasil dipasang."); });
+async function installApp(){
+  if(matchMedia("(display-mode: standalone)").matches || navigator.standalone){ closeAll(); flash("Aplikasi sudah terpasang."); return; }
+  if(DEFERRED_INSTALL){
+    const ev = DEFERRED_INSTALL; DEFERRED_INSTALL = null; closeAll();
+    try{ ev.prompt(); await ev.userChoice; }catch(_){}
+    return;
+  }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  infoModal("Pasang Aplikasi", ios
+    ? "1. Buka lewat Safari.\n2. Tekan tombol Bagikan.\n3. Pilih \"Tambah ke Layar Utama\"."
+    : "Popup instal belum tersedia di browser ini.\n1. Buka situs lewat Chrome (alamat https).\n2. Buka menu browser (titik tiga).\n3. Pilih \"Instal aplikasi\" atau \"Tambahkan ke layar utama\".");
+}
+/* kembali dari halaman yang dibuka lewat menu titik 3 -> menu titik 3 terbuka lagi */
+let DRAWER_RET = false, REOPEN = false;
+function maybeReopenDrawer(force){
+  if(!REOPEN) return;
+  /* showHome dibungkus runLoad (tertunda ~750ms): kalau beranda belum tampil, tunggu — runLoad memanggil ulang setelah selesai */
+  if($("homeView").hidden && !force) return;
+  REOPEN = false;
+  if(DRAWER_RET && USER && !$("homeView").hidden && $("drawer").hidden && $("modal").hidden){ DRAWER_RET = false; openDrawer(); }
+}
+const DM_PAGES = ["admin","adminguide","topup","hist","track","vault","guide","lb","like","ppob"];
+const DM_WA = {
+  key:"Halo admin, saya mau reset key.\nProduk: \nKey: "
+};
+$("drawer").addEventListener("click", e => {
+  const a = e.target.closest("[data-dm]"); if(!a) return;
+  e.preventDefault(); const k = a.dataset.dm;
+  if(DM_PAGES.indexOf(k) > -1) DRAWER_RET = true;
+  if(DM_WA[k]) window.open(waLink(DM_WA[k]), "_blank", "noopener");
+  else if(k === "admin") showPage("admin");
+  else if(k === "adminguide") showPage("adminguide");
+  else if(k === "topup") showPage("deposit");
+  else if(k === "hist") showPage("orders", "a");
+  else if(k === "track") showPage("orders", "b");
+  else if(k === "vault") showPage("keys", "a");
+  else if(k === "guide") showPage("guide", "a", "");
+  else if(k === "lb") showPage("lb");
+  else if(k === "like") showPage("like", "a");
+  else if(k === "ppob") showPage("ppob", "a");
+  else if(k === "app") installApp();
+  else if(k === "app_old") infoModal("Pasang Aplikasi", "1. Buka menu browser (titik tiga).\n2. Pilih \"Tambahkan ke layar utama\" atau \"Install aplikasi\".\n3. Konfirmasi, lalu buka toko dari layar utama.");
+  else if(k === "logout"){ runLoad(() => { USER = null; DBAL.idr = null; DBAL.usd = null; try{ localStorage.removeItem("alstore_user"); }catch(_){} try{ cloudSignOut(); }catch(_){} S.guest = ""; fillBuyer(); closeAll(); syncPay(); flash("Kamu sudah keluar."); if(!$("pageView").hidden || !$("productView").hidden) showHome(); }); }
+});
+$("menuBtn").onclick = () => { if(USER) openDrawer(); else openLogin(); };
+$("modal").addEventListener("click", e => { if(e.target.id === "lgGo") doLogin(); const sw = e.target.closest("[data-lgmode]"); if(sw){ e.preventDefault(); openLogin(sw.dataset.lgmode); } });
+$("modal").addEventListener("keydown", e => { if(e.key === "Enter" && e.target.tagName === "INPUT" && e.target.id && e.target.id.startsWith("lg")) doLogin(); });
+if(USER){ S.guest = USER.name; fillBuyer(); }
+$("closeD").onclick = dismiss;
+$("ov").onclick = dismiss;
+document.addEventListener("keydown", e => { if(e.key === "Escape") dismiss(); });
+
+/* ---------- link produk: setiap produk punya alamat sendiri ---------- */
+const PRODUCT_PATHS = false;   // true: /produk/nama-produk (butuh route Worker) | false: /?produk=nama-produk
+let ROUTING = false;
+function brandName(){ return [CONFIG.brandA, CONFIG.brandB].filter(Boolean).join(""); }
+/* link per halaman: ?produk=slug | ?halaman=deposit|riwayat|lacak|leaderboard|cek-id|status-like|cara-beli|faq|syarat|privasi */
+const PAGE_SLUGS = {"admin-leaderboard":["adminlb","a",1], "admin-markup":["adminmarkup","a",1], "admin-drip":["admindrip","a",1], "admin-teks-berjalan":["adminticker","a",1], "admin-platform":["adminplat","a",1], "admin-banner":["adminbanner","a",1], "admin-saldo":["adminsaldo","a",1], "admin-produk-ppob":["adminppc","a",1], admin:["admin","a",1], "admin-panduan":["adminguide","a",1], panduan:["guide","a",1], "riwayat-key":["keys","a",1], pesanan:["order","a",0], deposit:["deposit","a",1], riwayat:["orders","a",1], lacak:["orders","b",1], leaderboard:["lb","a",0], "cek-id":["like","a",1], "status-like":["like","b",1], ppob:["ppob","a",1], "riwayat-ppob":["ppob","b",1], faq:["help","faq",0], syarat:["help","syarat",0], garansi:["help","garansi",0], privasi:["help","privasi",0]};
+const INFO_SLUGS = {"cara-beli":"how"};
+const slugOfPage = (n, t) => Object.keys(PAGE_SLUGS).find(k => PAGE_SLUGS[k][0] === n && PAGE_SLUGS[k][1] === (t || "a")) || "";
+const slugOfInfo = k => Object.keys(INFO_SLUGS).find(x => INFO_SLUGS[x] === k) || "";
+let PENDING_SLUG = "";
+function urlFor(p, hal, ex){
+  const q = new URLSearchParams(location.search); q.delete("produk"); q.delete("halaman"); q.delete("item");
+  if(ex) Object.keys(ex).forEach(k => { if(ex[k]) q.set(k, ex[k]); });
+  if(p && !PRODUCT_PATHS) q.set("produk", p.slug);
+  if(hal) q.set("halaman", hal);
+  const qs = q.toString();
+  return (p && PRODUCT_PATHS ? "/produk/" + p.slug : "/") + (qs ? "?" + qs : "");
+}
+function pushUrl(p, hal, ex){
+  if(ROUTING || !HTTPS_OK()) return false;
+  try{
+    if(OV_HIST){ OV_HIST = false; STALE = 1; }
+    const u = urlFor(p, hal, ex), n = (history.state && history.state.n) || 0;
+    if(STALE){ STALE = 0; history.replaceState({n}, "", u); return true; }
+    if(location.pathname + location.search !== u){ history.pushState({n: n + 1}, "", u); return true; }
+  }catch(_){}
+  return false;
+}
+function replaceUrl(p, hal, ex){ if(!HTTPS_OK()) return; try{ history.replaceState({n: (history.state && history.state.n) || 0}, "", urlFor(p, hal, ex)); }catch(_){} }
+/* tombol kembali di layar = sama seperti tombol back HP; kalau tidak ada riwayat, pakai fallback */
+function goBack(fb){
+  if(HTTPS_OK() && history.state && history.state.n > 0){ history.back(); return; }
+  replaceUrl(null, ""); fb();
+}
+function slugFromUrl(){ const m = location.pathname.match(/^\/produk\/([a-z0-9-]+)\/?$/); return m ? m[1] : (new URLSearchParams(location.search).get("produk") || "").toLowerCase().replace(/[^a-z0-9-]/g, ""); }
+function halFromUrl(){ return (new URLSearchParams(location.search).get("halaman") || "").toLowerCase().replace(/[^a-z0-9-]/g, ""); }
+function openBySlug(h){
+  if(INFO_SLUGS[h]){ showInfo(INFO_SLUGS[h]); return true; }
+  const pg = PAGE_SLUGS[h]; if(!pg) return false;
+  if(pg[2] && !USER){ PENDING_SLUG = h; showHome(); openLogin(); return true; }
+  if(/^admin/.test(pg[0]) && !isAdmin()){ flash("Akses khusus admin."); showHome(); return true; }
+  let ex = ""; if(pg[0] === "guide"){ const it = new URLSearchParams(location.search).get("item"), pr = DB.products.find(x => x.slug === it); if(pr) ex = pr.id; }
+  showPage(pg[0], pg[1], ex); return true;
+}
+function routeFromUrl(initial){
+  const lk = guestLock();
+  if(lk){
+    ROUTING = true;
+    try{
+      if(!initial && (!$("modal").hidden || !$("drawer").hidden)) closeAll();
+      if(!($("pageView").hidden === false && PG.name === "order" && PG.oid === lk)) showPage("order", "a", lk);
+      replaceUrl(null, "pesanan");
+    } finally { ROUTING = false; }
+    return true;
+  }
+  const sl = slugFromUrl(), hal = halFromUrl(); ROUTING = true;
+  try{
+    if(!initial && (!$("modal").hidden || !$("drawer").hidden)) closeAll();
+    if(sl){ const p = DB.products.find(x => x.slug === sl); if(p){ openProduct(p.id); return true; } if(initial) return false; showHome(); return true; }
+    if(hal && openBySlug(hal)) return true;
+    if(!$("productView").hidden || !$("pageView").hidden){ closeAll(); showHome(); REOPEN = true; }
+    else if(!$("modal").hidden) closeAll();
+    return true;
+  } finally { ROUTING = false; }
+}
+window.addEventListener("popstate", () => {
+  if(STALE){ STALE = 0; history.back(); return; }   /* lewati entri overlay yang sudah tertutup */
+  OV_HIST = false; routeFromUrl(false); maybeReopenDrawer();
+});
+try{ if(HTTPS_OK()) history.replaceState({n: (history.state && history.state.n) || 0}, "", location.href); }catch(_){}
+document.addEventListener("click", async e => {
+  if(!e.target.closest("[data-share]")) return;
+  const p = prod(); if(!p) return; const url = location.origin + urlFor(p);
+  try{ if(navigator.share){ await navigator.share({title:p.name, url}); return; } }catch(_){ return; }
+  try{ await navigator.clipboard.writeText(url); flash("Link produk disalin."); }catch(_){ prompt("Salin link produk:", url); }
+});
+
+
+/* ---------- posisi scroll per halaman (biar kembali tetap di tempat semula) ---------- */
+try{ if("scrollRestoration" in history) history.scrollRestoration = "manual"; }catch(_){}
+const SCR = (() => { try{ return JSON.parse(sessionStorage.getItem("alstore_scr")) || {}; }catch(_){ return {}; } })();
+const scrKey = () => location.pathname + location.search;
+window.addEventListener("scroll", () => { if(typeof pgLoading !== "undefined" && pgLoading) return; SCR[scrKey()] = window.scrollY; try{ sessionStorage.setItem("alstore_scr", JSON.stringify(SCR)); }catch(_){} }, {passive:true});   /* jangan simpan posisi saat transisi loading (URL sudah berubah tapi layar belum) */
+/* ROUTING = navigasi back/forward -> kembalikan posisi lama; klik baru -> mulai dari atas */
+/* behavior:"instant" -> abaikan scroll-behavior:smooth di CSS, kalau tidak halaman tampil di atas lalu meluncur sendiri ke posisi lama */
+function restoreScroll(){ window.scrollTo({top: ROUTING ? (SCR[scrKey()] || 0) : 0, left: 0, behavior: "instant"}); }
+
+/* ---------- views ---------- */
+function showHome(){ { const lk = guestLock(); if(lk){ showPage("order", "a", lk); return; } } clearInterval(cdTimer); $("pageView").hidden = true; pushUrl(null); document.title = brandName() + " — Digital Store Otomatis 24 Jam"; $("homeView").hidden = false; $("productView").hidden = true; restoreScroll(); }
+function fillBuyer(){ $("who").textContent = S.guest ? "@" + S.guest : ""; }
+function openProduct(id){
+  { const lk = guestLock(); if(lk){ showPage("order", "a", lk); flash("Selesaikan pesananmu dulu. Tekan Kembali ke Beranda kalau sudah selesai."); return; } }
+  DRAWER_RET = false; S.pid = id; S.pkg = 0; S.qty = 1; S.tab = "buy"; $("err").textContent = "";
+  const p = prod();
+  $("pcard").innerHTML = `${tile(p)}<div><h2>${esc(p.name)}</h2><span class="badge">${esc(p.platform)}</span></div>`;
+  clearInterval(cdTimer); $("pageView").hidden = true;
+  $("homeView").hidden = true; $("productView").hidden = false;
+  fillBuyer(); renderPkgs(); setTab("buy"); updTotal(); restoreScroll();
+  pushUrl(p); document.title = p.name + " — " + brandName();
+}
+function renderPkgs(){
+  const p = prod(), off = k => !!(p.drip && k[3] && k[3] !== "ready");
+  if(off(p.packages[S.pkg] || [])){ const f = p.packages.findIndex(k => !off(k)); S.pkg = f < 0 ? 0 : f; }
+  $("pk").innerHTML = p.packages.map((k,i) => {
+    const lab = !p.drip || !off(k) ? "Stok tersedia" : (k[3] === "maintenance" ? "Maintenance" : "Stok habis");
+    return `<button class="pkg" data-i="${i}" aria-pressed="${S.pkg===i}"${off(k) ? ' disabled style="opacity:.45"' : ""}><small>${esc(k[0])}</small><b>${rp(k[1])}</b><br><i>${lab}</i></button>`;
+  }).join("");
+}
+function setTab(t){
+  S.tab = "buy"; $("tBuy").hidden = false;
+}
+const PPX = {saldo: null, orders: [], loaded: false, loading: false, busy: false, t: 0, timer: null, chs: null, deb: 0};
+var DBAL = {idr: null, usd: null, err: "", t: 0, busy: false};   /* saldo wallet Drip (khusus admin) */
+const dripSaldoOn = () => isAdmin();   /* admin selalu pakai saldo Drip (bukan saldo internal) */
+const getSaldo = () => dripSaldoOn() ? Math.max(0, Number(DBAL.idr) || 0) : Math.max(0, Number(PPX.saldo) || 0);   /* member: profiles.saldo; admin: saldo Drip */
+async function dripBalLoad(force){
+  const url = String(CONFIG.dripUrl || "").replace(/\/$/, "");
+  if(!url || !isAdmin() || DBAL.busy || (!force && Date.now() - DBAL.t < 20000)) return;
+  DBAL.busy = true;
+  try{
+    const s = await ppSession(); if(!s) return;
+    const r = await fetch(url + "/admin/balance", {method: "POST", headers: {"Content-Type": "application/json", Authorization: "Bearer " + s.session.access_token}, body: "{}"});
+    const j = await r.json().catch(() => ({}));
+    if(r.ok && Number.isFinite(j.idr)){ DBAL.idr = j.idr; DBAL.usd = j.usd; DBAL.err = ""; }
+    else DBAL.err = j.error || "Gagal memuat saldo Drip.";
+  }catch(_){ DBAL.err = "Worker Drip tidak bisa dihubungi."; }
+  DBAL.t = Date.now(); DBAL.busy = false;
+  try{ ppRerender(); if(!$("drawer").hidden) renderDrawer(); }catch(_){}
+}
+const PPOB_MIN = 10000;   /* menu PPOB baru muncul kalau saldo >= Rp10.000 */
+function syncPpobMenu(){ const ok = getSaldo() >= PPOB_MIN; document.querySelectorAll('[data-dm="ppob"]').forEach(a => { if(ok) a.style.removeProperty("display"); else a.style.setProperty("display", "none", "important"); }); }
+function refreshPay(total){
+  const b = document.querySelector('.pay[data-m="Saldo"]'); if(!b) return;
+  const pd = (() => { try{ return prod(); }catch(_){ return null; } })();
+  if(!USER || (dripSaldoOn() && !(pd && pd.drip))){   /* admin: saldo Drip hanya untuk produk Drip */
+    b.hidden = true; b.style.display = "none";
+    if(S.pay === "Saldo"){ S.pay = "QRIS"; document.querySelectorAll(".pay").forEach(x => x.setAttribute("aria-pressed", x.dataset.m === "QRIS")); }
+    return;
+  }
+  b.hidden = false; b.style.display = "";
+  const sal = getSaldo(), ok = sal >= total, sm = b.querySelector("small");
+  b.classList.toggle("nsf", !ok); b.disabled = false; b.setAttribute("aria-disabled", String(!ok));
+  const sn = dripSaldoOn() ? "Saldo Drip" : "Saldo kamu";
+  sm.textContent = ok ? "Bayar pakai saldo · " + sn + " " + rp(sal) : "Saldo tidak cukup · " + sn + " " + rp(sal);
+  if(!ok && S.pay === "Saldo"){
+    S.pay = "QRIS";
+    document.querySelectorAll(".pay").forEach(x => x.setAttribute("aria-pressed", x.dataset.m === "QRIS"));
+  }
+}
+function updTotal(){
+  const total = prod().packages[S.pkg][1] * S.qty;
+  $("qn").textContent = S.qty;
+  $("tl").textContent = `Total (${S.qty} item)`;
+  $("tt").textContent = rp(total);
+  refreshPay(total);
+  /* produk maintenance / stok habis: metode bayar abu-abu & tidak bisa ditekan, bar Beli Sekarang disembunyikan */
+  const offAll = !!dripOff(prod());
+  document.querySelectorAll(".pay").forEach(b => {
+    if(offAll){ b.disabled = true; b.classList.remove("nsf"); b.setAttribute("aria-disabled", "true"); b.setAttribute("aria-pressed", "false"); b.style.filter = "grayscale(1)"; }
+    else { b.style.filter = ""; if(b.dataset.m === "QRIS") b.disabled = false; }
+  });
+  if(!offAll){ const q = document.querySelector('.pay[data-m="QRIS"]'); if(q && S.pay === "QRIS") q.setAttribute("aria-pressed", "true"); }
+  const bar = document.querySelector(".bar"); if(bar) bar.style.display = offAll ? "none" : "";
+  const mw = document.querySelector("#productView main.wrap"); if(mw) mw.style.paddingBottom = offAll ? "24px" : "110px";
+  return total;
+}
+
+let pgLoading = false, LOAD_ON = false;
+/* layar loading untuk semua perpindahan halaman, login dan logout */
+function runLoad(fn, ctx, args){
+  if(pgLoading || !LOAD_ON) return fn.apply(ctx, args || []);
+  pgLoading = true;
+  const routing = ROUTING;
+  const ov = document.createElement("div"); ov.className = "pgload";
+  ov.innerHTML = '<div class="pgbar"><i></i></div><div class="pgspin"></div>';
+  document.body.appendChild(ov);
+  setTimeout(() => {
+    const prev = ROUTING; ROUTING = routing;
+    try{ fn.apply(ctx, args || []); }catch(_){ } finally { ROUTING = prev; }
+    if(REOPEN) maybeReopenDrawer(true);   /* beranda sudah tampil -> buka lagi menu titik 3 */
+    ov.classList.add("out"); setTimeout(() => { ov.remove(); pgLoading = false; }, 200);
+  }, 750);
+}
+function openProductLoad(id){ if(pgLoading) return; runLoad(openProduct, null, [id]); }
+{ const _sp = showPage, _sh = showHome, _op = openProduct;
+  showPage = function(){ return runLoad(_sp, this, arguments); };
+  showHome = function(){ return runLoad(_sh, this, arguments); };
+  openProduct = function(){ return runLoad(_op, this, arguments); }; }
+document.addEventListener("click", e => { const go = e.target.closest(".go"); if(go) openProductLoad(go.dataset.id); });
+$("pills").addEventListener("click", e => { const b = e.target.closest(".pill"); if(!b) return; S.cat = b.dataset.c; renderPills(); renderGrid(); });
+$("q").addEventListener("input", e => { S.q = e.target.value; renderGrid(); });
+$("back").onclick = () => goBack(showHome);
+$("pk").addEventListener("click", e => { const b = e.target.closest(".pkg"); if(!b) return; S.pkg = +b.dataset.i; renderPkgs(); updTotal(); });
+document.querySelectorAll(".pay").forEach(b => b.onclick = () => {
+  if(b.classList.contains("nsf")){ flash("Saldo tidak cukup."); return; }
+  S.pay = b.dataset.m;
+  document.querySelectorAll(".pay").forEach(x => x.setAttribute("aria-pressed", x === b));
+});
+$("minus").onclick = () => { S.qty = Math.max(1, S.qty - 1); updTotal(); };
+$("plus").onclick = () => { S.qty = Math.min(10, S.qty + 1); updTotal(); };
+function orderMsg(o){
+  return "Halo admin, saya mau pesan.\nID Pesanan: " + o.id + "\nNama: " + (o.buyer || "-") + (o.phone ? "\nNo. WhatsApp: " + o.phone : "") +
+    "\nProduk: " + o.name + "\nPaket: " + o.pkg + " x" + o.qty + "\nTotal: " + rp(o.total) + "\nMetode bayar: " + o.method + (keysOf(o).length ? "\nKey: " + keysOf(o).join(", ") : "");
+}
+$("buy").onclick = () => {
+  if(dripOff(prod())) return;
+  { const p0 = prod(), k0 = p0.packages[S.pkg]; if(p0.drip){ if(!k0 || k0[3] !== "ready"){ flash("Paket ini sedang tidak tersedia."); return; } if(!CONFIG.dripBuy){ flash("Pembelian produk ini segera dibuka."); return; } } }
+  const name = (USER && USER.name) || S.guest || "Tamu";
+  if(!USER && S.pay === "Saldo") S.pay = "QRIS";
+  $("err").textContent = "";
+  const p = prod(), pk = p.packages[S.pkg], total = updTotal(), phone = "";
+  const X = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  openModal(`<div class="done"><div class="hd" style="justify-content:center"><h5>${S.pay === "Saldo" ? "Konfirmasi Pembelian" : "Konfirmasi Pesanan"}</h5></div><small style="color:var(--muted)">${S.pay === "Saldo" ? "Cek lagi pembelianmu. Lanjutkan beli pakai saldo?" : "Cek lagi pesananmu. Lanjutkan?"}</small>
+    <div class="sum"><div><span>Produk</span><b>${esc(p.name)} · ${esc(pk[0])} × ${S.qty}</b></div><div><span>Total</span><b>${rp(total)}</b></div><div><span>Metode</span><b>${esc(S.pay)}</b></div></div>
+    <button type="button" class="wa" id="cfOk" style="width:100%;border:0">${S.pay === "Saldo" ? "Beli" : "Konfirmasi Pesanan"}</button>
+    <button type="button" class="ghost" data-close style="margin-top:8px">Batal</button></div>`);
+  $("cfOk").onclick = () => {
+    if(S.pay === "Saldo" && getSaldo() < total){ closeAll(); updTotal(); flash("Saldo tidak cukup."); return; }
+    if(!USER && S.pay === "Saldo") S.pay = "QRIS";
+    const oid = saveOrder(p, pk, S.qty, total, S.pay);
+    if(!USER) lsSet("alstore_active", oid);
+    const list = lsGet("alstore_orders", []); if(list[0] && list[0].id === oid){ list[0].buyer = name; list[0].phone = phone; lsSet("alstore_orders", list); }
+    closeAll(); showPage("order", "a", oid);
+  };
+};
+
+
+function renderStrips(){
+  const el = $("strips"); if(!el) return;
+  const st = DB.strips || {};
+  el.innerHTML = [["games","g"],["pay",""]].map(([k,c]) => {
+    const g = st[k]; if(!g || !g.items.length) return "";
+    const one = g.items.map(x => `<div class="it ${c}"><img src="${esc(x.img)}" alt="" loading="lazy"></div>`).join("");
+    const reps = Math.max(2, Math.ceil(10 / g.items.length));
+    const half = one.repeat(reps);
+    return `<div class="gx"><h4>${esc(g.title)}</h4><div class="mq"><div class="tr" style="--d:${Math.max(18, g.items.length * reps * 3)}s">${half}${half}</div></div></div>`;
+  }).join("");
+}
+function refreshAll(){
+  applyShop();
+  renderStrips();
+  renderBanner(); mountTicker($("ticker"), DB.ticker);
+  renderRail(); renderPills(); renderGrid();
+}
+
+/* ---------- halaman menu: isi saldo, pesanan, leaderboard, auto like ---------- */
+/* ---------- PPOB: produk dari API penyedia ---------- */
+const PP_API = {
+  url: "https://oktbpyuyveqegukfeydy.supabase.co/functions/v1/ppob",   // Edge Function Supabase (API key Melo disimpan di server)
+  headers: {apikey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9rdGJweXV5dmVxZWd1a2ZleWR5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NzcwMDIsImV4cCI6MjExMTM1MzAwMn0.Z4OxloR_WEwTWBUSd9J4nyHMRCVjvql028xGHlWWaU4", Authorization: "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9rdGJweXV5dmVxZWd1a2ZleWR5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NzcwMDIsImV4cCI6MjExMTM1MzAwMn0.Z4OxloR_WEwTWBUSd9J4nyHMRCVjvql028xGHlWWaU4"},   // anon key Supabase (aman dipublikasikan)
+  markupPct: 0,       // JANGAN diisi di sini: untung diatur di server (tabel ppob_settings), harga dari server sudah termasuk untung
+  markupFlat: 0
+};
+const PP_CATS = [
+  {id:"topup", name:"E-Wallet", ph:"No. HP e-wallet, mis. 08123456789", zone:false},
+  {id:"game", name:"Game", ph:"User ID game", zone:true},
+  {id:"pulsa", name:"Pulsa", ph:"No. HP, mis. 08123456789", zone:false},
+  {id:"data", name:"Data", ph:"No. HP, mis. 08123456789", zone:false}
+];
+/* contoh data (format mirip Digiflazz). Format lain juga bisa: id/sku/code, name/product_name, price/harga, brand, category */
+const PP_DEMO = [
+  {buyer_sku_code:"dana10", product_name:"DANA 10.000", category:"E-Money", brand:"DANA", price:10500},
+  {buyer_sku_code:"dana50", product_name:"DANA 50.000", category:"E-Money", brand:"DANA", price:50700},
+  {buyer_sku_code:"ovo20", product_name:"OVO 20.000", category:"E-Money", brand:"OVO", price:20600},
+  {buyer_sku_code:"gopay25", product_name:"GoPay 25.000", category:"E-Money", brand:"GOPAY", price:25600},
+  {buyer_sku_code:"ff70", product_name:"Free Fire 70 Diamond", category:"Games", brand:"FREE FIRE", price:9800},
+  {buyer_sku_code:"ff140", product_name:"Free Fire 140 Diamond", category:"Games", brand:"FREE FIRE", price:19200},
+  {buyer_sku_code:"ml86", product_name:"Mobile Legends 86 Diamond", category:"Games", brand:"MOBILE LEGENDS", price:22000},
+  {buyer_sku_code:"ml172", product_name:"Mobile Legends 172 Diamond", category:"Games", brand:"MOBILE LEGENDS", price:43500},
+  {buyer_sku_code:"tsel10", product_name:"Telkomsel 10.000", category:"Pulsa", brand:"TELKOMSEL", price:10900},
+  {buyer_sku_code:"tsel25", product_name:"Telkomsel 25.000", category:"Pulsa", brand:"TELKOMSEL", price:25600},
+  {buyer_sku_code:"xl10", product_name:"XL 10.000", category:"Pulsa", brand:"XL", price:10800},
+  {buyer_sku_code:"tseld3", product_name:"Telkomsel Data 3GB 30 Hari", category:"Data", brand:"TELKOMSEL", price:27500},
+  {buyer_sku_code:"xld5", product_name:"XL Data 5GB 30 Hari", category:"Data", brand:"XL", price:38000}
+];
+
+/* ---------- PPOB server: saldo, order otomatis, riwayat ---------- */
+async function ppSession(){
+  const sb = await cloudClient(); if(!sb) return null;
+  const r = await sb.auth.getSession();
+  return r && r.data && r.data.session ? {sb, session: r.data.session} : null;
+}
+async function ppCall(body){
+  const s = await ppSession(); if(!s){ const e = new Error("LOGIN"); e.status = 401; throw e; }
+  const r = await fetch(PP_API.url, {method: "POST", headers: {"Content-Type": "application/json", apikey: CONFIG.supabaseKey, Authorization: "Bearer " + s.session.access_token}, body: JSON.stringify(body)});
+  let j = {}; try{ j = await r.json(); }catch(_){}
+  if(!r.ok){ const e = new Error(j.error || "Gagal memproses. Coba lagi."); e.status = r.status; throw e; }
+  return j;
+}
+function ppErr(e){ return e && (e.status === 401 || e.message === "LOGIN") ? "Order PPOB butuh login Google. Keluar lalu masuk lagi pakai Google." : (e && e.message) || "Gagal memproses. Coba lagi."; }
+/* ---------- AutoGoPay (QRIS asli) lewat Edge Function "autogopay" ---------- */
+async function agpCall(body){
+  const s = await ppSession();
+  const tok = s ? s.session.access_token : CONFIG.supabaseKey;
+  const r = await fetch("https://autogopay.vinzprostore.workers.dev/", {method: "POST", headers: {"Content-Type": "application/json", apikey: CONFIG.supabaseKey, Authorization: "Bearer " + tok}, body: JSON.stringify(body)});
+  let j = {}; try{ j = await r.json(); }catch(_){}
+  if(!r.ok){ const e = new Error(j.error || "Gagal memproses. Coba lagi."); e.status = r.status; throw e; }
+  return j;
+}
+let QRLIB = null;
+function qrLib(){
+  if(window.qrcode) return Promise.resolve();
+  if(QRLIB) return QRLIB;
+  QRLIB = new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"; sc.onload = ok; sc.onerror = () => { QRLIB = null; no(); }; document.head.appendChild(sc); });
+  return QRLIB;
+}
+function qrSvg(str){
+  try{ const q = window.qrcode(0, "M"); q.addData(String(str)); q.make(); return q.createSvgTag({cellSize: 6, margin: 3, scalable: true}); }catch(_){ return ""; }
+}
+function qrFill(id, str){
+  qrLib().then(() => { const el = $(id); if(el) el.innerHTML = qrSvg(str) || '<p class="mut">QR gagal dibuat. Pakai tombol "Buka halaman bayar".</p>'; }).catch(() => { const el = $(id); if(el) el.innerHTML = '<p class="mut">QR gagal dimuat. Pakai tombol "Buka halaman bayar".</p>'; });
+}
+function ppSaldoText(){ return PPX.saldo != null ? rp(PPX.saldo) : (PPX.loaded ? "—" : "Memuat…"); }
+function ppHistHTML(){
+  if(!PPX.loaded) return `<p class="empty">Memuat…</p>`;
+  if(PPX.saldo == null) return `<p class="empty">Masuk dengan Google untuk melihat riwayat PPOB.</p>`;
+  if(!PPX.orders.length) return `<p class="empty">Belum ada pesanan PPOB.</p>`;
+  const lab = {pending: "Diproses", processing: "Diproses", success: "Berhasil", failed: "Gagal"};
+  return PPX.orders.map(o => `<div class="hist"><b>${esc(o.product_name)} · ${rp(o.price)}</b><small>${esc(o.target)}${o.zone ? " (" + esc(o.zone) + ")" : ""} · ${esc(fmtDate(o.created_at))} · <b>${lab[o.status] || esc(o.status)}</b></small>`
+    + (o.status === "success" && o.serial_number ? `<small>SN: ${esc(o.serial_number)}</small>` : "")
+    + (o.status === "failed" ? `<small>${esc(o.error || "Gagal diproses")}</small>` : "") + `</div>`).join("");
+}
+function ppRerender(){
+  const s = $("ppSaldo"); if(s) s.textContent = ppSaldoText();
+  const d = $("depSaldo"); if(d) d.textContent = rp(getSaldo());
+  try{ if(!$("productView").hidden) updTotal(); }catch(_){}
+  const h = $("ppHist"); if(h) h.innerHTML = ppHistHTML();
+  try{ syncPpobMenu(); }catch(_){}
+}
+function ppReset(){
+  PPX.saldo = null; PPX.orders = []; PPX.loaded = false; PPX.t = 0;
+  if(PPX.timer){ clearInterval(PPX.timer); PPX.timer = null; }
+  if(PPX.chs){ try{ PPX.chs.forEach(c => c.unsubscribe()); }catch(_){} PPX.chs = null; }
+  ppRerender();
+}
+async function ppTick(){
+  if(document.hidden) return;
+  try{ await ppCall({action: "refresh"}); }catch(_){}
+  ppLoadMine();
+}
+function ppWatch(s){
+  if(PPX.chs || !s) return;
+  const uid = s.session.user.id, on = () => { clearTimeout(PPX.deb); PPX.deb = setTimeout(ppLoadMine, 400); };
+  PPX.chs = [
+    s.sb.channel("pp_orders_" + uid).on("postgres_changes", {event: "*", schema: "public", table: "ppob_orders", filter: "user_id=eq." + uid}, on).subscribe(),
+    s.sb.channel("pp_prof_" + uid).on("postgres_changes", {event: "*", schema: "public", table: "profiles", filter: "id=eq." + uid}, on).subscribe()
+  ];
+}
+async function ppLoadMine(){
+  if(PPX.loading) return;
+  PPX.loading = true; PPX.t = Date.now();
+  try{
+    const s = await ppSession();
+    if(!s){ PPX.saldo = null; PPX.orders = []; }
+    else{
+      const [p, o] = await Promise.all([
+        s.sb.from("profiles").select("saldo").eq("id", s.session.user.id).maybeSingle(),
+        s.sb.from("ppob_orders").select("id,product_name,brand,target,zone,price,status,serial_number,error,created_at").order("created_at", {ascending: false}).limit(30)
+      ]);
+      PPX.saldo = p.data ? +p.data.saldo : 0; PPX.orders = o.data || [];
+      ppWatch(s);
+    }
+  }catch(_){}
+  PPX.loaded = true; PPX.loading = false;
+  const pend = PPX.orders.some(o => o.status === "pending" || o.status === "processing");
+  if(pend && !PPX.timer) PPX.timer = setInterval(ppTick, 20000);
+  if(!pend && PPX.timer){ clearInterval(PPX.timer); PPX.timer = null; }
+  ppRerender();
+}
+async function ppBuy(){
+  if(PPX.busy) return;
+  const x = PPD.list.find(v => v.id === PG.sel), er = $("ppErr"); if(!x || !er) return;
+  const no = $("ppNo").value.replace(/\D/g, ""), zone = $("ppZone") ? $("ppZone").value.replace(/\D/g, "").slice(0, 8) : "";
+  if(no.length < 5 || no.length > 20){ er.textContent = "Nomor / ID tujuan tidak valid."; return; }
+  if(x.z && !zone){ er.textContent = "Zone / Server wajib diisi untuk produk ini."; return; }
+  er.textContent = "";
+  if(!USER){ openLogin(); flash("Masuk dulu untuk membeli PPOB."); return; }
+  const s = await ppSession();
+  if(!s){ er.textContent = "Order PPOB butuh login Google. Keluar lalu masuk lagi pakai Google."; return; }
+  if(PPX.saldo != null && PPX.saldo < x.price){ er.textContent = "Saldo PPOB kurang (" + rp(PPX.saldo) + "). Isi saldo dulu."; return; }
+  if(!confirm("Beli " + x.name + "\nTujuan: " + no + (zone ? " (" + zone + ")" : "") + "\nHarga: " + rp(x.price) + "\n\nSaldo PPOB akan dipotong. Lanjut?")) return;
+  PPX.busy = true; const btn = document.querySelector('[data-act="ppob"]'); if(btn) btn.disabled = true;
+  try{
+    const j = await ppCall({action: "order", sku: x.id, target: no, zone});
+    flash(j.message || "Pesanan diproses.");
+    PG.tab = "b"; PG.sel = ""; PG.ppno = ""; PG.ppzone = "";
+    await ppLoadMine(); renderPage();
+  }catch(e){ er.textContent = ppErr(e); if(btn) btn.disabled = false; }
+  PPX.busy = false;
+}
+
+/* ---------- Admin: tambah saldo user + lihat order PPOB ---------- */
+async function renderAS(){
+  $("pgTitle").textContent = "Saldo & Order PPOB";
+  $("pgBody").innerHTML = `<div class="pgcard"><h4 class="ph">${IC.wallet}Tambah saldo user</h4>
+    <p class="mut" style="margin:0 0 10px">User harus pernah login Google di web ini. Cocokkan nominal dengan bukti bayar dulu.</p>
+    <label class="lb" for="asMail">Email user</label><input class="in" id="asMail" type="email" inputmode="email" autocomplete="off" placeholder="nama@gmail.com">
+    <label class="lb" for="asAmt" style="margin-top:10px;display:block">Nominal (Rp)</label><input class="in" id="asAmt" inputmode="numeric" autocomplete="off" placeholder="Rp 0">
+    <label class="lb" for="asNote" style="margin-top:10px;display:block">Catatan (opsional)</label><input class="in" id="asNote" autocomplete="off" maxlength="100" placeholder="mis. transfer DANA 27 Nov">
+    <div class="err" id="asErr" role="alert"></div>
+    <button type="button" class="cta" data-act="asadd">Tambah saldo</button>
+    <button type="button" class="ghost" data-act="assub" style="margin-top:8px">Kurangi saldo (koreksi)</button></div>
+    <div class="pgcard"><h4 class="ph">${IC.hist}Order PPOB terbaru</h4><div id="asList"><p class="empty">Memuat…</p></div></div>`;
+  const s = await ppSession(), box = $("asList"); if(!box) return;
+  if(!s){ box.innerHTML = `<p class="empty">Login Google sebagai admin untuk memuat data.</p>`; return; }
+  const r = await s.sb.from("ppob_orders").select("id,product_name,price,cost,target,status,created_at,profiles(email)").order("created_at", {ascending: false}).limit(25);
+  if(r.error){ box.innerHTML = `<p class="empty">Gagal memuat. Pastikan SQL PPOB sudah dijalankan dan kamu login Google admin.</p>`; return; }
+  const lab = {pending: "Diproses", processing: "Diproses", success: "Berhasil", failed: "Gagal"};
+  box.innerHTML = (r.data || []).length ? r.data.map(o => `<div class="hist"><b>${esc(o.product_name)} · ${rp(o.price)}</b><small>${esc(o.profiles && o.profiles.email || "-")} · ${esc(o.target)} · ${esc(fmtDate(o.created_at))} · <b>${lab[o.status] || esc(o.status)}</b>${o.status === "success" ? " · untung " + rp(o.price - o.cost) : ""}</small></div>`).join("") : `<p class="empty">Belum ada order PPOB.</p>`;
+}
+async function asApply(sign){
+  const er = $("asErr"), mail = $("asMail").value.trim().toLowerCase(), amt = +String($("asAmt").value).replace(/\D/g, "") || 0, note = $("asNote").value.trim().slice(0, 100);
+  if(!/^\S+@\S+\.\S+$/.test(mail)){ er.textContent = "Email user tidak valid."; return; }
+  if(amt < 1 || amt > 100000000){ er.textContent = "Nominal tidak valid."; return; }
+  er.textContent = "";
+  const s = await ppSession(); if(!s){ er.textContent = "Login Google sebagai admin dulu (keluar lalu masuk lagi)."; return; }
+  if(!confirm((sign > 0 ? "Tambah " : "Kurangi ") + rp(amt) + " untuk " + mail + "?")) return;
+  const r = await s.sb.rpc("admin_add_saldo", {p_email: mail, p_amount: sign * amt, p_note: note || null});
+  if(r.error){
+    const m = r.error.message || "";
+    er.textContent = /NOT_ADMIN/.test(m) ? "Bukan akun admin. Login Google pakai email admin." : /USER_NOT_FOUND/.test(m) ? "Email itu belum pernah login Google di web ini." : /check|saldo/i.test(m) ? "Saldo user tidak cukup untuk dikurangi." : "Gagal. Coba lagi.";
+    return;
+  }
+  flash("Berhasil. Saldo " + mail + " sekarang " + rp(r.data));
+  $("asAmt").value = ""; $("asNote").value = "";
+  renderAS();
+}
+
+const PPD = {list:[], loaded:false, loading:false, err:"", demo:false, fresh:false};
+function ppCatOf(r){
+  const s = String(r.category || r.type || r.kategori || "").toLowerCase();
+  if(/data|internet|paket/.test(s)) return "data";
+  if(/pulsa|telepon|sms/.test(s)) return "pulsa";
+  if(/game|voucher/.test(s)) return "game";
+  return "topup";
+}
+function normPP(r){
+  if(!r || typeof r !== "object") return null;
+  const id = String(r.buyer_sku_code || r.sku || r.code || r.id || ""), name = String(r.product_name || r.name || r.title || "");
+  const base = +(r.price != null ? r.price : (r.selling_price != null ? r.selling_price : r.harga));
+  if(!id || !name || !(base > 0)) return null;
+  if(r.seller_product_status === false || r.buyer_product_status === false || r.active === false || /gangguan|kosong|nonaktif|inactive/i.test(String(r.status || ""))) return null;
+  const price = Math.ceil(base * (1 + (+PP_API.markupPct || 0) / 100) + (+PP_API.markupFlat || 0));
+  return {id, name, brand: String(r.brand || r.provider || name.split(" ")[0] || "Lainnya").toUpperCase(), cat: ppCatOf(r), price, z: !!r.zone};
+}
+async function ppLoad(){
+  if(PPD.loading) return;
+  PPD.loading = true; PPD.err = "";
+  try{
+    if(PP_API.url){
+      const r = await fetch(PP_API.url, {headers: PP_API.headers || {}, cache: PPD.fresh ? "reload" : "default"}); PPD.fresh = false;
+      if(!r.ok){ let m = ""; try{ const jj = await r.json(); m = jj && jj.error ? jj.error : ""; }catch(_){} throw new Error("HTTP " + r.status + (m ? " - " + m : "")); }
+      const j = await r.json();
+      const arr = Array.isArray(j) ? j : (j.data || j.products || []);
+      PPD.list = arr.map(normPP).filter(Boolean); PPD.demo = false;
+    } else { PPD.list = PP_DEMO.map(normPP).filter(Boolean); PPD.demo = true; }
+    PPD.loaded = true;
+  }catch(e){ PPD.err = "Produk gagal dimuat. Coba lagi." + (isAdmin() ? " [Info admin: " + (e && e.message ? e.message : e) + "]" : ""); }
+  PPD.loading = false;
+  if(!$("pageView").hidden && PG.name === "ppob") renderPage();
+}
+function ppListHTML(){
+  if(PPD.loading) return `<p class="empty">Memuat produk…</p>`;
+  if(PPD.err) return `<p class="empty">${esc(PPD.err)}</p><button type="button" class="cta" data-act="ppretry">Muat ulang</button>`;
+  if(PPD.demo && !isAdmin()) return `<p class="empty">Produk belum tersedia.</p>`;
+  const q = (PG.q || "").trim().toLowerCase();
+  const l = PPD.list.filter(x => x.cat === PG.cat && (!PG.brand || x.brand === PG.brand) && (!q || x.name.toLowerCase().includes(q) || x.brand.toLowerCase().includes(q))).sort((a, b) => a.price - b.price);
+  if(!l.length) return `<p class="empty">${q ? "Produk tidak ditemukan." : "Belum ada produk di kategori ini."}</p>`;
+  return l.slice(0, 80).map(x => `<button type="button" class="pprow" data-act="ppsel" data-id="${esc(x.id)}" aria-pressed="${PG.sel === x.id}"><span class="ppn"><b>${esc(x.name)}</b><small>${esc(x.brand)}</small></span><span class="ppp">${rp(x.price)}</span></button>`).join("") + (l.length > 80 ? `<p class="mut" style="text-align:center">Menampilkan 80 dari ${l.length} produk. Pakai pencarian untuk mempersempit.</p>` : "");
+}
+document.addEventListener("input", e => {
+  if(e.target.id === "ppQ"){ PG.q = e.target.value; const el = $("ppList"); if(el) el.innerHTML = ppListHTML(); }
+  else if(e.target.id === "ppNo") PG.ppno = e.target.value;
+  else if(e.target.id === "ppZone") PG.ppzone = e.target.value;
+});
+const DEPOSIT = {min:1000, max:5000000, quick:[10000,20000,50000,100000,200000,500000], bonusText:""}; // bonusText: isi promo bonus jika ada
+const LEADERBOARD = {top:[], last:[]}; // isi: [{name:"ab***", orders:12, total:"Rp 50.000"}] (urut peringkat 1 dst)
+/* riwayat pesanan dipisah per akun: login akun lain di HP yang sama tidak melihat riwayat akun ini. Tanpa login = riwayat tamu */
+const LS_PER_USER = ["alstore_orders", "alstore_active", "alstore_deps", "alstore_gdone"];
+const lsKey = k => (USER && USER.email && LS_PER_USER.indexOf(k) >= 0) ? k + ":" + String(USER.email).toLowerCase() : k;
+const lsGet = (k, d) => { try{ const v = JSON.parse(localStorage.getItem(lsKey(k))); return v == null ? d : v; }catch(_){ return d; } };
+const lsSet = (k, v) => { try{ localStorage.setItem(lsKey(k), JSON.stringify(v)); }catch(_){} try{ cloudPush(k, v); }catch(_){} };
+const ic = (d, f) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="${f ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const IC = {
+  hist:ic('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>'),
+  track:ic('<circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>'),
+  key:ic('<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M16 7l3 3M14 9l2 2"/>'),
+  arrow:ic('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+  xeye:ic('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  xeyeoff:ic('<path d="M3 3l18 18M10.6 6.1A9.7 9.7 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-3.1 3.8M6.5 7.6A16.6 16.6 0 0 0 2 12s3.6 6 10 6a9.6 9.6 0 0 0 4-.9M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'),
+  xdl:ic('<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>'),
+  xchev:ic('<path d="M9 5l7 7-7 7"/>'),
+  xflag:ic('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'),
+  xplay:ic('<circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/>'),
+  xext:ic('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
+  xphone:ic('<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>'),
+  xwrench:ic('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.1L3 17.7 6.3 21l6.3-6.3a4 4 0 0 0 5.1-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>'),
+  xcube:ic('<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>'),
+  xhead:ic('<path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v5H5a1 1 0 0 1-1-1zM20 14h-3v5h2a1 1 0 0 0 1-1z"/>'),
+  xsearch:ic('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'),
+  copy:ic('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>'),
+  wallet:ic('<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16" cy="14.5" r="1" fill="currentColor"/>'),
+  bolt:ic('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>', 1),
+  gift:ic('<rect x="3" y="8" width="18" height="4"/><path d="M5 12v8h14v-8M12 8v12M12 8c-2 0-4-1-4-3s3-2 4 3zM12 8c2 0 4-1 4-3s-3-2-4 3z"/>'),
+  trophy:ic('<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v4M8 20h8"/>'),
+  clock:ic('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  bag:ic('<path d="M6 8h12l1 12H5z"/><path d="M9 8a3 3 0 0 1 6 0"/>'),
+  check:ic('<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>'),
+  crown:ic('<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>')
+};
+const fmtDate = t => { try{ return new Date(t).toLocaleString("id-ID", {day:"2-digit", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit"}); }catch(_){ return ""; } };
+async function copyText(t){ try{ await navigator.clipboard.writeText(t); flash("Disalin."); }catch(_){ prompt("Salin:", t); } }
+
+/* ---------- kunci pesanan tamu: key/QRIS tidak boleh hilang sebelum tamu menekan "Kembali ke Beranda" ---------- */
+function clearGuestLock(){ lsSet("alstore_active", ""); }
+function guestLock(){
+  if(USER) return "";
+  const id = lsGet("alstore_active", ""); if(!id) return "";
+  const l = lsGet("alstore_orders", []), o = l.find(x => x.id === id);
+  if(!o){ clearGuestLock(); return ""; }
+  if(o.status === "pending" && Date.now() > o.ts + PAY_MIN * 60000){ o.status = "fail"; lsSet("alstore_orders", l); }
+  if(o.status === "fail"){ clearGuestLock(); return ""; }
+  return id;
+}
+function saveOrder(p, pk, qty, total, method){
+  const id = "ALS-" + Date.now();
+  const list = lsGet("alstore_orders", []);
+  list.unshift({id, pid:p.id, name:p.name, pkg:pk[0], qty, total, method, ts:Date.now(), status:"pending"});
+  lsSet("alstore_orders", list.slice(0, 100));
+  return id;
+}
+
+const DEP = {cur: null, list: null, timer: 0, busy: false};
+const DEP_LAB = {pending: "Menunggu pembayaran", paid: "Berhasil", expired: "Kedaluwarsa", cancel: "Dibatalkan"};
+function depHistHTML(){
+  if(!USER) return `<p class="empty" style="text-align:center">Masuk dengan Google untuk isi saldo.</p>`;
+  if(!DEP.list) return `<p class="empty" style="text-align:center">Memuat…</p>`;
+  if(!DEP.list.length) return `<p class="empty" style="text-align:center">Belum ada deposit.</p>`;
+  return DEP.list.map(d => `<div class="hist"><b>${rp(d.amount)}</b><small>${esc(fmtDate(d.created_at))} · ${esc(DEP_LAB[d.status] || d.status)}</small></div>`).join("");
+}
+async function depLoad(){
+  const s = await ppSession(); if(!s){ DEP.list = []; const h0 = $("depHist"); if(h0) h0.innerHTML = depHistHTML(); return; }
+  try{ const r = await s.sb.from("deposits").select("id,amount,status,created_at").order("created_at", {ascending: false}).limit(20); DEP.list = r.data || []; }catch(_){ DEP.list = DEP.list || []; }
+  const h = $("depHist"); if(h) h.innerHTML = depHistHTML();
+}
+function depQrCard(){
+  const c = DEP.cur;
+  return `<div class="pgcard" style="text-align:center"><small>Scan QRIS untuk isi saldo</small>
+    <div class="qrbox" id="depQr" style="min-height:220px"><p class="mut">Memuat QR…</p></div>
+    <div class="big" style="margin-top:10px">${rp(c.amount)}</div>
+    <p class="mut" style="margin-top:4px">Bayar sebelum <b id="depCd">--:--</b></p>
+    <p class="mut" id="depSt">Menunggu pembayaran…</p>
+    ${c.checkout_url ? `<a class="ghost" style="display:block;text-decoration:none;margin-top:8px;text-align:center" target="_blank" rel="noopener" href="${esc(c.checkout_url)}">Buka halaman bayar</a>` : ""}
+    <button type="button" class="ghost" data-act="depchk" style="margin-top:8px">Cek status pembayaran</button></div>`;
+}
+function depStopPoll(){ clearInterval(DEP.timer); DEP.timer = 0; }
+async function depCheck(manual){
+  const c = DEP.cur; if(!c) return;
+  try{
+    const j = await agpCall({action: "check_deposit", id: c.id});
+    if(!DEP.cur || DEP.cur.id !== c.id) return;
+    if(j.status === "paid"){ depStopPoll(); DEP.cur = null; await ppLoadMine(); flash("Saldo bertambah " + rp(c.amount) + "."); if(PG.name === "deposit"){ PG.dep = 0; renderPage(); } return; }
+    if(j.status === "expired" || j.status === "cancel"){ depStopPoll(); DEP.cur = null; flash("QRIS kedaluwarsa. Buat deposit baru."); if(PG.name === "deposit") renderPage(); return; }
+    if(manual) flash("Belum ada pembayaran masuk.");
+  }catch(e){ if(manual) flash(ppErr(e)); }
+}
+function depStartPoll(){
+  depStopPoll(); const c = DEP.cur; if(!c) return;
+  qrFill("depQr", c.qr_string);
+  const exp = c.expiry_ts || (Date.now() + 15 * 60000);
+  const tick = () => { const el = $("depCd"); if(!el){ depStopPoll(); return; }
+    const left = Math.max(0, exp - Date.now()); el.textContent = String(Math.floor(left / 60000)).padStart(2, "0") + ":" + String(Math.floor(left % 60000 / 1000)).padStart(2, "0");
+    if(left <= 0){ depStopPoll(); DEP.cur = null; renderPage(); } };
+  tick();
+  let n = 0; DEP.timer = setInterval(() => { if(PG.name !== "deposit" || !$("depCd")){ depStopPoll(); return; } tick(); if(++n % 2 === 0 && !document.hidden) depCheck(false); }, 2500);
+}
+async function depCreate(){
+  const er = $("depErr"), v = PG.dep;
+  if(!USER){ openLogin(); flash("Masuk dulu untuk isi saldo."); return; }
+  if(v < DEPOSIT.min || v > DEPOSIT.max){ er.textContent = "Nominal harus " + rp(DEPOSIT.min) + " – " + rp(DEPOSIT.max) + "."; return; }
+  if(DEP.busy) return;
+  er.textContent = ""; DEP.busy = true;
+  const btn = document.querySelector('[data-act="deposit"]'); if(btn) btn.disabled = true;
+  try{
+    const j = await agpCall({action: "create_deposit", amount: v});
+    DEP.cur = {id: j.id, amount: j.amount, qr_string: j.qr_string, checkout_url: j.checkout_url || "", expiry_ts: j.expiry_time ? Date.parse(String(j.expiry_time).replace(" ", "T") + "+07:00") || 0 : 0};
+    if(PG.name === "deposit") renderPage();
+  }catch(e){ const x = $("depErr"); if(x) x.textContent = ppErr(e); if(btn) btn.disabled = false; }
+  DEP.busy = false;
+}
+
+let PG = {name:"", tab:"a", filter:"all", dep:0};
+let cdTimer = 0;
+const pgExtra = () => (PG.name === "guide" && PG.oid) ? {item: (DB.products.find(x => x.id === PG.oid) || {}).slug} : null;
+function showPage(name, tab, extra){
+  { const lk = guestLock(); if(lk && name !== "guide"){ name = "order"; tab = "a"; extra = lk; } }
+  if(/^admin/.test(name) && !isAdmin()){ flash("Akses khusus admin."); return; }
+  closeAll(); clearInterval(cdTimer); PG.proc = null; if(name === "adminguide") GA = null; if(name === "adminmarkup") MK = null; if(name !== "admindrip") DRA = null; if(name === "adminbanner") BN = null; if(name === "adminlb") LBE = null; if(name === "adminticker") TKE = null; if(name === "adminplat") PLE = null; if(name === "adminppc") PPCE = null;
+  PG = {name, tab: tab || "a", filter:"all", dep: PG.dep || 0, oid: extra || ""};
+  $("homeView").hidden = true; $("productView").hidden = true; $("pageView").hidden = false;
+  renderPage(); restoreScroll(); pushUrl(null, slugOfPage(name, PG.tab), pgExtra());
+}
+function leavePage(){ clearInterval(cdTimer); showHome(); }
+function seg(a, b){ return `<div class="seg2" role="group"><button type="button" data-act="tab" data-t="a" aria-pressed="${PG.tab==="a"}">${a}</button><button type="button" data-act="tab" data-t="b" aria-pressed="${PG.tab==="b"}">${b}</button></div>`; }
+
+/* geser halus ke bagian yang dipilih (tanpa render ulang halaman) */
+function helpGo(k, setUrl){
+  const sec = document.getElementById("help-" + k); if(!sec) return;
+  PG.tab = k;
+  document.querySelectorAll("[data-hgo]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.hgo === k)));
+  const y = k === "faq" ? 0 : sec.getBoundingClientRect().top + window.scrollY - 76;
+  window.scrollTo({top: Math.max(0, y), left: 0, behavior: "smooth"});
+  if(setUrl !== false) replaceUrl(null, k);
+}
+document.addEventListener("click", e => {
+  const g = e.target.closest("[data-hgo]"); if(!g) return;
+  e.preventDefault(); helpGo(g.dataset.hgo);
+});
+const RESET_BOT = "https://t.me/Dripclient_resetbot";   /* ‼️ 𝐃ʀɪᴩᴄʟɪᴇɴᴛ 𝐊ᴇʏ 𝐑ᴇꜱᴇᴛ 𝐁ᴏᴛ ‼️ */
+function helpHTML(){
+  const B = esc(brandName()), wa = CHAT_URL, upd = "29 November 2026";
+  const q = (t, a) => `<details><summary>${t}</summary>${a}</details>`;
+  return `<div class="hlp">
+  <h2 class="pgh">Pusat Bantuan</h2>
+  <p class="mut">Jawaban cepat seputar pembelian, key, garansi, dan privasi. Terakhir diperbarui ${upd}.</p>
+  <div class="pgcard"><a href="${wa}" style="text-decoration:none;color:var(--text)"><b>Chat Admin</b><small>Komplain, klaim garansi, bantuan pesanan</small></a></div>
+  <div class="pgcard"><a href="${RESET_BOT}" target="_blank" rel="noopener" style="text-decoration:none;color:var(--text)"><b>Reset Key</b><small>Bot reset (produk tertentu)</small></a></div>
+  <div class="pills2" role="group" style="margin-top:14px">${[["faq","FAQ"],["syarat","Syarat &amp; Ketentuan"],["garansi","Garansi"],["privasi","Privasi"]].map(([k,l]) => `<button type="button" data-hgo="${k}" aria-pressed="${PG.tab===k}">${l}</button>`).join("")}</div>
+
+  <section id="help-faq" class="pgcard"><h3>FAQ</h3><p>Ketuk pertanyaan untuk melihat jawabannya.</p>
+    <h4>Pembelian &amp; pembayaran</h4>
+    ${q("Bagaimana cara membeli?", `<ol><li>Buka halaman utama, pilih produk, lalu tekan <b>Beli</b>.</li><li>Pilih paket dan jumlah (maksimal 10 per transaksi), lalu pilih metode pembayaran.</li><li>Tekan <b>Beli Sekarang</b>, cek ringkasan, lalu konfirmasi pesanan.</li><li>Setelah pembayaran terkonfirmasi, pesananmu diproses otomatis.</li></ol>`)}
+    ${q("Metode pembayaran apa saja yang tersedia?", `<p><b>QRIS</b> (bisa dibayar dari e-wallet atau m-banking yang mendukung QRIS) dan <b>Saldo</b> (untuk akun yang sudah login dan punya saldo). Proses QRIS paling lambat 1-3 menit.</p>`)}
+    ${q("Sudah bayar, tapi pesanan belum masuk. Bagaimana?", `<p>Tunggu sampai 3 menit dan jangan menutup halaman. Jika lebih dari 10 menit belum ada, hubungi admin dan kirim <b>ID pesanan</b> (berawalan ALS-) beserta bukti pembayaran.</p>`)}
+    ${q("Saya lupa menyimpan key / halaman tertutup.", `<p>Buka <b>Pesanan Saya</b> di halaman utama. Kalau masih belum ketemu, hubungi admin dengan ID pesananmu. Sebaiknya simpan key begitu muncul.</p>`)}
+    ${q("Apakah harus daftar akun untuk membeli?", `<p>Tidak wajib. Akun dibutuhkan untuk membayar dengan saldo dan deposit.</p>`)}
+    <h4>Produk &amp; pemakaian</h4>
+    ${q("Key saya tidak bisa dipakai atau muncul error.", `<ul><li>Salin ulang key secara lengkap, tanpa spasi di awal atau akhir.</li><li>Pastikan versi aplikasi, perangkat, dan paket sesuai.</li></ul><p>Kalau masih gagal, ajukan klaim sesuai <a href="?halaman=garansi" data-help="garansi">Kebijakan Garansi</a>.</p>`)}
+    ${q("Bagaimana cara reset key atau ganti perangkat?", `<p>Untuk produk yang mendukung, gunakan bot <a href="${RESET_BOT}" target="_blank" rel="noopener">Reset Key</a> di Telegram. Jika produkmu tidak didukung bot, tanyakan ke admin.</p>`)}
+    ${q("Apakah akun game saya aman dari banned?", `<p>Kami <b>tidak dapat menjamin</b>. Penggunaan cheat atau mod dapat melanggar ketentuan game, dan semua risiko ada pada pengguna. Lihat <a href="?halaman=syarat" data-help="syarat">Syarat &amp; Ketentuan</a>.</p>`)}
+    <p class="mut" style="margin-top:12px">Tidak ada yang cocok? <a href="${wa}">Tanya admin</a>.</p>
+  </section>
+
+  <section id="help-syarat" class="pgcard"><h3>Syarat &amp; Ketentuan</h3>
+    <p>Dengan membeli atau membuat akun di ${B}, kamu dianggap telah membaca dan menyetujui ketentuan berikut.</p>
+    <h4>1. Produk</h4><p>${B} menjual key lisensi digital untuk aplikasi, panel, dan mod game pihak ketiga. Produk berupa barang digital, dikirim otomatis setelah pembayaran terkonfirmasi. Tidak ada pengiriman fisik.</p>
+    <h4>2. Risiko penggunaan</h4><p>Penggunaan cheat atau mod dapat melanggar ketentuan penyedia game dan berisiko membuat akun dibatasi atau diblokir. Pembeli memakai produk atas kemauan dan risiko sendiri. ${B} tidak menjamin akun bebas dari sanksi dan tidak bertanggung jawab atas kehilangan akun, item, atau progres game.</p>
+    <h4>3. Pemesanan dan pembayaran</h4><ul><li>Harga yang berlaku adalah harga yang tampil saat pesanan dibuat. Harga dan promo dapat berubah sewaktu-waktu.</li><li>Pembeli wajib memastikan paket, durasi, dan perangkat sesuai sebelum membayar.</li><li>Maksimal 10 item per transaksi.</li></ul>
+    <h4>4. Pengiriman key</h4><p>Key tampil di halaman setelah pembayaran terkonfirmasi. Key juga bisa diambil lewat Pesanan Saya atau dengan ID pesanan melalui admin.</p>
+    <h4>5. Penggunaan yang dilarang</h4><ul><li>Membagikan, menjual ulang, atau menyebarkan key tanpa izin (kecuali reseller resmi).</li><li>Menyalahgunakan sistem: bot, eksploitasi celah, transaksi palsu, atau chargeback curang.</li><li>Menyerang atau mengganggu layanan dan pengguna lain.</li></ul><p>Pelanggaran dapat berakibat key dinonaktifkan, akun ditangguhkan, dan saldo ditahan tanpa penggantian.</p>
+    <h4>6. Akun dan saldo</h4><p>Kamu bertanggung jawab menjaga kerahasiaan password akunmu. Saldo hanya dapat dipakai untuk pembelian di ${B} dan tidak dapat diuangkan, kecuali ditentukan lain oleh admin.</p>
+    <h4>7. Perubahan layanan</h4><p>Kami dapat mengubah, menunda, atau menghentikan produk atau fitur sewaktu-waktu. Ketentuan ini dapat diperbarui, dan versi terbaru selalu ada di halaman ini.</p>
+  </section>
+
+  <section id="help-garansi" class="pgcard"><h3>Kebijakan Garansi</h3>
+    <p>Garansi berlaku untuk kendala dari sisi key atau layanan kami, bukan untuk risiko penggunaan.</p>
+    <div class="sum"><b>Ringkasnya:</b> key yang gagal terbit atau tidak dapat diaktifkan karena kesalahan dari kami akan <b>diganti atau dikembalikan dananya</b>, bila klaim diajukan maksimal <b>24 jam</b> setelah pembelian.</div>
+    <h4>Yang dijamin</h4><ul><li><b>Key tidak terbit.</b> Pembayaran sudah masuk tetapi key tidak diterima.</li><li><b>Key tidak valid sejak awal.</b> Key ditolak saat pertama kali diaktifkan padahal sudah dimasukkan dengan benar.</li><li><b>Stok habis setelah pembayaran.</b> Kamu bisa memilih key pengganti atau pengembalian dana.</li><li><b>Pembayaran ganda.</b> Dikembalikan atau dijadikan saldo.</li></ul>
+    <h4>Yang tidak termasuk garansi</h4><ul><li>Akun game terkena banned, dibatasi, atau kehilangan item dan progres.</li><li>Salah memilih produk, paket, durasi, atau perangkat.</li><li>Key yang sudah aktif dan terpakai, atau dibagikan ke pihak lain.</li><li>Kendala akibat perangkat, versi aplikasi, jaringan, atau pembaruan game, selama key sendiri berfungsi.</li><li>Penyalahgunaan yang melanggar <a href="?halaman=syarat" data-help="syarat">Syarat &amp; Ketentuan</a>.</li><li>Perubahan pikiran setelah key diterima.</li></ul>
+    <h4>Cara mengajukan klaim</h4><ol><li>Hubungi admin lewat <a href="${wa}">Chat</a>.</li><li>Sertakan <b>ID pesanan</b>, nama produk dan paket, bukti pembayaran, serta screenshot atau video kendala.</li><li>Admin memeriksa klaim. Jika disetujui, penggantian key atau pengembalian dana diproses setelah verifikasi.</li></ol>
+    <p>Klaim yang diajukan setelah jangka waktu di atas, atau tanpa data pendukung, dapat ditolak.</p>
+  </section>
+
+  <section id="help-privasi" class="pgcard"><h3>Kebijakan Privasi</h3>
+    <p>Data apa yang kami simpan dan untuk apa.</p>
+    <h4>Data yang kami kumpulkan</h4><ul><li>Nama dan data kontak yang kamu isi saat membeli.</li><li>Email dan akun Google jika kamu login, beserta saldo dan riwayat transaksi.</li><li>Data pesanan: produk, jumlah, nominal, status pembayaran, dan key yang diterbitkan.</li><li>Data teknis dasar untuk keamanan dan pencegahan penyalahgunaan.</li></ul>
+    <h4>Untuk apa data dipakai</h4><ul><li>Memproses pesanan dan mengirim key.</li><li>Memberikan bantuan, memeriksa klaim garansi, dan mencegah penipuan.</li></ul>
+    <h4>Dibagikan ke siapa</h4><p>Kami tidak menjual data pribadi. Data hanya diteruskan seperlunya ke penyedia layanan yang membantu operasional (misalnya penyedia pembayaran QRIS), serta ke pihak berwenang jika diwajibkan hukum.</p>
+    <h4>Penyimpanan dan hak kamu</h4><p>Data disimpan selama diperlukan untuk operasional, pembukuan, dan penanganan klaim. Kamu dapat meminta koreksi atau penghapusan data akun dengan menghubungi admin.</p>
+  </section>
+  <p class="mut" style="text-align:center;margin:18px 0"><a href="${wa}">Masih butuh bantuan? Hubungi admin</a></p>
+  </div>`;
+}
+function renderPage(){
+  const n = PG.name, body = $("pgBody");
+  if(n === "help"){
+    $("pgTitle").textContent = "Pusat Bantuan";
+    body.innerHTML = helpHTML();
+    const sec = document.getElementById("help-" + PG.tab);
+    if(sec && !ROUTING && PG.tab !== "faq") setTimeout(() => helpGo(PG.tab, false), 250);
+  } else if(n === "deposit"){
+    $("pgTitle").textContent = "Isi Saldo";
+    body.innerHTML = `<div class="pgcard row2"><div><small>${dripSaldoOn() ? "Saldo Drip" : "Saldo kamu"}</small><div class="big" id="depSaldo">${rp(getSaldo())}</div></div><span class="wic">${IC.wallet}</span></div>
+      <div class="pgcard"><label class="lb" for="depIn">Nominal deposit (Rupiah)</label>
+        <input class="in" id="depIn" inputmode="numeric" autocomplete="off" placeholder="Rp 0" value="${PG.dep ? rp(PG.dep) : ""}">
+        <div class="qgrid">${DEPOSIT.quick.map(v => `<button type="button" data-act="quick" data-v="${v}">${v.toLocaleString("id-ID")}</button>`).join("")}</div>
+        ${DEPOSIT.bonusText ? `<div class="bonus">${IC.gift}<span>${esc(DEPOSIT.bonusText)}</span></div>` : ""}
+        <p class="mut">Minimal ${rp(DEPOSIT.min)} • Maksimal ${rp(DEPOSIT.max)}</p>
+        <div class="err" id="depErr" role="alert"></div>
+        <button type="button" class="cta" data-act="deposit">${IC.wallet}Bayar pakai QRIS</button>
+        <p class="mut" style="margin-top:10px">Scan QRIS, saldo bertambah otomatis setelah pembayaran terdeteksi.</p></div>
+      ${DEP.cur ? depQrCard() : ""}
+      <div class="pgcard"><h4 class="ph">${IC.hist}Riwayat deposit</h4><div id="depHist">${depHistHTML()}</div></div>`;
+    if(DEP.cur) depStartPoll();
+    depLoad();
+  } else if(n === "orders"){
+    $("pgTitle").textContent = "Pesanan Saya";
+    const all = lsGet("alstore_orders", []);
+    const cnt = {all:all.length, done:all.filter(o => o.status==="done").length, pending:all.filter(o => o.status==="pending").length, fail:all.filter(o => o.status==="fail").length};
+    let h = `<h2 class="pgh">Pesanan Saya</h2><p class="mut">${PG.tab==="a" ? all.length + " order tercatat di perangkat ini" : "Cek status pesanan dengan ID"}</p>
+      <div class="seg2" role="group"><button type="button" data-act="tab" data-t="a" aria-pressed="${PG.tab==="a"}">${IC.hist}Riwayat</button><button type="button" data-act="tab" data-t="b" aria-pressed="${PG.tab==="b"}">${IC.track}Lacak Pesanan</button></div>`;
+    if(PG.tab === "a"){
+      h += `<div class="pills2">${[["all","Semua"],["done","Selesai"],["pending","Pending"],["fail","Gagal"]].map(([k,l]) => `<button type="button" data-act="filter" data-f="${k}" aria-pressed="${PG.filter===k}">${l} <i>${cnt[k]}</i></button>`).join("")}</div>`;
+      const list = all.filter(o => PG.filter === "all" || o.status === PG.filter);
+      h += list.length ? list.map(orderCard).join("") : `<p class="empty" style="text-align:center">Belum ada pesanan.</p>`;
+    } else {
+      h += `<div class="pgcard"><label class="lb" for="trkIn">ID pesanan</label><div class="inrow"><input class="in" id="trkIn" placeholder="Contoh: ALS-1700000000000" autocomplete="off"><button type="button" class="btn" data-act="track">Lacak</button></div>
+        <p class="mut">ID pesanan ada di tab Riwayat dan di pesan yang kamu kirim ke admin. Jangan bagikan ID ke sembarang orang.</p></div><div id="trkOut"></div>`;
+    }
+    body.innerHTML = h;
+  } else if(n === "order"){
+    renderOrderPage(body);
+  } else if(n === "admin"){
+    renderAdminPage(body);
+  } else if(n === "adminguide"){
+    renderGA();
+  } else if(n === "adminsaldo"){
+    renderAS();
+  } else if(n === "admindrip"){
+    renderDRP();
+  } else if(n === "adminmarkup"){
+    renderMK();
+  } else if(n === "adminbanner"){
+    renderBN();
+  } else if(n === "adminticker"){
+    renderTKE();
+  } else if(n === "adminplat"){
+    renderPLE();
+  } else if(n === "adminppc"){
+    renderPPC();
+  } else if(n === "adminlb"){
+    renderLBE();
+  } else if(n === "guide"){
+    renderGuidePage(body);
+  } else if(n === "keys"){
+    renderKeysPage(body);
+  } else if(n === "ppob"){
+    $("pgTitle").textContent = "PPOB";
+    if(!PG.cat) PG.cat = PP_CATS[0].id;
+    if(!PPX.loading && Date.now() - PPX.t > 20000) ppLoadMine();
+    const head = `<h2 class="pgh">PPOB</h2><p class="mut">Top up, game, pulsa &amp; paket data. Diproses otomatis dari saldo PPOB kamu.</p>
+      <div class="pgcard row2"><div><small>Saldo PPOB</small><div class="big" id="ppSaldo">${ppSaldoText()}</div></div><button type="button" class="ghost" data-act="ppdep" style="width:auto;margin:0;padding:8px 14px">Isi saldo</button></div>${seg("Beli", "Riwayat")}`;
+    if(PG.tab === "b"){
+      body.innerHTML = head + `<div class="pgcard"><h4 class="ph">${IC.hist}Riwayat PPOB</h4><div id="ppHist">${ppHistHTML()}</div></div>`;
+    } else {
+      const cat = PP_CATS.find(c => c.id === PG.cat) || PP_CATS[0];
+      const brands = [...new Set(PPD.list.filter(x => x.cat === cat.id).map(x => x.brand))].sort();
+      const sel = PPD.list.find(x => x.id === PG.sel && x.cat === cat.id);
+      body.innerHTML = head
+        + (PPD.demo && isAdmin() ? `<div class="pgcard"><p class="mut">Mode contoh (hanya admin yang melihat ini). Isi <b>PP_API.url</b> di kode agar produk diambil dari penyedia API.</p></div>` : "")
+        + `<div class="pills">${PP_CATS.map(c => `<button type="button" class="pill" data-act="ppcat" data-id="${c.id}" aria-pressed="${c.id === cat.id}">${esc(c.name)}</button>`).join("")}</div>`
+        + (brands.length > 1 ? `<div class="pills"><button type="button" class="pill" data-act="ppbrand" data-b="" aria-pressed="${!PG.brand}">Semua</button>${brands.map(b => `<button type="button" class="pill" data-act="ppbrand" data-b="${esc(b)}" aria-pressed="${PG.brand === b}">${esc(b)}</button>`).join("")}</div>` : "")
+        + (sel ? `<div class="pgcard" id="ppForm"><h4 class="ph">${IC.bolt}${esc(sel.name)}</h4><p class="mut" style="margin:0 0 10px">${esc(sel.brand)} · <b>${rp(sel.price)}</b></p>
+            <label class="lb" for="ppNo">${esc(cat.ph)}</label><input class="in" id="ppNo" inputmode="numeric" autocomplete="off" placeholder="${esc(cat.ph)}" value="${esc(PG.ppno || "")}">
+            ${cat.zone || sel.z ? `<label class="lb" for="ppZone" style="margin-top:10px;display:block">Zone / Server ID${sel.z ? "" : " (jika ada)"}</label><input class="in" id="ppZone" inputmode="numeric" autocomplete="off" placeholder="mis. 2001" value="${esc(PG.ppzone || "")}">` : ""}
+            <div class="err" id="ppErr" role="alert"></div>
+            <button type="button" class="cta" data-act="ppob">${IC.bolt}Beli sekarang</button></div>` : "")
+        + `<input class="in" id="ppQ" type="search" placeholder="Cari produk…" autocomplete="off" value="${esc(PG.q || "")}" style="margin-bottom:10px">`
+        + `<div id="ppList">${ppListHTML()}</div>`;
+      if(!PPD.loaded && !PPD.loading && !PPD.err) ppLoad();
+    }
+  } else if(n === "like"){
+    $("pgTitle").textContent = "Auto Like Free Fire";
+    body.innerHTML = `<h2 class="pgh">Auto Like Free Fire</h2><p class="mut">Cek ID pemain dan pantau pengiriman like harian pesananmu lewat admin.</p>
+      ${seg("Cek ID Pemain", "Status &amp; Riwayat")}
+      <div class="pgcard"><label class="lb" for="uidIn">UID Free Fire</label><input class="in" id="uidIn" inputmode="numeric" placeholder="mis. 1234567890" autocomplete="off">
+      <div class="err" id="uidErr" role="alert"></div>
+      <button type="button" class="cta" data-act="like">${PG.tab==="a" ? "Cek ID lewat admin" : "Cek status lewat admin"}</button></div>`;
+  } else if(n === "lb"){
+    $("pgTitle").textContent = "Leaderboard";
+    const cfg = lbCfg(), t = cfg.top, last = cfg.last, now = new Date();
+    const mon = now.toLocaleString("id-ID", {month:"long", year:"numeric"});
+    const pm = new Date(now.getFullYear(), now.getMonth() - 1, 1).toLocaleString("id-ID", {month:"long", year:"numeric"});
+    const row = (u, i, bar) => `<div class="lbrow"><span class="rk">${i}</span><span class="av">${esc((u.name || "?")[0].toUpperCase())}</span><div class="who2"><b>@${esc(u.name)}</b><small>${esc(u.orders)} order</small></div><b class="tot">${lbTot(u.total)}</b></div>`;
+    const pod = i => t[i] ? `<div class="pod p${i+1}"><span class="av">${esc((t[i].name || "?")[0].toUpperCase())}</span><b>@${esc(t[i].name)}</b><small>${esc(t[i].orders)} order</small><small>Total belanja</small><b class="tot">${lbTot(t[i].total)}</b></div>` : "";
+    body.innerHTML = `<div class="lbhero"><span class="lbic">${IC.trophy}</span><h2 class="pgh" style="text-align:center">Rebut Top 3 Bulan Ini!</h2><p class="mut" style="text-align:center">${esc(mon)}</p>
+      ${cfg.prizes.some(Boolean) ? "" : `<div class="bonusb">${IC.gift}<span>Top 1 – 3 mendapat bonus saldo dari toko</span></div>`}
+      <small class="mut" style="display:block;text-align:center;margin-top:14px">Leaderboard reset dalam</small>
+      <div class="cd"><div><b id="cdD">00</b><small>Hari</small></div><div><b id="cdH">00</b><small>Jam</small></div><div><b id="cdM">00</b><small>Menit</small></div><div><b id="cdS">00</b><small>Detik</small></div></div></div>
+      ${cfg.prizes.some(Boolean) ? `<div class="pgcard" style="margin-top:14px"><h4 class="ph">${IC.gift}Hadiah Juara</h4>${cfg.prizes.map((z, i) => z ? `<div class="lbrow"><span class="rk">${i + 1}</span><div class="who2"><b>Juara ${i + 1}</b><small>${esc(z)}</small></div></div>` : "").join("")}</div>` : ""}
+      ${t.length ? `<div class="podium">${pod(1)}${pod(0)}${pod(2)}</div>
+        ${t.length > 3 ? `<div class="pgcard"><h4 class="ph">Di luar zona bonus</h4>${t.slice(3).map((u,i) => row(u, i + 4)).join("")}</div>` : ""}` : `<div class="pgcard"><p class="empty" style="text-align:center">Belum ada data peringkat bulan ini.</p></div>`}
+      <button type="button" class="cta" data-act="home">${IC.bolt}Belanja Sekarang &amp; Naik Peringkat</button>
+      ${last.length ? `<div class="pgcard" style="margin-top:14px"><h4 class="ph">${IC.crown}Juara Bulan Lalu <small class="mut">${esc(pm)}</small></h4>${last.map((u,i) => row(u, i + 1)).join("")}</div>` : ""}
+      <p class="mut" style="text-align:center;margin-top:16px">Peringkat dihitung dari total belanja sukses. Reset otomatis setiap tanggal ${cfg.day} pukul ${cfg.time.replace(":", ".")} ${LBZ[cfg.tz]}.</p>
+      <div class="live" role="status"><i aria-hidden="true"></i><span>Live · diperbarui otomatis</span></div>`;
+    const tick = () => {
+      if(!$("cdD")){ clearInterval(cdTimer); return; }
+      const nx = lbNext(cfg);
+      let s = Math.max(0, Math.floor((nx - Date.now()) / 1000));
+      const d = Math.floor(s / 86400); s %= 86400; const h = Math.floor(s / 3600); s %= 3600;
+      const p2 = v => String(v).padStart(2, "0");
+      $("cdD").textContent = p2(d); $("cdH").textContent = p2(h); $("cdM").textContent = p2(Math.floor(s / 60)); $("cdS").textContent = p2(s % 60);
+    };
+    tick(); cdTimer = setInterval(tick, 1000);
+  }
+}
+/* ---------- halaman pesanan: demo QRIS -> sukses ---------- */
+const PAY_MIN = 15;
+function fakeQR(seed){
+  const N = 29; let x = 0; for(const ch of String(seed)) x = (x * 31 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; };
+  const inFinder = (r, c) => (r < 8 && c < 8) || (r < 8 && c >= N - 8) || (r >= N - 8 && c < 8);
+  const finder = (r, c) => { const rr = r % (N - 7 > r ? 99 : 1); return 0; };
+  let d = "";
+  const box = (r0, c0) => { for(let r = 0; r < 7; r++) for(let c = 0; c < 7; c++){ const edge = r === 0 || r === 6 || c === 0 || c === 6, core = r >= 2 && r <= 4 && c >= 2 && c <= 4; if(edge || core) d += `M${c0 + c} ${r0 + r}h1v1h-1z`; } };
+  box(0, 0); box(0, N - 7); box(N - 7, 0);
+  for(let r = 0; r < N; r++) for(let c = 0; c < N; c++){ if(inFinder(r, c)) continue; if(rnd() > .52) d += `M${c} ${r}h1v1h-1z`; }
+  return `<svg viewBox="-2 -2 ${N + 4} ${N + 4}" width="220" height="220" role="img" aria-label="QRIS demo"><rect x="-2" y="-2" width="${N + 4}" height="${N + 4}" rx="2" fill="#fff"/><path d="${d}" fill="#07040f"/></svg>`;
+}
+function stepper(st){
+  const steps = [["Pesan", "ok"], [st === "done" ? "Dibayar" : st === "fail" ? "Gagal" : "Menunggu", st === "pending" ? "on" : st === "fail" ? "bad" : "ok"], ["Sukses", st === "done" ? "ok" : "off"]];
+  return `<div class="stp">${steps.map(([l, c], k) => `<div class="stp-i ${c}"><i>${c === "ok" ? "✓" : c === "bad" ? "✕" : k + 1}</i><span>${l}</span></div>`).join('<b class="stp-l"></b>')}</div>`;
+}
+/* ---------- QRIS pesanan asli (AutoGoPay) ---------- */
+const OQ = {busy: false, err: "", timer: 0};
+function oqStop(){ clearInterval(OQ.timer); OQ.timer = 0; }
+async function oqCreate(id){
+  if(OQ.busy) return;
+  const l = lsGet("alstore_orders", []), o = l.find(x => x.id === id); if(!o || o.status !== "pending" || o.pay) return;
+  OQ.busy = true; OQ.err = "";
+  try{
+    const j = await agpCall({action: "create_order_qris", ref: o.id, amount: o.total});
+    const l2 = lsGet("alstore_orders", []), o2 = l2.find(x => x.id === id);
+    if(o2){ o2.pay = {id: j.id, qr_string: j.qr_string, checkout_url: j.checkout_url || ""}; lsSet("alstore_orders", l2); }
+  }catch(e){ OQ.err = (e && e.message) || "Gagal membuat QRIS."; }
+  OQ.busy = false;
+  if(PG.name === "order" && PG.oid === id) renderPage();
+}
+async function oqCheck(id, manual){
+  const o = lsGet("alstore_orders", []).find(x => x.id === id); if(!o || !o.pay || o.status !== "pending") return;
+  try{
+    const j = await agpCall({action: "check_order", id: o.pay.id});
+    if(j.status === "paid"){ oqStop(); setOrderStatus(id, "done"); clearGuestLock(); if(PG.name === "order" && PG.oid === id) renderPage(); flash("Pembayaran berhasil."); return; }
+    if(j.status === "expired" || j.status === "cancel"){ oqStop(); setOrderStatus(id, "fail"); if(PG.name === "order" && PG.oid === id) renderPage(); return; }
+    if(manual) flash("Belum ada pembayaran masuk.");
+  }catch(e){ if(manual) flash((e && e.message) || "Gagal cek status."); }
+}
+function oqStart(id){
+  oqStop();
+  const o = lsGet("alstore_orders", []).find(x => x.id === id); if(!o) return;
+  if(!o.pay){ if(!OQ.err) oqCreate(id); return; }
+  qrFill("ordQr", o.pay.qr_string);
+  let n = 0; OQ.timer = setInterval(() => { if(PG.name !== "order" || PG.oid !== id || !$("ordQr")){ oqStop(); return; } if(++n % 2 === 0 && !document.hidden) oqCheck(id, false); }, 2500);
+}
+let orderTick = 0;
+function renderOrderPage(body){
+  clearInterval(cdTimer);
+  const all = lsGet("alstore_orders", []), o = all.find(x => x.id === PG.oid) || all[0];
+  if(!o){ body.innerHTML = `<p class="empty" style="text-align:center">Pesanan tidak ditemukan.</p>`; return; }
+  const deadline = o.ts + PAY_MIN * 60000;
+  if(o.status === "pending" && Date.now() > deadline){ o.status = "fail"; lsSet("alstore_orders", all); }
+  $("pgTitle").textContent = o.status === "done" ? "Pembayaran Sukses" : "Pembayaran";
+  if(PG.proc && o.status === "pending" && o.method === "Saldo"){ renderProc(body, o); return; }
+  let h = stepper(o.status);
+  if(o.status === "pending" && o.method === "Saldo"){
+    h += `<div class="pgcard" style="text-align:center"><small>Bayar pakai saldo</small>
+      <div class="big" style="margin-top:6px">${rp(o.total)}</div>
+      <p class="mut" style="margin-top:4px">Saldo kamu ${rp(getSaldo())} · Sisa setelah bayar ${rp(Math.max(0, getSaldo() - o.total))}</p>
+      <p class="mut" style="margin-top:4px">Konfirmasi sebelum <b id="payCd">--:--</b></p></div>
+      ${orderCard(o)}
+      <div class="swp" id="swp"><div class="swp-f" id="swpF"></div><div class="swp-t">Geser untuk konfirmasi</div><div class="swp-h" id="swpH">${IC.arrow}</div></div>
+      <button type="button" class="ghost out" data-act="cancel" style="margin-top:12px">Batalkan pesanan</button>`;
+  } else if(o.status === "pending"){
+    const q = o.pay;
+    h += `<div class="pgcard" style="text-align:center"><small>Scan QRIS untuk membayar</small>
+      <div class="qrbox" id="ordQr" style="min-height:220px">${q ? '<p class="mut">Memuat QR…</p>' : (OQ.err ? `<p class="err">${esc(OQ.err)}</p>` : '<p class="mut">Membuat QRIS…</p>')}</div>
+      <div class="big" style="margin-top:10px">${rp(o.total)}</div>
+      <p class="mut" style="margin-top:4px">Bayar sebelum <b id="payCd">--:--</b></p>
+      <p class="mut" id="ordSt">${q ? "Menunggu pembayaran…" : ""}</p>
+      ${q && q.checkout_url ? `<a class="ghost" style="display:block;text-decoration:none;margin-top:8px;text-align:center" target="_blank" rel="noopener" href="${esc(q.checkout_url)}">Buka halaman bayar</a>` : ""}</div>
+      ${orderCard(o)}
+      ${OQ.err && !q ? `<button type="button" class="cta" data-act="oqretry" style="width:100%;margin-top:12px">Coba buat QRIS lagi</button>` : `<button type="button" class="cta" data-act="pay" style="width:100%;margin-top:12px">Cek status pembayaran</button>`}
+      <button type="button" class="ghost out" data-act="cancel" style="margin-top:8px">Batalkan pesanan</button>`;
+  } else if(o.status === "done"){
+    h += `<div class="pgcard" style="text-align:center"><div style="font-size:44px;line-height:1;color:var(--ok)">✓</div><h2 class="pgh" style="margin-top:8px">Pembayaran sukses</h2><p class="mut">Pesananmu sedang diproses admin.</p></div>
+      ${orderCard(Object.assign({}, o, {__opt: {reveal: true, drop: true}}))}
+      ${reviewBox(o)}
+      <button type="button" class="cta" data-act="guide" style="margin-top:14px;background:#22c55e;color:#04210f">Panduan Pasang</button>
+      <button type="button" class="ghost" data-act="hist" style="margin-top:8px">Lihat Riwayat Pesanan</button>
+      <button type="button" class="ghost" data-act="home" style="margin-top:8px">Kembali ke Beranda</button>`;
+  } else {
+    h += `<div class="pgcard" style="text-align:center"><h2 class="pgh">Pesanan dibatalkan / kedaluwarsa</h2><p class="mut">Silakan buat pesanan baru.</p></div>${orderCard(o)}
+      <button type="button" class="ghost" data-act="home" style="margin-top:12px">Kembali ke Beranda</button>`;
+  }
+  body.innerHTML = h;
+  if(o.status === "pending" && o.method === "Saldo") initSwipe(o);
+  if(o.status === "pending" && o.method !== "Saldo") oqStart(o.id);
+  if(o.status === "pending"){
+    const tick = () => { const el = $("payCd"); if(!el){ clearInterval(cdTimer); return; }
+      const left = Math.max(0, deadline - Date.now()); el.textContent = String(Math.floor(left / 60000)).padStart(2, "0") + ":" + String(Math.floor(left % 60000 / 1000)).padStart(2, "0");
+      if(left <= 0){ clearInterval(cdTimer); renderPage(); } };
+    tick(); cdTimer = setInterval(tick, 1000);
+  }
+}
+function genKey(){ const c = "abcdefghijklmnopqrstuvwxyz", part = () => Array.from({length:4}, () => c[Math.floor(Math.random() * c.length)]).join(""), pf = String(CONFIG.keyPrefix || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 4); return (pf || part()) + "-" + part() + "-" + part(); }
+const keysOf = o => Array.isArray(o.keys) && o.keys.length ? o.keys : (o.key ? [o.key] : []);
+const fmtDay = t => { try{ return new Date(t).toLocaleDateString("id-ID", {day:"2-digit", month:"short", year:"numeric"}).toUpperCase(); }catch(_){ return ""; } };
+const doneOrders = () => lsGet("alstore_orders", []).filter(o => o.status === "done");
+const prodOfOrder = o => DB.products.find(p => p.id === o.pid) || DB.products.find(p => p.name === o.name) || null;
+function guideData(p, plat){
+  const ov = (lsGet("alstore_guides", {})[p.id] || {})[plat];
+  if(ov && Array.isArray(ov.files) && Array.isArray(ov.setup)) return {files: ov.files, steps: ov.setup};
+  const f = (p.files && Array.isArray(p.files[plat]) && p.files[plat].length) ? p.files[plat] : GUIDE_DEFAULT.files[plat];
+  const st = (p.setup && Array.isArray(p.setup[plat]) && p.setup[plat].length) ? p.setup[plat] : GUIDE_DEFAULT.setup[plat];
+  return {files: f, steps: st};
+}
+function purchasedProducts(){
+  const seen = {}, out = [];
+  doneOrders().forEach(o => { const p = prodOfOrder(o); if(p && !seen[p.id]){ seen[p.id] = 1; out.push(p); } });
+  return out;
+}
+function renderKeysPage(body){
+  $("pgTitle").textContent = "Riwayat Key";
+  const sort = PG.sort || "new";
+  body.innerHTML = `<div class="pgcard"><div class="inrow" style="margin:0;align-items:center">${IC.xsearch}<input class="in" id="kq" placeholder="Cari produk, paket, atau key" autocomplete="off" value="${esc(PG.q || "")}"></div>
+    <div class="platseg" style="margin-top:10px"><button type="button" data-act="ksort" data-v="new" aria-pressed="${sort === "new"}">Terbaru</button><button type="button" data-act="ksort" data-v="old" aria-pressed="${sort === "old"}">Terlama</button></div></div>
+    <div id="kList"></div><p class="mut" id="kCount" style="text-align:center;margin-top:14px"></p>`;
+  fillKeys();
+}
+function fillKeys(){
+  const box = $("kList"); if(!box) return;
+  const all = doneOrders().filter(o => keysOf(o).length), q = (PG.q || "").trim().toLowerCase();
+  let list = all.filter(o => !q || (o.name + " " + o.pkg + " " + keysOf(o).join(" ")).toLowerCase().includes(q));
+  list.sort((a, b) => PG.sort === "old" ? a.ts - b.ts : b.ts - a.ts);
+  let h = "", day = "";
+  list.forEach(o => {
+    const d = fmtDay(o.ts); if(d !== day){ day = d; h += `<div class="kday">${esc(d)}</div>`; }
+    const p = prodOfOrder(o);
+    h += `<article class="kcard"><div class="kh"><span class="oic">${IC.bag}</span><div><b>${esc(o.name)}</b><span class="kchip">${esc(o.pkg)} × ${esc(o.qty)}</span></div></div>
+      ${keyBoxes(o)}
+      <div class="kf"><b class="kpr">${rp(o.total)}</b><span>· ${esc(fmtDate(o.ts))}</span>${p ? `<button type="button" class="sm" data-act="gopen" data-id="${esc(p.id)}">Panduan</button>` : ""}<button type="button" class="lnk" data-act="trk" data-id="${esc(o.id)}">Detail${IC.xchev}</button></div></article>`;
+  });
+  box.innerHTML = h || `<p class="empty" style="text-align:center;margin-top:24px">${all.length ? "Tidak ada key yang cocok." : "Belum ada key. Key muncul setelah pembelianmu sukses."}</p>`;
+  const c = $("kCount"); if(c) c.textContent = list.length + " dari " + all.length + " key";
+}
+function renderGuidePage(body){
+  $("pgTitle").textContent = "Panduan Pasang";
+  const p = PG.oid ? DB.products.find(x => x.id === PG.oid) : null;
+  if(p && purchasedProducts().some(x => x.id === p.id)) return renderGuideDetail(body, p);
+  PG.oid = "";
+  const items = purchasedProducts();
+  body.innerHTML = `<div class="pgcard row2"><div><h2 class="pgh" style="margin:0">Unduhan</h2><p class="mut" style="margin:4px 0 0">Aplikasi dan panduan pasang untuk produk yang kamu beli</p></div><span class="wic">${IC.xdl}</span></div>
+    <div class="pgcard" style="text-align:center;padding:10px"><b>${items.length}</b> <small class="mut" style="font-weight:800;letter-spacing:.1em">PRODUK</small></div>
+    ${items.length ? `<div class="pgcard"><div class="inrow" style="margin:0;align-items:center">${IC.xsearch}<input class="in" id="gq" placeholder="Cari produk kamu" autocomplete="off" value="${esc(PG.q || "")}"></div></div><div id="gList"></div>`
+      : `<div class="pgcard" style="text-align:center"><p class="mut">Belum ada produk yang dibeli. Panduan dan unduhan muncul setelah pembelianmu sukses.</p><button type="button" class="cta" data-act="home">Belanja sekarang</button></div>`}`;
+  fillGuideList();
+}
+function fillGuideList(){
+  const box = $("gList"); if(!box) return;
+  const q = (PG.q || "").trim().toLowerCase();
+  const items = purchasedProducts().filter(p => !q || p.name.toLowerCase().includes(q));
+  box.innerHTML = items.map(p => {
+    const a = guideData(p, "android"), i = guideData(p, "ios");
+    return `<button type="button" class="lrow" data-act="gopen" data-id="${esc(p.id)}"><span class="oic">${IC.bag}</span><div><b>${esc(p.name)}</b><small>${a.files.length + i.files.length} file · ${a.steps.length} langkah panduan</small></div>${IC.xchev}</button>`;
+  }).join("") || `<p class="empty" style="text-align:center">Tidak ada produk yang cocok.</p>`;
+}
+function renderGuideDetail(body, p){
+  const plat = PG.plat === "ios" || PG.plat === "android" ? PG.plat : (/ios/i.test(p.platform) && !/android/i.test(p.platform) ? "ios" : "android");
+  PG.plat = plat;
+  $("pgTitle").textContent = p.name;
+  const g = guideData(p, plat), done = lsGet("alstore_gdone", {});
+  const key = i => p.id + "|" + plat + "|" + i;
+  const nDone = g.steps.filter((_, i) => done[key(i)]).length;
+  const last = doneOrders().filter(o => prodOfOrder(o) && prodOfOrder(o).id === p.id).sort((a, b) => b.ts - a.ts)[0];
+  const wa = t => CHAT_URL;
+  body.innerHTML = `<button type="button" class="lnk" data-act="gback" style="padding-left:0">← Semua unduhan</button>
+    <div class="pgcard row2"><div><h2 class="pgh" style="margin:0">${esc(p.name)}</h2><p class="mut" style="margin:4px 0 0">${last ? "Dibeli " + esc(fmtDay(last.ts)) : ""}</p></div><span class="wic">${IC.xdl}</span></div>
+    <div class="platseg"><button type="button" data-act="plat" data-v="android" aria-pressed="${plat === "android"}">Android</button><button type="button" data-act="plat" data-v="ios" aria-pressed="${plat === "ios"}">iOS</button></div>
+    <div class="shd"><em>1</em>Unduh</div>
+    <div class="pgcard" style="padding:4px 12px">${g.files.map(f => `<div class="dlrow"><span class="oic">${/tool/i.test(f[1]) ? IC.xwrench : IC.xcube}</span><div><b>${esc(f[0])}</b><small>${esc(f[1])}</small></div><button type="button" class="dlbtn" data-act="dlf" data-u="${esc(f[2] || "")}">${IC.xdl}Unduh</button></div>`).join("")}</div>
+    <div class="shd"><em>2</em>Panduan pasang<span>${nDone}/${g.steps.length} selesai</span></div>
+    ${g.steps.map((st, i) => `<div class="pgcard stepc"><div style="display:flex;align-items:center;gap:12px"><button type="button" class="gnum ${done[key(i)] ? "ok" : ""}" data-act="gdone" data-k="${esc(key(i))}" aria-label="Tandai selesai">${done[key(i)] ? "✓" : i + 1}</button><b style="font-size:15px">${esc(st.t)}</b></div>
+      ${st.video ? `<button type="button" class="vidbox" data-act="video" data-u="${esc(st.video)}">${IC.xplay}<span>Tonton video ${IC.xext}</span></button>` : `<button type="button" class="vidbox" disabled>${IC.xplay}<span>Video belum tersedia</span></button>`}
+      <div style="text-align:right;margin-top:10px"><a class="lnk" style="display:inline-flex;text-decoration:none" href="${wa()}">${IC.xflag}&nbsp;Laporkan masalah</a></div></div>`).join("")}
+    <div class="pgcard row2"><span style="font-weight:600">Macet di satu langkah?</span><a class="sm" style="text-decoration:none;display:inline-flex;gap:6px;align-items:center;padding:10px 12px" href="${wa()}">${IC.xhead}Hubungi dukungan</a></div>`;
+}
+
+/* ---------- admin: kelola link web & video panduan pasang ---------- */
+const GA_KEY = "alstore_guides";
+let GA = null;
+const isUrl = u => /^https?:\/\//i.test(u);
+function gaLoad(pid, plat){
+  const p = DB.products.find(x => x.id === pid), g = guideData(p, plat);
+  GA = {pid, plat,
+    files: g.files.map(f => ({n: f[0] || "", t: f[1] || "", u: (f[2] && f[2] !== "#") ? f[2] : ""})),
+    steps: g.steps.map(x => ({t: x.t || "", v: x.video || ""}))};
+}
+function renderGA(){
+  const body = $("pgBody"), y = window.scrollY;
+  $("pgTitle").textContent = "Kelola Link Panduan";
+  if(!GA){
+    if(!DB.products.length){ body.innerHTML = `<p class="mut">Belum ada produk.</p>`; return; }
+    const p0 = DB.products[0]; gaLoad(p0.id, /ios/i.test(p0.platform) && !/android/i.test(p0.platform) ? "ios" : "android");
+  }
+  const opts = DB.products.map(x => `<option value="${esc(x.id)}"${x.id === GA.pid ? " selected" : ""}>${esc(x.name)}</option>`).join("");
+  const custom = !!(lsGet(GA_KEY, {})[GA.pid] || {})[GA.plat];
+  body.innerHTML = `<p class="mut" style="margin:0 0 10px">Link web unduhan &amp; link video untuk panduan pasang. ${custom ? "Sudah diatur admin." : "Masih memakai bawaan."}</p>
+    <select class="in" id="gaProd" aria-label="Pilih produk">${opts}</select>
+    <div class="platseg" style="margin:0 0 12px"><button type="button" data-ga-plat="android" aria-pressed="${GA.plat === "android"}">Android</button><button type="button" data-ga-plat="ios" aria-pressed="${GA.plat === "ios"}">iOS</button></div>
+    <div class="pgcard"><h4 class="ph">Link web / unduhan</h4>
+    ${GA.files.map((f, i) => `<div class="hist"><input class="in" data-ga="fn" data-i="${i}" placeholder="Nama (mis. Aplikasi Utama)" value="${esc(f.n)}"><input class="in" data-ga="ft" data-i="${i}" placeholder="Tipe (APK, IPA, Tool)" value="${esc(f.t)}"><input class="in" data-ga="fu" data-i="${i}" placeholder="https://link-web-atau-unduhan" inputmode="url" autocapitalize="off" value="${esc(f.u)}" style="margin-bottom:6px"><button type="button" class="sm" data-ga-del="f" data-i="${i}">Hapus</button></div>`).join("") || `<p class="mut">Belum ada link.</p>`}
+    <button type="button" class="sm" data-ga-add="f" style="margin-top:6px">+ Tambah link web</button></div>
+    <div class="pgcard"><h4 class="ph">Langkah &amp; link video</h4>
+    ${GA.steps.map((x, i) => `<div class="hist"><input class="in" data-ga="st" data-i="${i}" placeholder="Judul langkah (mis. Cara Pakai)" value="${esc(x.t)}"><input class="in" data-ga="sv" data-i="${i}" placeholder="https://link-video (YouTube, dll)" inputmode="url" autocapitalize="off" value="${esc(x.v)}" style="margin-bottom:6px"><button type="button" class="sm" data-ga-del="s" data-i="${i}">Hapus</button></div>`).join("") || `<p class="mut">Belum ada langkah.</p>`}
+    <button type="button" class="sm" data-ga-add="s" style="margin-top:6px">+ Tambah video / langkah</button></div>
+    <p class="mut" id="gaErr" style="color:#ff6b6b;margin-top:10px"></p>
+    <button type="button" class="cta" data-ga-save style="margin-top:0">Simpan</button>
+    ${custom ? `<button type="button" class="sm" data-ga-reset style="margin:10px auto 0">Kembalikan ke bawaan</button>` : ""}`;
+  window.scrollTo(0, y);
+}
+$("pgBody").addEventListener("input", e => {
+  const k = e.target.dataset && e.target.dataset.ga; if(!k || !GA) return;
+  const i = +e.target.dataset.i, v = e.target.value;
+  if(k === "fn") GA.files[i].n = v; else if(k === "ft") GA.files[i].t = v; else if(k === "fu") GA.files[i].u = v.trim();
+  else if(k === "st") GA.steps[i].t = v; else if(k === "sv") GA.steps[i].v = v.trim();
+});
+$("pgBody").addEventListener("change", e => {
+  if(e.target.id !== "gaProd" || !GA) return;
+  const p = DB.products.find(x => x.id === e.target.value); if(!p) return;
+  gaLoad(p.id, /ios/i.test(p.platform) && !/android/i.test(p.platform) ? "ios" : "android"); renderGA();
+});
+$("pgBody").addEventListener("click", e => {
+  const t = e.target;
+  const nv = t.closest("[data-gonav]"); if(nv){ showPage(nv.dataset.gonav); return; }
+  if(!GA || !$("gaProd")) return;
+  let b;
+  if((b = t.closest("[data-ga-plat]"))){ gaLoad(GA.pid, b.dataset.gaPlat); renderGA(); }
+  else if((b = t.closest("[data-ga-add]"))){ if(b.dataset.gaAdd === "f") GA.files.push({n:"", t:"", u:""}); else GA.steps.push({t:"", v:""}); renderGA(); }
+  else if((b = t.closest("[data-ga-del]"))){ (b.dataset.gaDel === "f" ? GA.files : GA.steps).splice(+b.dataset.i, 1); renderGA(); }
+  else if(t.closest("[data-ga-reset]")){
+    const all = lsGet(GA_KEY, {}); if(all[GA.pid]){ delete all[GA.pid][GA.plat]; if(!Object.keys(all[GA.pid]).length) delete all[GA.pid]; lsSet(GA_KEY, all); }
+    gaLoad(GA.pid, GA.plat); renderGA(); flash("Dikembalikan ke bawaan.");
+  }
+  else if(t.closest("[data-ga-save]")){
+    const er = $("gaErr");
+    const files = GA.files.filter(f => f.n.trim() || f.u), steps = GA.steps.filter(x => x.t.trim() || x.v);
+    for(const f of files){ if(!f.n.trim()){ er.textContent = "Nama link web wajib diisi."; return; } if(f.u && !isUrl(f.u)){ er.textContent = "Link web harus diawali http:// atau https://"; return; } }
+    for(const x of steps){ if(!x.t.trim()){ er.textContent = "Judul langkah wajib diisi."; return; } if(x.v && !isUrl(x.v)){ er.textContent = "Link video harus diawali http:// atau https://"; return; } }
+    const all = lsGet(GA_KEY, {}); all[GA.pid] = all[GA.pid] || {};
+    all[GA.pid][GA.plat] = {files: files.map(f => [f.n.trim(), f.t.trim() || "Link", f.u]), setup: steps.map(x => ({t: x.t.trim(), video: x.v}))};
+    lsSet(GA_KEY, all); gaLoad(GA.pid, GA.plat); renderGA(); flash("Link panduan disimpan.");
+  }
+});
+
+/* ---------- markup harga & banner beranda (edit dari panel admin) ---------- */
+const MK_KEY = "alstore_markup", BN_KEY = "alstore_banners";
+let MK = null, BN = null;
+/* harga dasar = harga asli produk (atau dari API supplier). Harga jual = dasar + markup.
+   Kalau nanti DB diganti dari API: panggil captureBase(); applyMarkup(); refreshAll(); */
+function captureBase(){ DB.products.forEach(p => { p.base = p.packages.map(k => k[1]); }); }
+function markupOf(p){ const m = lsGet(MK_KEY, {g: 0, p: {}}), v = m.p && m.p[p.id]; return Math.max(0, Math.round(+(v != null && v !== "" ? v : m.g) || 0)); }
+function applyMarkup(){ DB.products.forEach(p => { if(p.drip) return; const mk = markupOf(p); p.packages.forEach((k, i) => { k[1] = (p.base[i] != null ? p.base[i] : k[1]) + mk; }); }); }
+function applyBannerOverride(){ const bo = lsGet(BN_KEY, null); if(Array.isArray(bo)) DB.banners = normDB({banners: bo}).banners; }
+/* ---------- teks berjalan & label platform (edit dari panel admin) ---------- */
+const TK_KEY = "alstore_ticker", PL_KEY = "alstore_plat";
+const PLAT_OPTS = ["ANDROID", "iOS", "ANDROID/iOS", "PC"];
+let TKE = null, PLE = null, PL_Q = "";
+function applyTickerOverride(){
+  const t = lsGet(TK_KEY, null);
+  if(t && typeof t === "object") DB.ticker = {on: t.on !== false, speed: Math.min(10, Math.max(1, +t.speed || 5)), items: (Array.isArray(t.items) ? t.items : []).map(s => String(s).trim()).filter(Boolean)};
+}
+/* label platform dipasang per ID produk, jadi tetap berlaku walau data produk dimuat ulang dari API.
+   Setelah memuat produk dari API: panggil captureBase(); applyMarkup(); applyPlatOverride(); refreshAll(); */
+function applyPlatOverride(){
+  const m = lsGet(PL_KEY, {});
+  DB.products.forEach(p => { if(p.platBase == null) p.platBase = p.platform; p.platform = (m && PLAT_OPTS.includes(m[p.id])) ? m[p.id] : p.platBase; });
+}
+
+function tkeLoad(){ const t = DB.ticker || {}; TKE = {on: t.on !== false, speed: +t.speed || 5, items: (t.items || []).slice()}; }
+function renderTKE(){
+  $("pgTitle").textContent = "Edit Teks Berjalan";
+  if(!TKE) tkeLoad();
+  const y = window.scrollY, custom = lsGet(TK_KEY, null) != null;
+  $("pgBody").innerHTML = `<p class="mut" style="margin:0 0 10px">Teks berjalan di bawah banner beranda. ${custom ? "Sudah diatur admin." : "Masih memakai bawaan."}</p>
+    <div class="pgcard"><label class="lb" style="display:flex;align-items:center;gap:10px;margin:0"><input type="checkbox" data-tk="on"${TKE.on ? " checked" : ""} style="width:18px;height:18px"> Tampilkan teks berjalan</label>
+      <label class="lb" style="display:block;margin-top:14px">Kecepatan (1 pelan – 10 cepat)</label>
+      <input class="in" data-tk="speed" type="number" min="1" max="10" inputmode="numeric" value="${TKE.speed}" style="margin-bottom:0"></div>
+    ${TKE.items.map((s, i) => `<div class="pgcard"><b>Teks ${i + 1}</b>
+      <input class="in" data-tk="item" data-i="${i}" placeholder="Isi teks" value="${esc(s)}" style="margin-top:8px">
+      <button type="button" class="sm" data-tk-up="${i}"${i === 0 ? " disabled" : ""}>↑ Naik</button> <button type="button" class="sm" data-tk-del="${i}">Hapus</button></div>`).join("") || `<p class="mut">Belum ada teks — teks berjalan tidak tampil.</p>`}
+    <button type="button" class="sm" data-tk-add style="margin-bottom:12px">+ Tambah teks</button>
+    <button type="button" class="cta" data-tk-save style="margin-top:0">Simpan</button>
+    ${custom ? `<button type="button" class="sm" data-tk-reset style="margin:10px auto 0">Kembalikan ke bawaan</button>` : ""}`;
+  window.scrollTo(0, y);
+}
+$("pgBody").addEventListener("input", e => {
+  const k = e.target.dataset && e.target.dataset.tk; if(!k || !TKE) return;
+  if(k === "item") TKE.items[+e.target.dataset.i] = e.target.value;
+  else if(k === "speed") TKE.speed = e.target.value;
+});
+$("pgBody").addEventListener("change", e => { if(TKE && e.target.dataset && e.target.dataset.tk === "on") TKE.on = e.target.checked; });
+$("pgBody").addEventListener("click", e => {
+  if(!TKE || !e.target.closest) return;
+  const t = e.target; let b;
+  if(t.closest("[data-tk-add]")){ TKE.items.push(""); renderTKE(); }
+  else if((b = t.closest("[data-tk-del]"))){ TKE.items.splice(+b.dataset.tkDel, 1); renderTKE(); }
+  else if((b = t.closest("[data-tk-up]"))){ const i = +b.dataset.tkUp; if(i > 0){ [TKE.items[i - 1], TKE.items[i]] = [TKE.items[i], TKE.items[i - 1]]; renderTKE(); } }
+  else if(t.closest("[data-tk-reset]")){ cfgRemove(TK_KEY); DB.ticker = normDB(clone(DEFAULT_DB)).ticker; mountTicker($("ticker"), DB.ticker); tkeLoad(); renderTKE(); flash("Teks berjalan dikembalikan."); }
+  else if(t.closest("[data-tk-save]")){
+    const out = {on: !!TKE.on, speed: Math.min(10, Math.max(1, Math.round(+TKE.speed || 5))), items: TKE.items.map(s => String(s).trim()).filter(Boolean)};
+    lsSet(TK_KEY, out); applyTickerOverride(); mountTicker($("ticker"), DB.ticker); tkeLoad(); renderTKE(); flash("Teks berjalan disimpan.");
+  }
+});
+
+function pleLoad(){ const m = lsGet(PL_KEY, {}); PLE = Object.assign({}, m && typeof m === "object" ? m : {}); }
+function renderPLE(){
+  $("pgTitle").textContent = "Label Platform";
+  if(!PLE) pleLoad();
+  const q = PL_Q.trim().toLowerCase();
+  const list = DB.products.filter(p => !q || p.name.toLowerCase().includes(q));
+  const y = window.scrollY, n = Object.keys(PLE).length;
+  const rows = list.map(p => {
+    const cur = PLE[p.id] || "";
+    return `<div class="pgcard"><b>${esc(p.name)}</b> <small class="mut">Bawaan: ${esc(p.platBase != null ? p.platBase : p.platform)}</small>
+      <select class="in" data-pl="${esc(p.id)}" aria-label="Label ${esc(p.name)}" style="margin:8px 0 0">
+        <option value=""${cur ? "" : " selected"}>(Ikuti bawaan)</option>
+        ${PLAT_OPTS.map(o => `<option value="${esc(o)}"${cur === o ? " selected" : ""}>${esc(o)}</option>`).join("")}
+      </select></div>`;
+  }).join("") || `<p class="mut">Produk tidak ditemukan.</p>`;
+  $("pgBody").innerHTML = `<p class="mut" style="margin:0 0 10px">Pilih produk, lalu tentukan produk itu untuk ANDROID, iOS, ANDROID/iOS, atau PC. Label tampil di kartu &amp; halaman produk. ${n} produk diberi label.</p>
+    <input class="in" id="plSearch" type="search" placeholder="Cari produk..." value="${esc(PL_Q)}">
+    ${rows}
+    <button type="button" class="cta" data-pl-save style="margin-top:0">Simpan</button>
+    ${n ? `<button type="button" class="sm" data-pl-reset style="margin:10px auto 0">Hapus semua label</button>` : ""}`;
+  if(PL_Q){ const s = $("plSearch"); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+  window.scrollTo(0, y);
+}
+$("pgBody").addEventListener("input", e => { if(PLE && e.target.id === "plSearch"){ PL_Q = e.target.value; renderPLE(); } });
+$("pgBody").addEventListener("change", e => {
+  const id = e.target.dataset && e.target.dataset.pl; if(!id || !PLE) return;
+  if(e.target.value) PLE[id] = e.target.value; else delete PLE[id];
+});
+$("pgBody").addEventListener("click", e => {
+  if(!PLE || !e.target.closest) return;
+  if(e.target.closest("[data-pl-save]")){ lsSet(PL_KEY, PLE); applyPlatOverride(); refreshAll(); pleLoad(); renderPLE(); flash("Label platform disimpan."); }
+  else if(e.target.closest("[data-pl-reset]")){ cfgRemove(PL_KEY); applyPlatOverride(); refreshAll(); pleLoad(); renderPLE(); flash("Label dihapus."); }
+});
+
+/* ---------- Admin: produk PPOB manual (disimpan di server, tabel ppob_custom) ---------- */
+let PPCE = null;
+const PPC_CATS = [["Games", "Game"], ["E-Wallet", "E-Wallet"], ["Pulsa", "Pulsa"], ["Data", "Paket Data"]];
+const PPC_EMPTY = () => ({old: "", sku: "", name: "", brand: "", category: "Games", price: "", cost: "", zone: false, active: true});
+function ppcLoad(){ PPCE = {form: PPC_EMPTY(), q: "", list: null, busy: false, err: ""}; ppcFetch(); }
+async function ppcFetch(){
+  const st = PPCE;
+  try{ const j = await ppCall({action: "custom_list"}); if(PPCE === st){ st.list = j.data || []; st.err = ""; } }
+  catch(e){ if(PPCE === st){ st.list = st.list || []; st.err = ppErr(e) + " (Pastikan SQL ppob_custom sudah dijalankan & function sudah di-deploy ulang)"; } }
+  if(PPCE === st && PG.name === "adminppc") renderPPC();
+}
+function ppcAfterChange(){ PPD.fresh = true; PPD.loaded = false; PPD.list = []; PPD.err = ""; }
+function renderPPC(){
+  $("pgTitle").textContent = "Produk PPOB";
+  if(!PPCE) ppcLoad();
+  const y = window.scrollY, f = PPCE.form, all = PPCE.list || [], q = PPCE.q.trim().toLowerCase();
+  const catName = id => (PPC_CATS.find(c => c[0] === id) || [0, id])[1];
+  const list = all.filter(p => !q || String(p.name).toLowerCase().includes(q) || String(p.brand).toLowerCase().includes(q) || String(p.sku).toLowerCase().includes(q));
+  $("pgBody").innerHTML = `<p class="mut" style="margin:0 0 10px">Tambah produk PPOB sendiri. Disimpan di server, jadi harga &amp; produk dipakai juga saat order. ${PPCE.list ? all.length + " produk manual." : "Memuat…"}</p>
+    ${PPCE.err ? `<div class="pgcard"><p class="mut" style="margin:0">${esc(PPCE.err)}</p></div>` : ""}
+    <div class="pgcard"><h4 class="ph">${f.old ? "Edit produk" : "Tambah produk"}</h4>
+      <label class="lb" for="ppcName">Nama produk</label><input class="in" id="ppcName" data-ppc="name" placeholder="mis. Mobile Legends 86 Diamond" autocomplete="off" value="${esc(f.name)}">
+      <label class="lb" for="ppcBrand" style="display:block;margin-top:10px">Brand / grup</label><input class="in" id="ppcBrand" data-ppc="brand" placeholder="mis. Mobile Legends" autocomplete="off" value="${esc(f.brand)}">
+      <label class="lb" for="ppcCat" style="display:block;margin-top:10px">Kategori</label>
+      <select class="in" id="ppcCat" data-ppc="category">${PPC_CATS.map(c => `<option value="${esc(c[0])}"${f.category === c[0] ? " selected" : ""}>${esc(c[1])}</option>`).join("")}</select>
+      <label class="lb" for="ppcId" style="display:block;margin-top:10px">Kode SKU (sama persis dengan di Melo)</label><input class="in" id="ppcId" data-ppc="sku" placeholder="mis. ML86" autocomplete="off" autocapitalize="off"${f.old ? " readonly" : ""} value="${esc(f.sku)}">
+      <label class="lb" for="ppcPrice" style="display:block;margin-top:10px">Harga jual ke pembeli (Rp)</label><input class="in" id="ppcPrice" data-ppc="price" type="number" min="1" inputmode="numeric" placeholder="mis. 22000" value="${esc(f.price)}">
+      <label class="lb" for="ppcCost" style="display:block;margin-top:10px">Harga modal / max harga dari Melo (Rp)</label><input class="in" id="ppcCost" data-ppc="cost" type="number" min="0" inputmode="numeric" placeholder="wajib kalau SKU tidak ada di daftar Melo" value="${esc(f.cost)}">
+      <p class="mut" style="margin:6px 0 0;font-size:12px">Kalau SKU sudah ada di produk Melo, modal otomatis dari Melo (kolom ini boleh kosong) dan harga jual di sini menimpa harga otomatis. Kalau SKU tidak ada di daftar sinkron, modal wajib diisi; Melo menolak order bila harga aslinya lebih mahal dari modal ini.</p>
+      <label class="lb" style="display:flex;align-items:center;gap:10px;margin:12px 0 0"><input type="checkbox" data-ppc="zone"${f.zone ? " checked" : ""} style="width:18px;height:18px"> Wajib isi Zone / Server ID</label>
+      <label class="lb" style="display:flex;align-items:center;gap:10px;margin:10px 0 0"><input type="checkbox" data-ppc="active"${f.active ? " checked" : ""} style="width:18px;height:18px"> Tampilkan di toko <small class="mut">(dimatikan = produk dengan SKU ini disembunyikan, termasuk produk dari Melo)</small></label>
+      <div class="err" id="ppcErr" role="alert"></div>
+      <button type="button" class="cta" data-ppc-save${PPCE.busy ? " disabled" : ""}>${f.old ? "Simpan perubahan" : "Tambah produk"}</button>
+      ${f.old ? `<button type="button" class="sm" data-ppc-cancel style="margin:10px auto 0">Batal edit</button>` : ""}</div>
+    ${all.length ? `<input class="in" id="ppcSearch" type="search" placeholder="Cari produk manual..." value="${esc(PPCE.q)}" style="margin-bottom:10px">` : ""}
+    ${list.map(p => `<div class="pgcard"><b>${esc(p.name)}</b>${p.active === false ? ` <small class="mut">(disembunyikan)</small>` : ""}<br>
+      <small class="mut">${esc(catName(p.category))} · ${esc(p.brand || "-")} · SKU: ${esc(p.sku)}${p.zone_required ? " · pakai Zone" : ""}</small>
+      <div style="font-weight:800;margin:6px 0">${rp(+p.price || 0)} <small class="mut" style="font-weight:400">modal ${+p.cost > 0 ? rp(+p.cost) : "dari Melo"}</small></div>
+      <button type="button" class="sm" data-ppc-edit="${esc(p.sku)}">Edit</button> <button type="button" class="sm" data-ppc-tog="${esc(p.sku)}">${p.active === false ? "Tampilkan" : "Sembunyikan"}</button> <button type="button" class="sm" data-ppc-del="${esc(p.sku)}">Hapus</button></div>`).join("") || (PPCE.list ? (all.length ? `<p class="mut">Produk tidak ditemukan.</p>` : `<p class="mut">Belum ada produk manual.</p>`) : "")}`;
+  window.scrollTo(0, y);
+}
+function ppcPayload(p, over){ return Object.assign({sku: p.sku, name: p.name, brand: p.brand || "", category: p.category, price: +p.price, cost: +p.cost || 0, zone_required: !!p.zone_required, active: p.active !== false}, over || {}); }
+async function ppcSend(item, okMsg, er){
+  if(PPCE.busy) return; PPCE.busy = true;
+  try{
+    await ppCall({action: "custom_save", item});
+    PPCE.form = PPC_EMPTY(); ppcAfterChange(); PPCE.busy = false;
+    const j = await ppCall({action: "custom_list"}); PPCE.list = j.data || []; PPCE.err = "";
+    renderPPC(); flash(okMsg);
+  }catch(e){ PPCE.busy = false; if(er) er.textContent = ppErr(e); else flash(ppErr(e)); const b = document.querySelector("[data-ppc-save]"); if(b) b.disabled = false; }
+}
+$("pgBody").addEventListener("input", e => {
+  if(!PPCE || !e.target.dataset) return;
+  if(e.target.id === "ppcSearch"){ PPCE.q = e.target.value; renderPPC(); const s = $("ppcSearch"); if(s){ s.focus(); s.setSelectionRange(s.value.length, s.value.length); } return; }
+  const k = e.target.dataset.ppc; if(!k || e.target.type === "checkbox") return;
+  PPCE.form[k] = e.target.value;
+});
+$("pgBody").addEventListener("change", e => {
+  if(!PPCE || !e.target.dataset || !e.target.dataset.ppc) return;
+  PPCE.form[e.target.dataset.ppc] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+});
+$("pgBody").addEventListener("click", e => {
+  if(!PPCE || !e.target.closest) return;
+  const t = e.target; let b;
+  if(t.closest("[data-ppc-save]")){
+    const f = PPCE.form, er = $("ppcErr");
+    const item = {sku: String(f.sku).trim().replace(/\s+/g, ""), name: String(f.name).trim(), brand: String(f.brand).trim(), category: f.category, price: Math.round(+f.price), cost: Math.round(+f.cost) || 0, zone_required: !!f.zone, active: f.active !== false};
+    if(!item.name){ er.textContent = "Nama produk wajib diisi."; return; }
+    if(!item.sku){ er.textContent = "Kode SKU wajib diisi."; return; }
+    if(!(item.price > 0)){ er.textContent = "Harga jual harus lebih dari 0."; return; }
+    if(item.cost > 0 && item.price < item.cost){ er.textContent = "Harga jual lebih kecil dari modal (rugi)."; return; }
+    ppcSend(item, f.old ? "Produk diperbarui." : "Produk ditambahkan.", er);
+  }
+  else if(t.closest("[data-ppc-cancel]")){ PPCE.form = PPC_EMPTY(); renderPPC(); }
+  else if((b = t.closest("[data-ppc-edit]"))){
+    const p = (PPCE.list || []).find(x => x.sku === b.dataset.ppcEdit); if(!p) return;
+    PPCE.form = {old: p.sku, sku: p.sku, name: p.name, brand: p.brand || "", category: p.category, price: p.price, cost: +p.cost > 0 ? p.cost : "", zone: !!p.zone_required, active: p.active !== false};
+    renderPPC(); window.scrollTo(0, 0);
+  }
+  else if((b = t.closest("[data-ppc-tog]"))){
+    const p = (PPCE.list || []).find(x => x.sku === b.dataset.ppcTog); if(!p) return;
+    ppcSend(ppcPayload(p, {active: p.active === false}), p.active === false ? "Produk ditampilkan." : "Produk disembunyikan.");
+  }
+  else if((b = t.closest("[data-ppc-del]"))){
+    const p = (PPCE.list || []).find(x => x.sku === b.dataset.ppcDel); if(!p) return;
+    if(!confirm("Hapus produk \"" + p.name + "\"?")) return;
+    ppCall({action: "custom_delete", sku: p.sku}).then(async () => {
+      ppcAfterChange(); PPCE.form = PPC_EMPTY(); const j = await ppCall({action: "custom_list"}); PPCE.list = j.data || []; renderPPC(); flash("Produk dihapus.");
+    }).catch(err => flash(ppErr(err)));
+  }
+});
+
+captureBase(); applyMarkup(); applyBannerOverride(); applyTickerOverride(); applyPlatOverride();
+
+/* ================= SINKRON SUPABASE (data admin dipakai bersama semua HP) =================
+   Yang disinkronkan: markup, banner, teks berjalan, label platform, leaderboard, link panduan.
+   Baca: semua pengunjung. Tulis: hanya admin (login Google) -> dijaga RLS di Supabase. */
+var CLOUD_KEYS = ["alstore_markup", "alstore_banners", "alstore_ticker", "alstore_plat", "alstore_lb", "alstore_guides"];
+var CLOUD = {sb: null, ready: null, subbed: false};
+function cloudOn(){ return !!(CONFIG.supabaseUrl && CONFIG.supabaseKey); }
+function cloudLib(){
+  if(window.supabase && window.supabase.createClient) return Promise.resolve();
+  return new Promise((ok, no) => {
+    const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"; s.async = true;
+    s.onload = ok; s.onerror = no; document.head.appendChild(s);
+  });
+}
+function cloudClient(){
+  if(!cloudOn()) return Promise.resolve(null);
+  if(CLOUD.ready) return CLOUD.ready;
+  CLOUD.ready = cloudLib().then(() => {
+    CLOUD.sb = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey);
+    return CLOUD.sb;
+  }).catch(() => { CLOUD.ready = null; return null; });
+  return CLOUD.ready;
+}
+function cloudApplyAll(){
+  const d = normDB(clone(DEFAULT_DB));
+  DB.banners = d.banners; DB.ticker = d.ticker;
+  applyMarkup(); applyBannerOverride(); applyTickerOverride(); applyPlatOverride();
+  refreshAll();
+  try{
+    const ae = document.activeElement, typing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
+    if(!$("pageView").hidden && !typing && (PG.name === "lb" || PG.name === "guide")) renderPage();
+  }catch(_){}
+}
+function cloudSetLocal(key, value){
+  try{ if(value === undefined || value === null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(value)); }catch(_){}
+}
+async function cloudPull(first){
+  const sb = await cloudClient(); if(!sb) return;
+  const {data, error} = await sb.from("site_config").select("key,value");
+  if(error || !Array.isArray(data)) return;
+  const have = {}; data.forEach(r => { have[r.key] = r.value; });
+  const push = [];
+  CLOUD_KEYS.forEach(k => {
+    if(k in have) cloudSetLocal(k, have[k]);
+    else if(first && isAdmin() && localStorage.getItem(k) != null){ push.push(k); }   /* admin: data lama di HP ini dinaikkan sekali */
+    else if(!isAdmin()) cloudSetLocal(k, null);
+  });
+  cloudApplyAll();
+  push.forEach(k => { try{ cloudPush(k, JSON.parse(localStorage.getItem(k))); }catch(_){} });
+}
+async function cloudSubscribe(){
+  if(CLOUD.subbed) return; const sb = await cloudClient(); if(!sb) return; CLOUD.subbed = true;
+  sb.channel("site_config_live").on("postgres_changes", {event: "*", schema: "public", table: "site_config"}, p => {
+    const row = p.eventType === "DELETE" ? p.old : p.new; if(!row || CLOUD_KEYS.indexOf(row.key) < 0) return;
+    cloudSetLocal(row.key, p.eventType === "DELETE" ? null : row.value);
+    cloudApplyAll();
+  }).subscribe();
+}
+async function cloudPush(key, value){
+  if(!cloudOn() || CLOUD_KEYS.indexOf(key) < 0 || !isAdmin()) return;
+  const sb = await cloudClient(); if(!sb) return;
+  const {error} = await sb.from("site_config").upsert({key, value, updated_at: new Date().toISOString()});
+  if(error) flash("Gagal simpan ke server. Keluar lalu login ulang pakai Google (akun admin).");
+}
+async function cfgRemove(key){
+  try{ localStorage.removeItem(key); }catch(_){}
+  if(!cloudOn() || !isAdmin()) return;
+  const sb = await cloudClient(); if(!sb) return;
+  const {error} = await sb.from("site_config").delete().eq("key", key);
+  if(error) flash("Gagal hapus di server. Keluar lalu login ulang pakai Google (akun admin).");
+}
+async function cloudSignIn(idToken){
+  if(!cloudOn() || !idToken) return; const sb = await cloudClient(); if(!sb) return;
+  const {error} = await sb.auth.signInWithIdToken({provider: "google", token: idToken});
+  if(error) console.warn("Supabase login:", error.message);
+  else { cloudPull(true); try{ PPX.t = 0; PPX.loaded = false; }catch(_){} ppLoadMine(); }
+}
+async function cloudSignOut(){ try{ ppReset(); }catch(_){} if(!CLOUD.sb) return; try{ await CLOUD.sb.auth.signOut(); }catch(_){} }
+if(cloudOn()){
+  cloudPull(true).then(cloudSubscribe);
+  ppLoadMine();
+  document.addEventListener("visibilitychange", () => { if(!document.hidden) cloudPull(false); });   /* balik ke aplikasi -> ambil data terbaru */
+  setInterval(() => { if(!document.hidden) cloudPull(false); }, 60000);                             /* cadangan kalau realtime putus */
+}
+
+function mkLoad(){ const m = lsGet(MK_KEY, {g: 0, p: {}}); MK = {g: m.g || 0, p: Object.assign({}, m.p || {})}; }
+function renderMK(){
+  $("pgTitle").textContent = "Markup Harga";
+  if(!MK) mkLoad();
+  const num = v => Math.max(0, Math.round(+v || 0));
+  const rows = DB.products.filter(p => !p.drip).map(p => {
+    const own = MK.p[p.id], mk = num(own != null && own !== "" ? own : MK.g);
+    return `<div class="pgcard"><b>${esc(p.name)}</b> <small class="mut">${esc(p.platform)}</small>
+      <label class="lb" style="display:block;margin-top:8px">Markup produk ini (Rp) — kosong = pakai markup umum</label>
+      <input class="in" data-mk="p" data-id="${esc(p.id)}" inputmode="numeric" placeholder="${num(MK.g)}" value="${own != null && own !== "" ? num(own) : ""}">
+      ${p.base.map((b, i) => `<div class="hist" style="margin-top:6px"><small>${esc(p.packages[i][0])}: ${rp(b)} + ${rp(mk)} = <b>${rp(b + mk)}</b></small></div>`).join("")}</div>`;
+  }).join("");
+  const y = window.scrollY;
+  $("pgBody").innerHTML = `<p class="mut" style="margin:0 0 10px">Harga jual = harga dasar + markup. Contoh: dasar Rp4.000 + markup Rp1.000 = Rp5.000.</p>
+    <div class="pgcard"><label class="lb" style="display:block">Markup umum semua produk (Rp)</label>
+    <input class="in" id="mkG" data-mk="g" inputmode="numeric" placeholder="0" value="${num(MK.g) || ""}"></div>
+    ${rows}
+    <button type="button" class="cta" data-mk-save style="margin-top:0">Simpan &amp; terapkan</button>
+    <button type="button" class="sm" data-mk-reset style="margin:10px auto 0">Hapus semua markup</button>`;
+  window.scrollTo(0, y);
+}
+$("pgBody").addEventListener("input", e => {
+  const k = e.target.dataset && e.target.dataset.mk; if(!k || !MK) return;
+  const v = e.target.value.replace(/[^0-9]/g, ""); if(v !== e.target.value) e.target.value = v;
+  if(k === "g") MK.g = v; else if(v === "") delete MK.p[e.target.dataset.id]; else MK.p[e.target.dataset.id] = v;
+});
+$("pgBody").addEventListener("click", e => {
+  if(!MK || !e.target.closest) return;
+  if(e.target.closest("[data-mk-save]")){
+    const out = {g: Math.max(0, Math.round(+MK.g || 0)), p: {}};
+    Object.keys(MK.p).forEach(id => { out.p[id] = Math.max(0, Math.round(+MK.p[id] || 0)); });
+    lsSet(MK_KEY, out); applyMarkup(); refreshAll(); mkLoad(); renderMK(); flash("Markup diterapkan.");
+  } else if(e.target.closest("[data-mk-reset]")){
+    lsSet(MK_KEY, {g: 0, p: {}}); applyMarkup(); refreshAll(); mkLoad(); renderMK(); flash("Markup dihapus.");
+  }
+});
+
+function bnLoad(){ BN = DB.banners.map(b => ({title: b.title, text: b.text, cta: b.cta, href: b.href, img: b.img, pic: b.pic || "", cls: b.cls, logos: b.logos || []})); }
+function renderBN(){
+  $("pgTitle").textContent = "Kelola Banner";
+  if(!BN) bnLoad();
+  const y = window.scrollY, custom = Array.isArray(lsGet(BN_KEY, null));
+  $("pgBody").innerHTML = `<p class="mut" style="margin:0 0 10px">Banner di beranda. ${custom ? "Sudah diatur admin." : "Masih memakai bawaan."} Link tombol: <b>#list</b>, <b>WA</b>, atau alamat https://…</p>
+    ${BN.map((b, i) => `<div class="pgcard"><b>Banner ${i + 1}</b>
+      <input class="in" data-bn="title" data-i="${i}" placeholder="Judul" value="${esc(b.title)}" style="margin-top:8px">
+      <input class="in" data-bn="text" data-i="${i}" placeholder="Teks kecil (opsional)" value="${esc(b.text)}">
+      <input class="in" data-bn="cta" data-i="${i}" placeholder="Teks tombol (opsional)" value="${esc(b.cta)}">
+      <input class="in" data-bn="href" data-i="${i}" placeholder="Link tombol (#list / WA / https://…)" autocapitalize="off" value="${esc(b.href)}">
+      <input class="in" data-bn="img" data-i="${i}" placeholder="Gambar latar (URL / nama file, opsional)" autocapitalize="off" value="${esc(b.img)}" style="margin-bottom:8px">
+      <button type="button" class="sm" data-bn-up="${i}"${i === 0 ? " disabled" : ""}>↑ Naik</button> <button type="button" class="sm" data-bn-del="${i}">Hapus</button></div>`).join("") || `<p class="mut">Belum ada banner — beranda tanpa banner.</p>`}
+    <button type="button" class="sm" data-bn-add style="margin-bottom:12px">+ Tambah banner</button>
+    <p class="mut" id="bnErr" style="color:#ff6b6b"></p>
+    <button type="button" class="cta" data-bn-save style="margin-top:0">Simpan</button>
+    ${custom ? `<button type="button" class="sm" data-bn-reset style="margin:10px auto 0">Kembalikan ke bawaan</button>` : ""}`;
+  window.scrollTo(0, y);
+}
+$("pgBody").addEventListener("input", e => {
+  const k = e.target.dataset && e.target.dataset.bn; if(!k || !BN) return;
+  BN[+e.target.dataset.i][k] = e.target.value;
+});
+$("pgBody").addEventListener("click", e => {
+  if(!BN || !e.target.closest) return;
+  const t = e.target; let b;
+  if(t.closest("[data-bn-add]")){ BN.push({title: "", text: "", cta: "", href: "#list", img: "", cls: "s" + (BN.length % 3), logos: []}); renderBN(); }
+  else if((b = t.closest("[data-bn-del]"))){ BN.splice(+b.dataset.bnDel, 1); renderBN(); }
+  else if((b = t.closest("[data-bn-up]"))){ const i = +b.dataset.bnUp; if(i > 0){ [BN[i - 1], BN[i]] = [BN[i], BN[i - 1]]; renderBN(); } }
+  else if(t.closest("[data-bn-reset]")){ cfgRemove(BN_KEY); DB.banners = normDB(clone(DEFAULT_DB)).banners; renderBanner(); bnLoad(); renderBN(); flash("Banner dikembalikan."); }
+  else if(t.closest("[data-bn-save]")){
+    const er = $("bnErr");
+    for(const x of BN){
+      if(!x.title.trim()){ er.textContent = "Judul banner wajib diisi (atau hapus banner kosong)."; return; }
+      x.href = x.href.trim() || "#list";
+      if(!(x.href === "WA" || /^#/.test(x.href) || /^https?:\/\//i.test(x.href))){ er.textContent = "Link tombol harus #list, WA, atau diawali https://"; return; }
+    }
+    lsSet(BN_KEY, BN.map(x => ({title: x.title.trim(), text: x.text.trim(), cta: x.cta.trim(), href: x.href, cls: x.cls, img: x.img.trim(), pic: x.pic || "", logos: x.logos})));
+    applyBannerOverride(); renderBanner(); bnLoad(); renderBN(); flash("Banner disimpan.");
+  }
+});
+
+/* cegah teks terpilih / menu "Salin-Terjemahkan" saat layar ditahan (kecuali kolom input & teks yang boleh disalin) */
+const selOK = t => { const el = t && t.nodeType === 1 ? t : (t && t.parentElement); return !!(el && el.closest("input,textarea,select,[contenteditable],.sel,.info,.kbox code")); };
+document.addEventListener("selectstart", e => { if(!selOK(e.target)) e.preventDefault(); });
+document.addEventListener("contextmenu", e => { if(!selOK(e.target)) e.preventDefault(); });
+
+/* ---------- leaderboard: zona waktu, jam reset, hadiah juara, peringkat (edit dari panel admin) ---------- */
+const LB_KEY = "alstore_lb", LBZ = {7: "WIB", 8: "WITA", 9: "WIT"};
+let LBE = null;
+function lbCfg(){
+  const c = lsGet(LB_KEY, {}) || {};
+  const day = Math.min(28, Math.max(1, Math.round(+c.day) || 1));
+  return {tz: LBZ[+c.tz] ? +c.tz : 7, day, time: /^([01]\d|2[0-3]):[0-5]\d$/.test(c.time || "") ? c.time : "00:00",
+    prizes: [0, 1, 2].map(i => String((c.prizes || [])[i] || "")),
+    top: Array.isArray(c.top) ? c.top : LEADERBOARD.top, last: Array.isArray(c.last) ? c.last : LEADERBOARD.last};
+}
+const lbTot = v => typeof v === "number" ? rp(v) : esc(v);
+function lbNext(c){
+  const off = c.tz * 3600e3, hm = c.time.split(":").map(Number), sh = new Date(Date.now() + off), y = sh.getUTCFullYear(), m = sh.getUTCMonth();
+  let nx = Date.UTC(y, m, c.day, hm[0], hm[1]) - off;
+  if(nx <= Date.now()) nx = Date.UTC(y, m + 1, c.day, hm[0], hm[1]) - off;
+  return nx;
+}
+const digits = v => String(v == null ? "" : v).replace(/\D/g, "");
+function lbeLoad(){
+  const c = lbCfg(), cv = u => ({name: String(u.name || ""), orders: digits(u.orders), total: digits(u.total)});
+  LBE = {tz: c.tz, day: String(c.day), time: c.time, prizes: c.prizes.slice(), top: c.top.map(cv), last: c.last.map(cv)};
+}
+function renderLBE(){
+  $("pgTitle").textContent = "Edit Leaderboard";
+  if(!LBE) lbeLoad();
+  const y = window.scrollY, custom = !!localStorage.getItem(LB_KEY);
+  const rows = (k, ttl) => `<div class="pgcard"><h4 class="ph">${ttl}</h4>${LBE[k].map((u, i) => `<div class="hist"><input class="in" data-lbr="${k}" data-f="name" data-i="${i}" placeholder="Nama (mis. ab***)" value="${esc(u.name)}"><div style="display:flex;gap:6px"><input class="in" data-lbr="${k}" data-f="orders" data-i="${i}" inputmode="numeric" placeholder="Jumlah order" value="${esc(u.orders)}" style="min-width:0"><input class="in" data-lbr="${k}" data-f="total" data-i="${i}" inputmode="numeric" placeholder="Total belanja (Rp)" value="${esc(u.total)}" style="min-width:0"></div><button type="button" class="sm" data-lb-del="${k}" data-i="${i}" style="margin-top:6px">Hapus #${i + 1}</button></div>`).join("") || `<p class="mut">Belum ada data.</p>`}<button type="button" class="sm" data-lb-add="${k}" style="margin-top:6px">+ Tambah peringkat</button></div>`;
+  $("pgBody").innerHTML = `<p class="mut" style="margin:0 0 10px">Atur jam reset, hadiah juara, dan daftar peringkat. ${custom ? "Sudah diatur admin." : "Masih memakai bawaan."}</p>
+    <div class="pgcard"><h4 class="ph">Waktu reset</h4>
+      <div class="platseg" style="grid-template-columns:repeat(3,1fr);margin-top:0">${[7, 8, 9].map(z => `<button type="button" data-lb-tz="${z}" aria-pressed="${LBE.tz === z}">${LBZ[z]}</button>`).join("")}</div>
+      <div style="display:flex;gap:8px;margin-top:10px"><div style="flex:1"><label class="lb">Tanggal (1–28)</label><input class="in" data-lb="day" inputmode="numeric" value="${esc(LBE.day)}"></div><div style="flex:1"><label class="lb">Jam</label><input class="in" type="time" data-lb="time" value="${esc(LBE.time)}"></div></div></div>
+    <div class="pgcard"><h4 class="ph">Hadiah juara</h4>${[0, 1, 2].map(i => `<label class="lb" style="margin-top:${i ? 8 : 0}px">Juara ${i + 1}</label><input class="in" data-lb="prize" data-i="${i}" placeholder="mis. Saldo Rp50.000" value="${esc(LBE.prizes[i])}">`).join("")}</div>
+    ${rows("top", "Peringkat bulan ini")}${rows("last", "Juara bulan lalu")}
+    <p class="mut" id="lbErr" style="color:#ff6b6b"></p>
+    <button type="button" class="cta" data-lb-save style="margin-top:0">Simpan</button>
+    ${custom ? `<button type="button" class="sm" data-lb-reset style="margin:10px auto 0">Kembalikan ke bawaan</button>` : ""}`;
+  window.scrollTo(0, y);
+}
+$("pgBody").addEventListener("input", e => {
+  const d = e.target.dataset || {}; if(!LBE) return;
+  if(d.lb === "day"){ const v = digits(e.target.value); if(v !== e.target.value) e.target.value = v; LBE.day = v; }
+  else if(d.lb === "time") LBE.time = e.target.value;
+  else if(d.lb === "prize") LBE.prizes[+d.i] = e.target.value;
+  else if(d.lbr){ let v = e.target.value; if(d.f !== "name"){ v = digits(v); if(v !== e.target.value) e.target.value = v; } LBE[d.lbr][+d.i][d.f] = v; }
+});
+$("pgBody").addEventListener("click", e => {
+  if(!LBE || !e.target.closest) return;
+  const t = e.target; let b;
+  if((b = t.closest("[data-lb-tz]"))){ LBE.tz = +b.dataset.lbTz; renderLBE(); }
+  else if((b = t.closest("[data-lb-add]"))){ LBE[b.dataset.lbAdd].push({name: "", orders: "", total: ""}); renderLBE(); }
+  else if((b = t.closest("[data-lb-del]"))){ LBE[b.dataset.lbDel].splice(+b.dataset.i, 1); renderLBE(); }
+  else if(t.closest("[data-lb-reset]")){ cfgRemove(LB_KEY); lbeLoad(); renderLBE(); flash("Leaderboard dikembalikan."); }
+  else if(t.closest("[data-lb-save]")){
+    const er = $("lbErr"), day = +LBE.day;
+    if(!(day >= 1 && day <= 28)){ er.textContent = "Tanggal reset harus 1 sampai 28."; return; }
+    if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(LBE.time)){ er.textContent = "Isi jam reset dengan benar."; return; }
+    const clean = k => LBE[k].filter(u => u.name.trim() || u.orders || u.total);
+    for(const k of ["top", "last"]) for(const u of clean(k)) if(!u.name.trim()){ er.textContent = "Nama peringkat wajib diisi."; return; }
+    const out = k => clean(k).map(u => ({name: u.name.trim(), orders: +u.orders || 0, total: +u.total || 0}));
+    lsSet(LB_KEY, {tz: LBE.tz, day, time: LBE.time, prizes: LBE.prizes.map(z => z.trim()), top: out("top"), last: out("last")});
+    lbeLoad(); renderLBE(); flash("Leaderboard disimpan.");
+  }
+});
+
+function initSwipe(o){
+  const t = $("swp"), h = $("swpH"), f = $("swpF"); if(!t || !h) return;
+  let sx = 0, x = 0, drag = false, max = 0;
+  const set = v => { x = v; h.style.transform = "translateX(" + v + "px)"; f.style.width = (v + 52) + "px"; };
+  h.addEventListener("pointerdown", e => { drag = true; sx = e.clientX - x; max = t.clientWidth - h.clientWidth - 8; h.classList.remove("back"); try{ h.setPointerCapture(e.pointerId); }catch(_){} e.preventDefault(); });
+  h.addEventListener("pointermove", e => { if(drag) set(Math.min(max, Math.max(0, e.clientX - sx))); });
+  const end = () => { if(!drag) return; drag = false;
+    if(x >= max * 0.9){ set(max); startProc(o.id); }
+    else { h.classList.add("back"); set(0); } };
+  h.addEventListener("pointerup", end); h.addEventListener("pointercancel", end);
+}
+const PROC_STEPS = ["Verifikasi saldo", "Memotong saldo", "Mengambil key"];
+function renderProc(body, o){
+  const k = PG.proc.step;
+  $("pgTitle").textContent = "Memproses";
+  body.innerHTML = `<div class="pgcard"><h2 class="pgh" style="text-align:center;margin-bottom:14px">Mohon tunggu…</h2><div class="proc">${PROC_STEPS.map((l, i) => {
+    const c = i < k ? "ok" : i === k ? "on" : "";
+    return `<div class="proc-i ${c}"><i>${c === "ok" ? "✓" : ""}</i><span>${l}</span></div>`; }).join("")}</div></div>${orderCard(o)}`;
+}
+function startProc(id){
+  PG.oid = id; PG.proc = {step:0}; renderPage();
+  const run = () => {
+    if(!PG.proc || PG.oid !== id) return;
+    PG.proc.step++;
+    if(PG.proc.step < PROC_STEPS.length){ renderPage(); cdTimer = setTimeout(run, 1100); return; }
+    const l = lsGet("alstore_orders", []), o = l.find(x => x.id === id);
+    PG.proc = null;
+    if(!o || o.status !== "pending"){ renderPage(); return; }
+    agpCall({action: "spend", amount: o.total, ref: o.id}).then(async () => {
+      await ppLoadMine(); setOrderStatus(id, "done"); renderPage(); flash("Pembelian berhasil.");
+    }).catch(async e => {
+      if(e && e.status === 402){ const l2 = lsGet("alstore_orders", []), o2 = l2.find(x => x.id === id); if(o2){ o2.status = "fail"; lsSet("alstore_orders", l2); } await ppLoadMine(); renderPage(); flash("Saldo tidak cukup."); }
+      else { renderPage(); flash((e && e.message) || "Gagal memproses. Coba lagi."); }
+    });
+  };
+  cdTimer = setTimeout(run, 1100);
+}
+function setOrderStatus(id, st){ const l = lsGet("alstore_orders", []), o = l.find(x => x.id === id); if(o){ o.status = st; if(st === "done" && !keysOf(o).length){ o.keys = Array.from({length: Math.min(10, Math.max(1, +o.qty || 1))}, genKey); o.key = o.keys[0]; } lsSet("alstore_orders", l); } }
+const maskKey = k => String(k).slice(0, 4) + "•".repeat(Math.max(8, String(k).length - 4));
+function keyBox(k, o){
+  o = o || {}; const hid = !o.reveal;
+  return `<div class="kbox${o.drop ? " drop" : ""}"${o.drop ? ` style="--i:${o.i || 0}"` : ""}><div class="kmain"><small>KEY LISENSI</small><code data-full="${esc(k)}" data-hid="${hid ? 1 : 0}">${esc(hid ? maskKey(k) : k)}</code></div><button type="button" class="eye" data-act="eye" aria-label="Lihat atau sembunyikan key">${hid ? IC.xeye : IC.xeyeoff}</button><button type="button" class="kcopy" data-act="cpk" data-id="${esc(k)}">${IC.copy}Salin</button></div>`;
+}
+const keyBoxes = (o, opt) => keysOf(o).map((k, i) => keyBox(k, Object.assign({}, opt, {i}))).join("");
+function orderCard(o){
+  const lab = {done:"SELESAI", pending:"PENDING", fail:"GAGAL"}[o.status] || "PENDING";
+  return `<article class="ord ${esc(o.status)}"><div class="ordh"><span class="oic">${IC.bag}</span><div><b>${esc(o.name)}</b><small>${esc(o.pkg)} × ${esc(o.qty)}</small></div><span class="stt ${esc(o.status)}">${lab}</span></div>
+    <div class="ordm"><b>${rp(o.total)}</b><small>${IC.clock} ${esc(fmtDate(o.ts))}</small></div>
+    ${o.status === "done" ? keyBoxes(o, o.__opt) : ""}
+    <div class="ordid"><code>${esc(o.id)}</code><button type="button" class="sm" data-act="trk" data-id="${esc(o.id)}">${IC.track}Lacak</button><button type="button" class="sm" data-act="cp" data-id="${esc(o.id)}">${IC.copy}Salin</button></div>${o.status === "pending" && PG.name !== "order" ? `<button type="button" class="cta" data-act="payview" data-id="${esc(o.id)}" style="width:100%;margin-top:10px;padding:11px;font-size:14px">${o.method === "Saldo" ? "Lanjut bayar" : "Lihat QRIS"}</button>` : ""}</article>`;
+}
+function trackOrder(id){
+  id = String(id || "").trim().toUpperCase(); const out = $("trkOut"); if(!out) return;
+  if(!id){ out.innerHTML = `<div class="err">Isi ID pesanan dulu.</div>`; return; }
+  const o = lsGet("alstore_orders", []).find(x => x.id.toUpperCase() === id);
+  out.innerHTML = o ? orderCard(o) + `<p class="mut">Status diperbarui admin. Tanya admin bila pesananmu belum diproses.</p>`
+    : `<div class="pgcard"><p class="mut">ID ini tidak ditemukan di perangkat ini. Kirim ID ke admin untuk dicek.</p><a class="cta" style="text-decoration:none" href="${CHAT_URL}">Tanya admin</a></div>`;
+}
+$("pgBack").onclick = () => goBack(() => { if(PG.name === "guide" && PG.oid){ PG.oid = ""; PG.plat = ""; renderPage(); window.scrollTo(0, 0); replaceUrl(null, "panduan"); } else { leavePage(); REOPEN = true; maybeReopenDrawer(); } });
+$("pgBody").addEventListener("input", e => {
+  if(e.target.id === "kq"){ PG.q = e.target.value; fillKeys(); return; }
+  if(e.target.id === "gq"){ PG.q = e.target.value; fillGuideList(); return; }
+  if(e.target.id === "depIn"){ const v = +String(e.target.value).replace(/\D/g, "") || 0; PG.dep = v; e.target.value = v ? rp(v) : ""; }
+});
+$("pgBody").addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if(!b) return; const a = b.dataset.act;
+  if(a === "tab"){ PG.tab = b.dataset.t; renderPage(); replaceUrl(null, slugOfPage(PG.name, PG.tab)); }   /* ganti tab = halaman yang sama, jangan tambah riwayat back */
+  else if(a === "filter"){ PG.filter = b.dataset.f; renderPage(); }
+  else if(a === "quick"){ PG.dep = +b.dataset.v; renderPage(); }
+  else if(a === "depchk"){ depCheck(true); }
+  else if(a === "cp" || a === "cpk") copyText(b.dataset.id);
+  else if(a === "payview"){ showPage("order", "a", b.dataset.id); }
+  else if(a === "trk"){ if(PG.name !== "orders") showPage("orders", "b"); PG.tab = "b"; renderPage(); replaceUrl(null, slugOfPage(PG.name, "b")); $("trkIn").value = b.dataset.id; trackOrder(b.dataset.id); }
+  else if(a === "track") trackOrder($("trkIn").value);
+  else if(a === "home"){ clearGuestLock(); DRAWER_RET = false; leavePage(); }
+  else if(a === "hist") showPage("orders", "a");
+  else if(a === "guide") showPage("guide", "a", "");
+  else if(a === "gopen"){ PG.oid = b.dataset.id; if(PG.name !== "guide"){ showPage("guide", "a", b.dataset.id); } else { PG.plat = ""; renderPage(); window.scrollTo(0, 0); pushUrl(null, "panduan", pgExtra()); } }
+  else if(a === "gback") $("pgBack").onclick();
+  else if(a === "plat"){ PG.plat = b.dataset.v; renderPage(); }
+  else if(a === "ksort"){ PG.sort = b.dataset.v; renderPage(); }
+  else if(a === "gdone"){ const d = lsGet("alstore_gdone", {}); d[b.dataset.k] = !d[b.dataset.k]; lsSet("alstore_gdone", d); renderPage(); }
+  else if(a === "dlf"){ const u = b.dataset.u; if(/^https?:\/\//i.test(u)) window.open(u, "_blank", "noopener"); else flash("Link unduhan belum diisi admin."); }
+  else if(a === "video"){ const u = b.dataset.u; if(/^https?:\/\//i.test(u)) window.open(u, "_blank", "noopener"); else flash("Link video belum tersedia."); }
+  else if(a === "eye"){ const c = b.parentNode.querySelector("code"); if(c){ const hid = c.dataset.hid === "1"; c.textContent = hid ? c.dataset.full : maskKey(c.dataset.full); c.dataset.hid = hid ? "0" : "1"; b.innerHTML = hid ? IC.xeyeoff : IC.xeye; } }
+  else if(a === "pay"){ oqCheck(PG.oid, true); }
+  else if(a === "oqretry"){ OQ.err = ""; renderPage(); }
+  else if(a === "cancel"){
+    const o0 = lsGet("alstore_orders", []).find(x => x.id === PG.oid);
+    if(o0 && o0.pay){ agpCall({action: "cancel", id: o0.pay.id}).catch(() => {}); }
+    oqStop(); setOrderStatus(PG.oid, "fail"); clearGuestLock(); renderPage();
+  }
+  else if(a === "deposit"){ depCreate(); }
+  else if(a === "ppcat"){ PG.cat = b.dataset.id; PG.brand = ""; PG.sel = ""; PG.q = ""; PG.ppno = ""; PG.ppzone = ""; renderPage(); }
+  else if(a === "ppbrand"){ PG.brand = b.dataset.b; renderPage(); }
+  else if(a === "ppsel"){ PG.sel = b.dataset.id; renderPage(); const f = $("ppForm"); if(f) f.scrollIntoView({block:"center"}); }
+  else if(a === "ppretry"){ PPD.err = ""; renderPage(); }
+  else if(a === "ppob"){ ppBuy(); }
+  else if(a === "ppdep"){ showPage("deposit"); }
+  else if(a === "asadd"){ asApply(1); }
+  else if(a === "assub"){ asApply(-1); }
+  else if(a === "like"){
+    const u = $("uidIn").value.replace(/\D/g, ""), er = $("uidErr");
+    if(u.length < 6 || u.length > 14){ er.textContent = "UID Free Fire tidak valid."; return; }
+    er.textContent = "";
+    window.open(waLink((PG.tab === "a" ? "Halo admin, saya mau cek ID Free Fire.\nUID: " : "Halo admin, saya mau cek status like.\nUID: ") + u), "_blank", "noopener");
+  }
+});
+
+/* ---------- init ---------- */
+/* PWA tanpa file tambahan: manifest + ikon dibuat langsung dari sini */
+(function(){
+  const run = im => { try{
+    const letter = ((CONFIG.brandA.match(/[A-Za-z0-9]/) || ["A"])[0]).toUpperCase();
+    const mk = n => { const c = document.createElement("canvas"); c.width = c.height = n; const g = c.getContext("2d");
+      if(im){ g.fillStyle = "#07040f"; g.fillRect(0, 0, n, n); g.globalCompositeOperation = "lighten"; g.drawImage(im, n*.08, n*.08, n*.84, n*.84); return c.toDataURL("image/png"); }
+      g.fillStyle = "#8b3df5"; g.fillRect(0, 0, n, n); g.fillStyle = "#fff"; g.font = "800 " + Math.round(n*.6) + "px sans-serif";
+      g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(letter, n/2, n/2 + n*.04); return c.toDataURL("image/png"); };
+    const i192 = mk(192), i512 = mk(512), name = brandName();
+    const man = {name: name, short_name: name, description: "Toko digital otomatis 24 jam.",
+      start_url: location.origin + "/", scope: location.origin + "/", id: location.origin + "/", display: "standalone", orientation: "portrait",
+      background_color: "#07040f", theme_color: "#07040f",
+      icons: [{src:i192, sizes:"192x192", type:"image/png", purpose:"any"}, {src:i512, sizes:"512x512", type:"image/png", purpose:"any"}, {src:i512, sizes:"512x512", type:"image/png", purpose:"maskable"}]};
+    const l = document.createElement("link"); l.rel = "manifest";
+    l.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(man));
+    document.head.appendChild(l);
+    const a = document.createElement("link"); a.rel = "apple-touch-icon"; a.href = i192; document.head.appendChild(a);
+  }catch(_){} };
+  const lg = DB.shop && DB.shop.logo; if(lg){ const im = new Image(); im.onload = () => run(im); im.onerror = () => run(null); im.src = lg; } else run(null);
+})();
+
+/* ================= PRODUK DRIP (otomatis dari Worker) + PANEL ADMIN HARGA ================= */
+const DRIP = {url: String(CONFIG.dripUrl || "").replace(/\/$/, ""), loading: null, pending: false, failed: false};
+if(DRIP.url){ DB.products = []; DRIP.pending = true; }   /* produk contoh tidak ditampilkan; produk asli dari Drip */
+const DRIP_PLAT = {"Android": "ANDROID", "iOS": "iOS", "Android & iOS": "ANDROID + iOS"};
+function dripHue(t){ let h = 0; for(const c of String(t)) h = (h * 31 + c.charCodeAt(0)) % 50; return 262 + h; }
+function dripMap(p){
+  return {id: "d-" + p.code, name: p.title, short: p.title, cat: String(p.category || "Lainnya").toUpperCase().replace(/-/g, " ").replace(/\s+/g, " ").trim(), platform: DRIP_PLAT[p.platform] || String(p.platform || "ANDROID").toUpperCase(),
+    hue: dripHue(p.code), img: p.image || "", sold: 0, popular: 0, drip: 1,
+    packages: (p.items || []).map(i => [i.duration || i.label, i.price, i.sku, i.status, i.stock])};
+}
+function dripLoad(){
+  if(!DRIP.url) return Promise.resolve(false);
+  if(DRIP.loading) return DRIP.loading;
+  DRIP.loading = fetch(DRIP.url + "/catalog").then(r => r.json().then(j => ({ok: r.ok, j}))).then(({ok, j}) => {
+    if(!ok || !Array.isArray(j.products)) throw new Error("catalog");
+    const list = normDB({products: j.products.map(dripMap)}).products;
+    if(!list.length) throw new Error("kosong");
+    DB.products = list; DRIP.failed = false;
+    captureBase(); applyMarkup(); applyPlatOverride(); refreshAll();
+    return true;
+  }).catch(() => { if(!DB.products.length){ DRIP.failed = true; renderGrid(); } return false; }).finally(() => { DRIP.loading = null; DRIP.pending = false; });
+  return DRIP.loading;
+}
+
+var DRA = null;
+function renderDRP(){
+  $("pgTitle").textContent = "Produk Drip & Harga";
+  if(!DRA){ DRA = {data: null, edits: {}, err: "", busy: false}; draFetch(); }
+  draPaint();
+}
+async function draFetch(){
+  const me = DRA; if(!me) return;
+  try{
+    const s = await ppSession(); if(!s) throw new Error("Login Google sebagai admin dulu.");
+    const r = await fetch(DRIP.url + "/admin/catalog", {method: "POST", headers: {"Content-Type": "application/json", Authorization: "Bearer " + s.session.access_token}, body: "{}"});
+    const j = await r.json().catch(() => ({}));
+    if(!r.ok) throw new Error(j.error || "Gagal memuat produk Drip.");
+    me.data = j; me.err = "";
+  }catch(e){ me.err = String((e && e.message) || e); }
+  if(DRA === me && PG.name === "admindrip") draPaint();
+}
+const draNum = v => { const n = Math.round(+String(v).replace(/[^0-9]/g, "")); return n > 0 ? n : null; };
+function draState(it){
+  const e = DRA.edits[it.sku] || {};
+  return {manual: "price" in e ? e.price : it.manual, hidden: "hidden" in e ? e.hidden : it.hidden};
+}
+function draShow(it){
+  const st = draState(it), price = st.manual || it.auto, gain = price - it.cost;
+  return `${rp(price)} · untung ${gain >= 0 ? rp(gain) : "-" + rp(-gain)}`;
+}
+function draPaint(){
+  const box = $("pgBody"); if(!DRA) return;
+  if(DRA.err && !DRA.data){ box.innerHTML = `<p class="empty" style="text-align:center">${esc(DRA.err)}</p><button type="button" class="cta" data-dra="reload">Coba lagi</button>`; return; }
+  if(!DRA.data){ box.innerHTML = `<p class="empty" style="text-align:center">Memuat produk Drip…</p>`; return; }
+  const d = DRA.data;
+  const cards = d.products.map(p => {
+    const pk = "P:" + p.code, ph = pk in DRA.edits && "hidden" in DRA.edits[pk] ? DRA.edits[pk].hidden : p.hidden;
+    const rows = p.items.map(it => {
+      const st = draState(it), lab = it.status === "ready" ? "Stok " + it.stock : it.status === "maintenance" ? "Maintenance" : "Stok habis";
+      return `<div class="hist" style="display:block;margin-top:8px">
+        <b>${esc(it.duration)}</b> <small class="mut">· ${esc(lab)} · ${esc(it.sku)}</small><br>
+        <small class="mut">Modal ${rp(it.cost)} · Otomatis ${rp(it.auto)}</small>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:6px">
+          <input class="in" data-dk="${esc(it.sku)}" inputmode="numeric" placeholder="Harga manual (Rp)" value="${st.manual || ""}" style="flex:1">
+          <label style="white-space:nowrap;font-size:13px"><input type="checkbox" data-dh="${esc(it.sku)}"${st.hidden ? " checked" : ""}> Sembunyi</label></div>
+        <small>Harga tampil: <b data-show="${esc(it.sku)}">${draShow(it)}</b></small></div>`;
+    }).join("");
+    return `<div class="pgcard" data-n="${esc((p.title + " " + p.category).toLowerCase())}"><b>${esc(p.title)}</b> <small class="mut">${esc(p.category)} · ${esc(p.platform)}</small>
+      <label style="display:block;margin-top:6px;font-size:13px"><input type="checkbox" data-dh="${esc(pk)}"${ph ? " checked" : ""}> Sembunyikan produk ini dari beranda</label>${rows}</div>`;
+  }).join("");
+  const y = window.scrollY, q = ($("draQ") && $("draQ").value) || "";
+  box.innerHTML = `<p class="mut" style="margin:0 0 10px">Semua produk dari Drip muncul otomatis. Isi <b>Harga manual</b> untuk mematok harga jual per paket (kosong = harga otomatis: modal × kurs ${esc(d.rate)} + untung ${esc(d.markup)}%). Harga tampil di beranda dan halaman produk setelah disimpan.</p>
+    ${DRA.err ? `<p class="empty">${esc(DRA.err)}</p>` : ""}
+    <input class="in" id="draQ" placeholder="Cari produk…" value="${esc(q)}" style="margin-bottom:10px">
+    ${cards || `<p class="empty">Belum ada produk dari Drip.</p>`}
+    <button type="button" class="cta" data-dra="save"${DRA.busy ? " disabled" : ""} style="margin-top:0">${DRA.busy ? "Menyimpan…" : "Simpan &amp; terapkan"}</button>`;
+  if(q) draFilter(q);
+  window.scrollTo(0, y);
+}
+function draFilter(q){ q = q.trim().toLowerCase(); $("pgBody").querySelectorAll("[data-n]").forEach(c => { c.hidden = !!q && !c.dataset.n.includes(q); }); }
+async function draSave(){
+  if(!DRA || DRA.busy) return;
+  const rows = [], find = k => { for(const p of DRA.data.products){ if("P:" + p.code === k) return {p}; for(const it of p.items) if(it.sku === k) return {it}; } return {}; };
+  for(const k of Object.keys(DRA.edits)){
+    const f = find(k), e = DRA.edits[k];
+    if(f.it){ const st = draState(f.it); rows.push({key: k, price: st.manual || null, hidden: !!st.hidden}); }
+    else if(f.p) rows.push({key: k, price: null, hidden: !!e.hidden});
+  }
+  if(!rows.length){ flash("Belum ada perubahan."); return; }
+  DRA.busy = true; draPaint();
+  try{
+    const s = await ppSession(); if(!s) throw new Error("Login Google sebagai admin dulu.");
+    for(let i = 0; i < rows.length; i += 150){
+      const r = await fetch(DRIP.url + "/admin/save", {method: "POST", headers: {"Content-Type": "application/json", Authorization: "Bearer " + s.session.access_token}, body: JSON.stringify({items: rows.slice(i, i + 150)})});
+      const j = await r.json().catch(() => ({})); if(!r.ok) throw new Error(j.error || "Gagal menyimpan.");
+    }
+    DRA.edits = {}; DRA.busy = false; DRA.err = "";
+    await draFetch(); dripLoad(); flash("Harga disimpan dan diterapkan.");
+  }catch(e){ if(DRA){ DRA.busy = false; DRA.err = String((e && e.message) || e); draPaint(); } flash(String((e && e.message) || e)); }
+}
+$("pgBody").addEventListener("input", e => {
+  if(!DRA || !DRA.data || !e.target.dataset) return;
+  if(e.target.id === "draQ"){ draFilter(e.target.value); return; }
+  const k = e.target.dataset.dk; if(!k) return;
+  const v = e.target.value.replace(/[^0-9]/g, ""); if(v !== e.target.value) e.target.value = v;
+  (DRA.edits[k] = DRA.edits[k] || {}).price = draNum(v);
+  for(const p of DRA.data.products) for(const it of p.items) if(it.sku === k){
+    const el = [...$("pgBody").querySelectorAll("[data-show]")].find(x => x.dataset.show === k); if(el) el.textContent = draShow(it);
+  }
+});
+$("pgBody").addEventListener("change", e => {
+  if(!DRA || !DRA.data || !e.target.dataset || !e.target.dataset.dh) return;
+  (DRA.edits[e.target.dataset.dh] = DRA.edits[e.target.dataset.dh] || {}).hidden = e.target.checked;
+});
+$("pgBody").addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("[data-dra]"); if(!b || !DRA) return;
+  if(b.dataset.dra === "save") draSave();
+  else if(b.dataset.dra === "reload"){ DRA.err = ""; draFetch(); draPaint(); }
+});
+refreshAll();
+{
+  const _notFound = () => { flash("Produk tidak ditemukan."); try{ history.replaceState({}, "", urlFor(null)); }catch(_){} };
+  const _sl = slugFromUrl();
+  if(_sl && DRIP.url && !DB.products.some(x => x.slug === _sl)){
+    dripLoad().then(() => { if(!routeFromUrl(true)) _notFound(); });
+  } else {
+    if(!routeFromUrl(true)) _notFound();
+    dripLoad();
+  }
+  try{ syncPpobMenu(); if(isAdmin()) dripBalLoad(true); }catch(_){}
+}
+/* ================= INTRO ASLI (ai-store-intro-v4) DI LOGO + TULISAN HEADER =================
+   Kode & aset dari file intro: pecahan kristal, urutan waktu, cahaya putih (mask), bintang kilau, robot.
+   Yang disesuaikan hanya tata letak (logo kiri, tulisan kanan, ukuran header). */
+(function headerIntro(){
+  const top = $("homeTop"), wrap = top && top.querySelector(".wrap");
+  const bail = () => { if(top) top.classList.remove("intro-on", "hi-live"); };
+  if(!wrap || !$("homeView") || $("homeView").hidden || matchMedia("(prefers-reduced-motion: reduce)").matches){ bail(); return; }
+  const AS = {"e": "assets/image-f164101c.webp", "w": "assets/image-6d6ca0e8.webp", "m": "assets/image-e8a3713e.webp", "a": "assets/image-afa18336.webp", "b": "assets/image-cd3f871c.webp"};
+  const stage = document.createElement("div"); stage.id = "hiStage"; stage.setAttribute("aria-hidden", "true");
+  stage.innerHTML = `<canvas id="hiSh"></canvas>
+    <div class="hl hemb"><img id="hiE" alt="" src="${AS.e}"></div>
+    <div class="hl hword"><div class="hwrap"><img id="hiW" alt="" src="${AS.w}">
+      <div class="hstar sA" style="left:17.9426%;top:20.1913%;width:11.6627%;height:15.4091%;background-image:url(${AS.a})"></div>
+      <div class="hstar sB" style="left:69.3780%;top:66.9501%;width:13.4569%;height:15.4091%;background-image:url(${AS.b})"></div>
+    </div></div>
+    <div class="hveil" id="hiVA"></div><div class="hveil" id="hiVB"></div>
+    <div id="hiBot"><svg viewBox="0 0 100 140" aria-hidden="true">
+      <defs>
+        <linearGradient id="hgs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f0ff"/><stop offset="1" stop-color="#a596d4"/></linearGradient>
+        <linearGradient id="hgp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b86bff"/><stop offset="1" stop-color="#5a1fc2"/></linearGradient>
+      </defs>
+      <g class="legL"><rect x="35" y="96" width="12" height="30" rx="6" fill="url(#hgs)" stroke="#2a1055" stroke-width="2"/><rect x="30" y="120" width="22" height="13" rx="6.5" fill="url(#hgp)" stroke="#2a1055" stroke-width="2"/></g>
+      <g class="legR"><rect x="53" y="96" width="12" height="30" rx="6" fill="url(#hgs)" stroke="#2a1055" stroke-width="2"/><rect x="48" y="120" width="22" height="13" rx="6.5" fill="url(#hgp)" stroke="#2a1055" stroke-width="2"/></g>
+      <rect x="28" y="56" width="44" height="46" rx="12" fill="url(#hgp)" stroke="#2a1055" stroke-width="2"/>
+      <circle cx="50" cy="79" r="9" fill="#12062a"/><circle cx="50" cy="79" r="5" fill="#f0c4ff"/>
+      <g class="armL"><rect x="15" y="60" width="12" height="34" rx="6" fill="url(#hgs)" stroke="#2a1055" stroke-width="2"/></g>
+      <g class="armR"><rect x="73" y="60" width="12" height="34" rx="6" fill="url(#hgs)" stroke="#2a1055" stroke-width="2"/></g>
+      <rect x="43" y="50" width="14" height="9" rx="3" fill="#7a6bb0" stroke="#2a1055" stroke-width="2"/>
+      <rect x="14" y="26" width="8" height="16" rx="4" fill="url(#hgp)" stroke="#2a1055" stroke-width="2"/>
+      <rect x="78" y="26" width="8" height="16" rx="4" fill="url(#hgp)" stroke="#2a1055" stroke-width="2"/>
+      <rect x="20" y="12" width="60" height="42" rx="17" fill="url(#hgs)" stroke="#2a1055" stroke-width="2"/>
+      <rect x="28" y="22" width="44" height="23" rx="11" fill="#12062a"/>
+      <ellipse class="eye" cx="40" cy="33.5" rx="5.2" ry="6.2" fill="#f0c4ff"/><ellipse class="eye" cx="60" cy="33.5" rx="5.2" ry="6.2" fill="#f0c4ff"/>
+      <line x1="50" y1="12" x2="50" y2="5" stroke="#2a1055" stroke-width="3"/><circle cx="50" cy="4" r="4.2" fill="#ff7bff" stroke="#2a1055" stroke-width="1.5"/>
+    </svg></div>`;
+  wrap.appendChild(stage);
+  const sh = $("hiSh"), sctx = sh.getContext("2d"), imgE = $("hiE"), imgW = $("hiW"), bot = $("hiBot");
+
+  /* ---- timeline (detik) — sama dengan intro asli ---- */
+  const T = {eStart: .15, eDur: .95, eSpread: .6, glide0: 2.05, glide1: 2.75, wStart: 2.35, wDur: .9, wSpread: .45, wHand: 3.75};
+  let W = 0, H = 0, dpr = 1, t0 = 0, raf = 0, E = null, Wd = null, flags = {}, started = false, lastF = 0;
+  const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const easeIO = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+
+  /* ---- tata letak: logo di kiri, tulisan di kanan (mengikuti posisi logo & tulisan header) ---- */
+  let Se = 0, EX = 0, EY = 0, Sw = 0, WW = 0, WCX = 0, WYT = 0, X0 = 0, X1 = 0, YT = 0, YB = 0, SW_ = 0;
+  const rel = el => { if(!el) return null; const s = stage.getBoundingClientRect(), b = el.getBoundingClientRect(); return {x: b.left - s.left, y: b.top - s.top, w: b.width, h: b.height}; };
+  function layout(){
+    const lr = rel($("logo")), br = rel($("brand") && $("brand").querySelector(".brandimg"));
+    if(!lr || !br || lr.w < 8 || br.w < 8) return false;
+    const sr = stage.getBoundingClientRect(); SW_ = sr.width;
+    Se = lr.h * 1.15; EX = lr.x + lr.w / 2; EY = lr.y + lr.h / 2 - Se / 2;
+    const boxW = br.w / .966; Sw = boxW / 1.7767; WW = 1.7767 * Sw;
+    WCX = br.x + br.w / 2 - (.5028 - .5) * boxW; WYT = br.y + br.h / 2 - Sw / 2;
+    X0 = lr.x - 4; X1 = br.x + br.w; YT = lr.y - 1; YB = lr.y + lr.h + 1;
+    const st = stage.style;
+    st.setProperty("--se", Se + "px"); st.setProperty("--ex", EX + "px"); st.setProperty("--ey", EY + "px");
+    st.setProperty("--sw", Sw + "px"); st.setProperty("--wx", WCX + "px"); st.setProperty("--wy", WYT + "px");
+    buildPath(); layoutVeil();
+    return true;
+  }
+  function resize(){
+    if(!layout()) return;
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    const sr = stage.getBoundingClientRect();
+    W = sh.width = Math.max(1, Math.round(sr.width * dpr)); H = sh.height = Math.max(1, Math.round(sr.height * dpr));
+  }
+
+  /* ---- robot ---- */
+  let path = [], cum = [], plen = 0, lastFlip = 1, curTilt = 0, sat = false;
+  function buildPath(){
+    const pts = [[EX, EY + .06 * Se], [(EX + X1) / 2, YT], [X1, YT], [X1, (YT + YB) / 2], [X1, YB], [(X0 + X1) / 2, YB], [X0, YB], [X0, (YT + YB) / 2], [X0, YT], [(X0 + EX) / 2, YT]];
+    const n = pts.length, P = i => pts[(i + n) % n]; path = [];
+    for(let i = 0; i < n; i++) for(let j = 0; j < 24; j++){
+      const u = j / 24, u2 = u * u, u3 = u2 * u, a = P(i - 1), b = P(i), c = P(i + 1), d = P(i + 2);
+      const f = k => .5 * (2 * b[k] + (-a[k] + c[k]) * u + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * u2 + (-a[k] + 3 * b[k] - 3 * c[k] + d[k]) * u3);
+      path.push([f(0), f(1)]);
+    }
+    cum = [0]; for(let i = 1; i <= path.length; i++){ const p = path[i - 1], q = path[i % path.length]; cum.push(cum[i - 1] + Math.hypot(q[0] - p[0], q[1] - p[1])); }
+    plen = cum[path.length];
+  }
+  function ptAt(d){
+    d = ((d % plen) + plen) % plen; let lo = 0, hi = path.length;
+    while(hi - lo > 1){ const m = (lo + hi) >> 1; if(cum[m] <= d) lo = m; else hi = m; }
+    const p = path[lo], q = path[(lo + 1) % path.length], seg = cum[lo + 1] - cum[lo] || 1, u = (d - cum[lo]) / seg;
+    return [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
+  }
+  const outBack = p => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); };
+  const R0 = T.wHand + .2, POP = .6, WAVE = .9, LAP = 7;
+  function robot(t){
+    if(!path.length) return;
+    if(t < R0){ bot.style.display = "none"; return; }
+    bot.style.display = "block";
+    const bw = .2 * Se, bh = bw * 1.4; bot.style.width = bw + "px"; bot.style.height = bh + "px";
+    const st = path[0], u = t - R0, speed = plen / LAP;
+    let x, y, sc = 1, cls = "", bob = 0, tiltT = 0;
+    if(u < POP){
+      const p = u / POP, e = 1 - Math.pow(1 - p, 3), y0 = EY + .2 * Se;
+      x = EX; y = y0 + (st[1] - y0) * e - Math.sin(Math.PI * p) * .12 * Se; sc = Math.max(.05, .15 + .85 * outBack(p));
+    }else if(u < POP + WAVE){ x = st[0]; y = st[1]; cls = "wave"; }
+    else{
+      const tw = u - POP - WAVE;
+      if(tw >= LAP) sat = true;
+      if(!sat && tw < LAP){
+        const d = tw * speed, a = ptAt(d), b = ptAt(d + 6);
+        x = a[0]; y = a[1]; cls = "walk";
+        const dx = b[0] - a[0], dy = b[1] - a[1];
+        if(Math.abs(dx) > .35) lastFlip = dx > 0 ? 1 : -1;
+        tiltT = Math.max(-16, Math.min(16, dy / (Math.hypot(dx, dy) || 1) * lastFlip * 20));
+        bob = Math.abs(Math.sin(u * Math.PI / .46)) * .012 * Se;
+      }else{
+        const k = Math.min(1, Math.max(0, (tw - LAP)) / .5), e = 1 - Math.pow(1 - k, 3);
+        x = st[0]; y = st[1] + .11 * bh * e; cls = "sit";
+      }
+    }
+    curTilt += (tiltT - curTilt) * .15;
+    bot.className = cls;
+    bot.style.transform = `translate(${x - bw / 2}px,${y - bob - bh}px) rotate(${curTilt}deg) scale(${lastFlip * sc},${sc})`;
+  }
+
+  /* ---- cahaya putih (veil) ---- */
+  const veilA = $("hiVA"), veilB = $("hiVB");
+  const V0 = T.wHand + .15, VD = 3.2, GAP = .9;
+  function layoutVeil(){
+    const img = `url(${AS.e}), url(${AS.m})`, size = `${Se}px ${Se}px, ${WW}px ${Sw}px`, pos = `${EX - Se / 2}px ${EY}px, ${WCX - WW / 2}px ${WYT}px`;
+    for(const v of [veilA, veilB]){
+      v.style.webkitMaskImage = v.style.maskImage = img;
+      v.style.webkitMaskSize = v.style.maskSize = size;
+      v.style.webkitMaskPosition = v.style.maskPosition = pos;
+    }
+  }
+  function veil(t){
+    if(t < V0) return;
+    const u = ((t - V0) % (VD + GAP)) / VD;
+    if(u > 1){ veilA.style.opacity = veilB.style.opacity = 0; return; }
+    const band = .6 * Se * 1.9, from = X1 + band, to = X0 - band, sx = from - (from - to) * u, fade = Math.min(1, Math.sin(Math.PI * u) * 1.8);
+    const g = a => `linear-gradient(90deg,rgba(255,255,255,0) ${sx - band}px,rgba(255,255,255,${a}) ${sx}px,rgba(255,255,255,0) ${sx + band}px)`;
+    veilA.style.backgroundImage = g(.55); veilB.style.backgroundImage = g(.26);
+    veilA.style.opacity = veilB.style.opacity = fade;
+  }
+
+  /* ---- pecahan segitiga dari gambar ---- */
+  function buildMesh(img, cols0, keep){
+    const w = img.naturalWidth, h = img.naturalHeight, c = document.createElement("canvas"); c.width = w; c.height = h;
+    const x = c.getContext("2d", {willReadFrequently: true}); x.drawImage(img, 0, 0);
+    const data = x.getImageData(0, 0, w, h).data;
+    const px = (X, Y) => { X = clamp(Math.round(X), 0, w - 1); Y = clamp(Math.round(Y), 0, h - 1); return data[(Y * w + X) * 4 + 3]; };
+    const cols = cols0, rows = Math.max(3, Math.round(cols0 * h / w)), cw = w / cols, ch = h / rows, P = [], out = [];
+    for(let r = 0; r <= rows; r++){ P[r] = []; for(let q = 0; q <= cols; q++){
+      const edge = r === 0 || q === 0 || r === rows || q === cols;
+      P[r][q] = [q * cw + (edge ? 0 : rnd(-.38, .38) * cw), r * ch + (edge ? 0 : rnd(-.38, .38) * ch)];
+    }}
+    const add = (a, b, c2) => {
+      const cx = (a[0] + b[0] + c2[0]) / 3, cy = (a[1] + b[1] + c2[1]) / 3;
+      const samples = [[cx, cy], a, b, c2, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [(b[0] + c2[0]) / 2, (b[1] + c2[1]) / 2]];
+      if(!samples.some(s => px(s[0], s[1]) > keep)) return;
+      const p = [[a[0] - cx, a[1] - cy], [b[0] - cx, b[1] - cy], [c2[0] - cx, c2[1] - cy]];
+      const xs = p.map(v => v[0] * 1.05), ys = p.map(v => v[1] * 1.05);
+      out.push({cx, cy, p, bx: Math.min(...xs) - 1, by: Math.min(...ys) - 1, bw: Math.max(...xs) - Math.min(...xs) + 2, bh: Math.max(...ys) - Math.min(...ys) + 2});
+    };
+    for(let r = 0; r < rows; r++) for(let q = 0; q < cols; q++){
+      const a = P[r][q], b = P[r][q + 1], c2 = P[r + 1][q + 1], d = P[r + 1][q];
+      if(Math.random() < .5){ add(a, b, c2); add(a, c2, d); } else { add(a, b, d); add(b, c2, d); }
+    }
+    return out;
+  }
+  function seed(list, mode){
+    for(const s of list){
+      const a = rnd(0, Math.PI * 2), dist = mode === "E" ? rnd(.35, 1.0) : rnd(.4, 1.1);
+      s.sx = Math.cos(a) * dist * W * (mode === "W" ? .8 : .55);
+      s.sy = Math.sin(a) * dist * H * .9;
+      s.rot = rnd(-5, 5); s.s0 = rnd(.25, 1.9); s.d = Math.random();
+    }
+    list.sort(() => Math.random() - .5);
+  }
+  function drawShards(list, img, k, t, start, dur, spread, pose, additive){
+    const g = pose(t), iw = img.naturalWidth, ih = img.naturalHeight;
+    sctx.globalCompositeOperation = additive ? "lighter" : "source-over";
+    for(const s of list){
+      const p = clamp((t - start - s.d * spread) / dur, 0, 1);
+      if(p <= 0) continue;
+      const e = 1 - Math.pow(1 - p, 3);
+      const bx = g.cx + (s.cx - iw / 2) * k * g.sc, by = g.cy + (s.cy - ih / 2) * k * g.sc;
+      sctx.save();
+      sctx.translate(bx + s.sx * (1 - e), by + s.sy * (1 - e));
+      sctx.rotate(s.rot * (1 - e));
+      const sc = g.sc * k * (s.s0 + (1 - s.s0) * e);
+      sctx.scale(sc, sc);
+      sctx.globalAlpha = Math.min(1, p * 4);
+      sctx.beginPath();
+      const f = 1.05;
+      sctx.moveTo(s.p[0][0] * f, s.p[0][1] * f); sctx.lineTo(s.p[1][0] * f, s.p[1][1] * f); sctx.lineTo(s.p[2][0] * f, s.p[2][1] * f);
+      sctx.closePath(); sctx.clip();
+      sctx.drawImage(img, s.cx + s.bx, s.cy + s.by, s.bw, s.bh, s.bx, s.by, s.bw, s.bh);
+      sctx.restore();
+    }
+  }
+  /* logo: berkumpul di tengah header lalu meluncur ke posisinya di kiri */
+  function emblemPose(t){
+    const gp = easeIO(clamp((t - T.glide0) / (T.glide1 - T.glide0), 0, 1));
+    const big = Math.min(1.36, .9 * Math.min(W, H) / (Se * dpr));
+    return {cx: W / 2 + (EX * dpr - W / 2) * gp, cy: (EY + Se / 2) * dpr, sc: big + (1 - big) * gp};
+  }
+  const wordPose = () => ({cx: WCX * dpr, cy: (WYT + Sw / 2) * dpr, sc: 1});
+
+  function frame(now){
+    raf = requestAnimationFrame(frame);
+    if(document.hidden || $("homeView").hidden) return;
+    const t = (now - t0) / 1000;
+    if(t > T.wHand + .5 && now - lastF < 33) return;      /* setelah intro selesai: ±30 fps, hemat baterai */
+    lastF = now;
+    sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.clearRect(0, 0, W, H);
+    if(E && t < T.glide1 + .35){ drawShards(E, imgE, (Se * dpr) / imgE.naturalWidth, t, T.eStart, T.eDur, T.eSpread, emblemPose, false); }
+    if(Wd && t < T.wHand + .35){ drawShards(Wd, imgW, (Sw * dpr) / imgW.naturalHeight, t, T.wStart, T.wDur, T.wSpread, wordPose, true); }
+    if(!flags.eOn && t >= T.glide1){ flags.eOn = 1; stage.classList.add("eon"); }
+    if(!flags.wOn && t >= T.wHand){ flags.wOn = 1; stage.classList.add("won"); }
+    robot(t); veil(t);
+  }
+
+  async function play(){
+    /* tunggu gambar logo & tulisan header selesai dimuat supaya ukurannya terbaca */
+    const lg = $("logo") && $("logo").querySelector("img"), bi = $("brand") && $("brand").querySelector(".brandimg");
+    await Promise.all([lg && lg.decode && lg.decode(), bi && bi.decode && bi.decode()].filter(Boolean)).catch(() => {});
+    for(let i = 0; i < 30 && !layout(); i++) await new Promise(r => setTimeout(r, 100));
+    resize();
+    if(!path.length || !Se){ bail(); return; }
+    await Promise.all([imgE.decode(), imgW.decode()]).catch(() => {});
+    if(!imgE.naturalWidth || !imgW.naturalWidth){ bail(); return; }
+    E = buildMesh(imgE, 12, 24); Wd = buildMesh(imgW, 22, 28);
+    seed(E, "E"); seed(Wd, "W");
+    top.classList.add("hi-live"); top.classList.remove("intro-on");   /* logo & tulisan lama disembunyikan, diganti intro */
+    started = true; t0 = performance.now(); raf = requestAnimationFrame(frame);
+  }
+  if(window.ResizeObserver) new ResizeObserver(() => { if(started) resize(); }).observe(wrap);
+  addEventListener("resize", () => { if(started) resize(); });
+  setTimeout(() => { if(!started) bail(); }, 8000);
+  play().catch(bail);
+})();
+LOAD_ON = true;
+/* halaman dimuat ulang saat back/reload (mis. aplikasi terpasang membuang halaman di memori) -> kembali ke posisi scroll terakhir */
+try{
+  const nav = performance.getEntriesByType("navigation")[0], t = nav && nav.type;
+  if((t === "back_forward" || t === "reload") && !$("homeView").hidden){
+    const y = SCR[scrKey()] || 0;
+    if(y > 0){ const go = () => window.scrollTo({top: y, left: 0, behavior: "instant"}); go(); setTimeout(go, 150); setTimeout(go, 500); window.addEventListener("load", go, {once:true}); }
+  }
+}catch(_){}
+
+
+/* ---------- testimoni pembeli (hanya pembeli dengan pesanan selesai; tampil setelah disetujui admin) ---------- */
+const starsTxt = n => "★".repeat(n) + "☆".repeat(5 - n);
+async function loadTesti(){
+  const sec = $("testiSec"); if(!sec) return;
+  try{
+    const sb = await cloudClient(); if(!sb) return;
+    const {data, error} = await sb.from("testimonials").select("name,rating,body,product_name").eq("approved", true).order("created_at", {ascending: false}).limit(10);
+    if(error || !data || !data.length) return;
+    $("testiRail").innerHTML = data.map(t => `<article class="tcard"><div class="tst" role="img" aria-label="Rating ${t.rating} dari 5">${starsTxt(t.rating)}</div><p>${esc(t.body)}</p><small><b>${esc(t.name)}</b>${t.product_name ? " · " + esc(t.product_name) : ""}</small></article>`).join("");
+    sec.hidden = false;
+  }catch(_){}
+}
+function reviewBox(o){
+  if(!cloudOn() || !o || !o.id) return "";
+  return `<div class="pgcard" id="rvBox"><h3 style="margin-bottom:4px">Bagaimana pesananmu?</h3><p class="mut" style="margin-bottom:10px">Ulasan jujur membantu pembeli lain. Tampil setelah dicek admin.</p>
+    <div class="rvstars" role="group" aria-label="Beri rating">${[1,2,3,4,5].map(n => `<button type="button" class="on" data-rv-star="${n}" aria-label="${n} bintang">★</button>`).join("")}</div>
+    <textarea id="rvText" class="rvtext" maxlength="300" rows="3" placeholder="Tulis pengalamanmu (maks. 300 karakter)"></textarea>
+    <button type="button" class="cta" data-rv-send data-rv-order="${esc(o.id)}" style="width:100%;margin-top:10px">Kirim ulasan</button></div>`;
+}
+let RV_STAR = 5;
+document.addEventListener("click", async e => {
+  const st = e.target.closest("[data-rv-star]");
+  if(st){
+    RV_STAR = +st.dataset.rvStar;
+    document.querySelectorAll("[data-rv-star]").forEach(b => b.classList.toggle("on", +b.dataset.rvStar <= RV_STAR));
+    return;
+  }
+  const sd = e.target.closest("[data-rv-send]"); if(!sd) return;
+  const txt = (($("rvText") || {}).value || "").trim();
+  if(txt.length < 3){ flash("Tulis ulasan singkat dulu ya."); return; }
+  sd.disabled = true;
+  try{
+    const sb = await cloudClient(); if(!sb){ flash("Koneksi bermasalah, coba lagi."); return; }
+    const s = await sb.auth.getSession();
+    if(!s.data || !s.data.session){ flash("Masuk ke akunmu dulu untuk menulis ulasan."); return; }
+    const {error} = await sb.from("testimonials").insert({order_id: sd.dataset.rvOrder, rating: RV_STAR, body: txt});
+    if(error){ flash(/duplicate|unique/i.test(error.message || "") ? "Kamu sudah menulis ulasan untuk pesanan ini." : "Ulasan hanya bisa untuk pesanan selesai milik akunmu."); return; }
+    const box = $("rvBox"); if(box) box.innerHTML = `<h3 style="margin-bottom:4px">Terima kasih!</h3><p class="mut">Ulasanmu sudah masuk dan akan tampil setelah dicek admin.</p>`;
+  }catch(_){ flash("Gagal mengirim ulasan, coba lagi."); }
+  finally{ sd.disabled = false; }
+});
+setTimeout(loadTesti, 1000);
+
+/* ---------- jaring pengaman: kabari pengguna bila ada error tak terduga ---------- */
+{ let last = 0; const warn = () => { const n = Date.now(); if(n - last < 15000) return; last = n; try{ flash("Ada kendala di halaman. Muat ulang jika ada yang tidak berfungsi."); }catch(_){} };
+  window.addEventListener("error", e => { if(e && e.error) warn(); });
+  window.addEventListener("unhandledrejection", () => warn()); }
