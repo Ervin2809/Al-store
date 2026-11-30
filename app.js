@@ -465,6 +465,7 @@ function renderAdminPage(body){
     <button type="button" class="cta" data-gonav="adminplat" style="margin-top:10px">Label Platform Produk</button>
     <button type="button" class="cta" data-gonav="adminppc" style="margin-top:10px">Produk PPOB (Tambah Manual)</button>
     <button type="button" class="cta" data-gonav="adminsaldo" style="margin-top:10px">Saldo &amp; Order PPOB</button>
+    <button type="button" class="cta" data-gonav="admintesti" style="margin-top:10px">Ulasan Pembeli</button>
     <div class="pgcard" style="margin-top:14px"><h4 class="ph">Pesanan terbaru</h4>${orders.length ? orders.slice(0, 20).map(o => `<div class="hist"><b>${esc(o.name)}</b> · ${esc(o.pkg)} x${+o.qty}<br><small>${esc(o.id)} · ${rp(o.total)} · ${esc(o.status)}</small></div>`).join("") : `<p class="mut">Belum ada pesanan.</p>`}</div>
     <div class="pgcard"><h4 class="ph">Deposit terbaru</h4>${deps.length ? deps.slice(0, 20).map(d => `<div class="hist"><b>${rp(d.amount)}</b><br><small>${esc(fmtDate(d.ts))}</small></div>`).join("") : `<p class="mut">Belum ada deposit.</p>`}</div>
     <a class="cta" style="text-decoration:none" href="${CHAT_URL}">Buka Chat Admin</a>`;
@@ -531,7 +532,7 @@ const PRODUCT_PATHS = false;   // true: /produk/nama-produk (butuh route Worker)
 let ROUTING = false;
 function brandName(){ return [CONFIG.brandA, CONFIG.brandB].filter(Boolean).join(""); }
 /* link per halaman: ?produk=slug | ?halaman=deposit|riwayat|lacak|leaderboard|cek-id|status-like|cara-beli|faq|syarat|privasi */
-const PAGE_SLUGS = {"admin-leaderboard":["adminlb","a",1], "admin-markup":["adminmarkup","a",1], "admin-drip":["admindrip","a",1], "admin-teks-berjalan":["adminticker","a",1], "admin-platform":["adminplat","a",1], "admin-banner":["adminbanner","a",1], "admin-saldo":["adminsaldo","a",1], "admin-produk-ppob":["adminppc","a",1], admin:["admin","a",1], "admin-panduan":["adminguide","a",1], panduan:["guide","a",1], "riwayat-key":["keys","a",1], pesanan:["order","a",0], deposit:["deposit","a",1], riwayat:["orders","a",1], lacak:["orders","b",1], leaderboard:["lb","a",0], "cek-id":["like","a",1], "status-like":["like","b",1], ppob:["ppob","a",1], "riwayat-ppob":["ppob","b",1], faq:["help","faq",0], syarat:["help","syarat",0], garansi:["help","garansi",0], privasi:["help","privasi",0]};
+const PAGE_SLUGS = {"admin-leaderboard":["adminlb","a",1], "admin-markup":["adminmarkup","a",1], "admin-drip":["admindrip","a",1], "admin-teks-berjalan":["adminticker","a",1], "admin-platform":["adminplat","a",1], "admin-banner":["adminbanner","a",1], "admin-saldo":["adminsaldo","a",1], "admin-ulasan":["admintesti","a",1], "admin-produk-ppob":["adminppc","a",1], admin:["admin","a",1], "admin-panduan":["adminguide","a",1], panduan:["guide","a",1], "riwayat-key":["keys","a",1], pesanan:["order","a",0], deposit:["deposit","a",1], riwayat:["orders","a",1], lacak:["orders","b",1], leaderboard:["lb","a",0], "cek-id":["like","a",1], "status-like":["like","b",1], ppob:["ppob","a",1], "riwayat-ppob":["ppob","b",1], faq:["help","faq",0], syarat:["help","syarat",0], garansi:["help","garansi",0], privasi:["help","privasi",0]};
 const INFO_SLUGS = {"cara-beli":"how"};
 const slugOfPage = (n, t) => Object.keys(PAGE_SLUGS).find(k => PAGE_SLUGS[k][0] === n && PAGE_SLUGS[k][1] === (t || "a")) || "";
 const slugOfInfo = k => Object.keys(INFO_SLUGS).find(x => INFO_SLUGS[x] === k) || "";
@@ -1254,6 +1255,8 @@ function renderPage(){
     renderTKE();
   } else if(n === "adminplat"){
     renderPLE();
+  } else if(n === "admintesti"){
+    renderTSA();
   } else if(n === "adminppc"){
     renderPPC();
   } else if(n === "adminlb"){
@@ -2561,6 +2564,38 @@ document.addEventListener("click", async e => {
   finally{ sd.disabled = false; }
 });
 setTimeout(loadTesti, 1000);
+
+/* ---------- Admin: setujui / sembunyikan / hapus ulasan pembeli ---------- */
+async function renderTSA(){
+  $("pgTitle").textContent = "Ulasan Pembeli";
+  $("pgBody").innerHTML = `<p class="mut" style="margin:10px 0 12px">Ulasan baru tampil di beranda setelah kamu setujui.</p><div id="tsaList"><p class="empty">Memuat…</p></div>`;
+  const s = await ppSession(), box = $("tsaList"); if(!box) return;
+  if(!s){ box.innerHTML = `<p class="empty">Login Google sebagai admin untuk memuat data.</p>`; return; }
+  const r = await s.sb.from("testimonials").select("id,name,product_name,rating,body,approved,created_at").order("approved", {ascending: true}).order("created_at", {ascending: false}).limit(100);
+  if(r.error){ box.innerHTML = `<p class="empty">Gagal memuat ulasan.</p>`; return; }
+  const rows = r.data || [];
+  box.innerHTML = rows.length ? rows.map(t => `<div class="pgcard" data-ts-id="${esc(t.id)}" style="margin-bottom:10px">
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>${esc(t.name)}${t.product_name ? " · " + esc(t.product_name) : ""}</b><small class="mut">${esc(fmtDate(t.created_at))}</small></div>
+    <div style="color:#f5a524;letter-spacing:2px;margin:4px 0">${starsTxt(t.rating)}</div>
+    <p style="margin:0 0 8px;font-size:14px;line-height:1.5">${esc(t.body)}</p>
+    <small class="mut" style="display:block;margin-bottom:10px">${t.approved ? "Tampil di beranda" : "Menunggu persetujuan"}</small>
+    <div style="display:flex;gap:8px">${t.approved ? `<button type="button" class="ghost" data-ts-act="hide" style="margin:0;flex:1">Sembunyikan</button>` : `<button type="button" class="cta" data-ts-act="ok" style="margin:0;flex:1">Setujui</button>`}<button type="button" class="ghost" data-ts-act="del" style="margin:0;flex:1">Hapus</button></div></div>`).join("")
+    : `<p class="empty" style="text-align:center">Belum ada ulasan masuk.</p>`;
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-ts-act]"); if(!b) return;
+  const card = b.closest("[data-ts-id]"), id = card && card.dataset.tsId, act = b.dataset.tsAct; if(!id) return;
+  if(act === "del" && !confirm("Hapus ulasan ini secara permanen?")) return;
+  b.disabled = true;
+  try{
+    const s = await ppSession(); if(!s){ flash("Login Google sebagai admin dulu."); b.disabled = false; return; }
+    const q = s.sb.from("testimonials");
+    const r = act === "del" ? await q.delete().eq("id", id).select("id") : await q.update({approved: act === "ok"}).eq("id", id).select("id");
+    if(r.error || !r.data || !r.data.length){ flash("Gagal menyimpan. Pastikan login sebagai admin."); b.disabled = false; return; }
+    flash(act === "ok" ? "Ulasan disetujui, tampil di beranda." : act === "hide" ? "Ulasan disembunyikan." : "Ulasan dihapus.");
+    renderTSA(); loadTesti();
+  }catch(_){ flash("Gagal, coba lagi."); b.disabled = false; }
+});
 
 /* ---------- jaring pengaman: kabari pengguna bila ada error tak terduga ---------- */
 { let last = 0; const warn = () => { const n = Date.now(); if(n - last < 15000) return; last = n; try{ flash("Ada kendala di halaman. Muat ulang jika ada yang tidak berfungsi."); }catch(_){} };
