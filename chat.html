@@ -362,8 +362,8 @@ input,textarea{font-size:16px}
 </div></div>
 
 <div id="se">
-  <div id="scPrev"><textarea id="scTxt" maxlength="500" placeholder="Ketik status"></textarea><img id="scImg" alt=""><video id="scVid" playsinline controls muted preload="metadata"></video></div>
-  <div id="seTop"><button class="ib" id="seX" type="button" aria-label="Kembali">✕</button><span style="flex:1"></span><button class="ib" id="seCol" type="button" aria-label="Ganti warna">🎨</button></div>
+  <div id="scPrev"><textarea id="scTxt" maxlength="500" placeholder="Ketik status"></textarea><img id="scImg" alt=""><video id="scVid" playsinline autoplay loop muted preload="metadata"></video></div>
+  <div id="seTop"><button class="ib" id="seX" type="button" aria-label="Kembali">✕</button><span style="flex:1"></span><button class="ib" id="seMute" type="button" aria-label="Suara video" style="display:none">🔇</button><button class="ib" id="seCol" type="button" aria-label="Ganti warna">🎨</button></div>
   <div id="scTagL"></div>
   <div id="seBot">
     <div class="seCap"><input id="scCap" placeholder="Tambah keterangan…" maxlength="300"><button id="scTag" type="button" aria-label="Tandai orang / grup">@<b id="scTagN"></b></button></div>
@@ -407,7 +407,7 @@ input,textarea{font-size:16px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SB_URL="https://oktbpyuyveqegukfeydy.supabase.co", SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9rdGJweXV5dmVxZWd1a2ZleWR5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NzcwMDIsImV4cCI6MjExMTM1MzAwMn0.Z4OxloR_WEwTWBUSd9J4nyHMRCVjvql028xGHlWWaU4";
-const sb=supabase.createClient(SB_URL,SB_KEY);
+let sb=supabase.createClient(SB_URL,SB_KEY);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let me=null, rooms=[], cur=null, names={};
@@ -446,7 +446,7 @@ async function boot(){
   const q=new URLSearchParams(location.search).get("g");
   if(q){try{localStorage.setItem("alstore_chat_g",q)}catch(_){}}
   const {data:{session}}=await sb.auth.getSession();
-  if(!session) return show("vAuth");
+  if(!session) return guestBoot();
   const pr=await ensureProfile(session.user);
   if(!pr){$("amsg").textContent="Akun chat gagal dibuat"+(PROFILE_ERR?" ("+PROFILE_ERR+")":"")+". Coba logout lalu login lagi di AL-STORE."; return show("vAuth");}
   me=pr; setProf(me.id,me);
@@ -1237,12 +1237,12 @@ function scheduleDelivered(){
 }
 function afterSend(){ [1500,4000,9000].forEach(ms=>setTimeout(()=>{ if(cur) loadReceipts(cur.id); },ms)); }
 document.addEventListener("visibilitychange",()=>{
-  if(document.hidden||!me) return;
+  if(document.hidden||!me||(cur&&cur.kind==="pub")) return;
   scheduleDelivered();
   if(cur&&($("vChat").classList.contains("on")||$("vInfo").classList.contains("on"))) scheduleRead(cur.id);
 });
 setInterval(()=>{ if(!me||!V2||document.hidden) return;
-  if(cur&&($("vChat").classList.contains("on")||$("vInfo").classList.contains("on"))) loadReceipts(cur.id);
+  if(cur&&cur.kind!=="pub"&&($("vChat").classList.contains("on")||$("vInfo").classList.contains("on"))) loadReceipts(cur.id);
 },6000);
 setInterval(()=>{ if(!me||!V2||document.hidden) return; sb.rpc("mark_delivered").then(()=>{}); },30000);
 
@@ -1444,11 +1444,17 @@ function scRender(){
   $("scPrev").style.background=t?SC.bg:"#000";
   $("scCap").parentNode.style.display=t?"none":"flex";
   $("seCol").style.display=t?"grid":"none";
+  $("seMute").style.display=v&&SC.vurl?"grid":"none"; seMuteUI();
+  if(v&&SC.vurl) $("scVid").play().catch(()=>{});
   const n=SC.tu.size+SC.tr.size; $("scTagN").textContent=n?n:"";
   $("scTagL").textContent=n?"🏷 "+[...SC.tu].map(u=>"@"+(names[u]||"?")).concat([...SC.tr].map(r=>"👥 "+((rooms.find(x=>x.id===r)||{}).name||"Grup"))).join(", "):"";
   $("scAud").textContent=SC.aud==="all"?"👁 Status (Semua pengguna)":"👁 Status ("+n+" ditandai saja)";
 }
+const seMuteUI=()=>{ $("seMute").textContent=$("scVid").muted?"🔇":"🔊"; };
+$("seMute").onclick=()=>{ const v=$("scVid"); v.muted=!v.muted; v.volume=1; seMuteUI(); if(v.paused) v.play().catch(()=>{}); };
+$("scVid").onclick=()=>{ const v=$("scVid"); if(v.paused) v.play().catch(()=>{}); else v.pause(); };
 function scClearVid(){
+  $("scVid").muted=true;
   const v=$("scVid"); try{ v.pause(); }catch(e){} v.removeAttribute("src"); try{ v.load(); }catch(e){}
   if(SC.vurl) URL.revokeObjectURL(SC.vurl); SC.vid=null; SC.vurl=null;
   ["scVFile","scCamVF","scFile","scCamF"].forEach(id=>{ $(id).value=""; });
@@ -1531,6 +1537,99 @@ $("scSend").onclick=async()=>{
   }
   closeSC(); toast("Status terkirim · hilang dalam 24 jam"); setTab("st"); loadStatuses();
 };
+
+/* ================= mode tamu: baca grup resmi, chat hanya dengan admin, tanpa status ================= */
+let GUEST=false, PUB=null, GSB=null, PGR=[], gTimer=0, gBusy=false;
+const LOCK_TXT=$("lockBar").textContent;
+async function guestBoot(){
+  GUEST=true; PUB=sb;
+  GSB=supabase.createClient(SB_URL,SB_KEY,{auth:{storageKey:"alstore_guest_auth"}});
+  me={id:"guest",username:"tamu"};
+  ["bNew","bUsers","tabs"].forEach(id=>{$(id).style.display="none"});
+  $("hInfo").onclick=null; $("hInfo").title="";
+  const fullOpen=openRoom;
+  openRoom=async id=>{
+    clearInterval(gTimer);
+    const g=PGR.find(x=>x.id===id); if(g) return openPublic(g);
+    $("lockBar").textContent=LOCK_TXT; $("bMute").style.display="";
+    return fullOpen(id);
+  };
+  renderRooms=renderGuest;
+  handleLink=async()=>toast("Login dulu untuk gabung grup");
+  const {data:{session}}=await GSB.auth.getSession();
+  if(session){ try{ await guestStart(session.user); }catch(e){ console.warn(e); await GSB.auth.signOut({scope:"local"}); me={id:"guest",username:"tamu"}; sb=PUB; } }
+  await loadPublic();
+  prefs(); renderGuest(); $("jl").classList.remove("on"); show("vList"); BOOTED=true;
+  setInterval(async()=>{ if(!document.hidden&&$("vList").classList.contains("on")){ await loadPublic(); renderGuest(); } },15000);
+}
+async function guestStart(user){
+  const {data:pr,error}=await GSB.from("chat_profiles").select("id,"+PC).eq("id",user.id).maybeSingle();
+  if(error||!pr) throw new Error("Profil tamu tidak ditemukan");
+  sb=GSB; me=pr; setProf(me.id,me); MUTED=null; prefs();
+  await probeV2(); V5=false;
+  await loadRooms(); startRealtime(); scheduleDelivered(); loadReceipts();
+}
+async function loadPublic(){ const {data,error}=await PUB.rpc("guest_groups"); if(!error) PGR=data||[]; }
+function renderGuest(){
+  const dm=rooms.find(r=>r.kind==="dm"), l=dm&&LAST[dm.id], un=dm?(UNREAD[dm.id]||0):0;
+  const row=(attr,ic,name,pv,badge)=>`<div class="row" ${attr}>${ic}<div class="rb"><div class="r1"><b>${name}</b></div><div class="r2"><span class="pv">${pv}</span>${badge||""}</div></div></div>`;
+  $("rooms").innerHTML=
+    `<div class="sec">Mode tamu · bisa baca grup dan chat admin. <a href="index.html" style="text-decoration:underline;color:inherit">Login di toko</a> untuk fitur lengkap.</div>`+
+    `<div class="sec">Chat admin</div>`+row('id="gAdmin"',avHTML(null,"Admin"),"Admin AL-STORE",l?esc(pvText(l)):"Ketuk untuk mulai chat",un?`<span class="bd">${un}</span>`:"")+
+    `<div class="sec">Grup (hanya baca)</div>`+PGR.map(g=>row(`data-pub="${g.id}"`,avHTML(null,g.name||"Grup"),esc(g.name||"Grup"),esc(g.last_body||"Belum ada pesan"))).join("");
+  $("gAdmin").onclick=openAdmin;
+  $("rooms").querySelectorAll("[data-pub]").forEach(el=>el.onclick=()=>openRoom(el.dataset.pub));
+}
+async function openAdmin(){
+  if(gBusy) return; gBusy=true; toast("Membuka chat admin…");
+  try{
+    if(me.id==="guest"){
+      const r=await fetch(SB_URL+"/functions/v1/guest-chat",{method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY}});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(j.error||"Chat tamu sedang bermasalah.");
+      const s=await GSB.auth.setSession({access_token:j.access_token,refresh_token:j.refresh_token});
+      if(s.error) throw s.error;
+      await guestStart(s.data.session.user);
+    }
+    let dm=rooms.find(r=>r.kind==="dm");
+    if(!dm){
+      const a=await sb.from("chat_profiles").select("id").eq("role","admin").limit(1);
+      if(a.error||!a.data.length) throw new Error("Admin belum tersedia.");
+      const o=await sb.rpc("open_dm",{other:a.data[0].id}); if(o.error) throw o.error;
+      await loadRooms(); dm={id:o.data};
+    }
+    await openRoom(dm.id);
+  }catch(e){ alert(e.message||"Gagal membuka chat admin."); }
+  finally{ gBusy=false; }
+}
+async function openPublic(g){
+  cur={id:g.id,kind:"pub",name:g.name};
+  setTitle(); $("cAv").innerHTML=avHTML(null,g.name||"Grup");
+  $("bShare").style.display="none"; $("bMute").style.display="none";
+  $("msgs").innerHTML=""; show("vChat");
+  document.querySelector("#vChat .bar").style.display="none";
+  $("lockBar").textContent="🔒 Mode tamu: hanya bisa membaca. Login di toko untuk ikut ngobrol."; $("lockBar").style.display="block";
+  const seen=new Set();
+  const pull=async()=>{
+    if(!cur||cur.id!==g.id||!$("vChat").classList.contains("on")) return clearInterval(gTimer);
+    const {data,error}=await PUB.rpc("guest_group_messages",{rid:g.id});
+    if(error||!cur||cur.id!==g.id) return;
+    const box=$("msgs"), near=!seen.size||box.scrollHeight-box.scrollTop-box.clientHeight<120, ids=new Set(data.map(m=>String(m.id)));
+    box.querySelectorAll("[data-mid]").forEach(d=>{ if(!ids.has(d.dataset.mid)) d.remove(); });
+    for(const m of data){
+      if(seen.has(m.id)) continue; seen.add(m.id);
+      const d=document.createElement("div"); d.className="m"; d.dataset.mid=m.id;
+      const img=m.kind==="image";
+      d.innerHTML=`<div class="n">${esc(m.username)}${roleBadge(m,true)}</div>`+
+        (img?(m.once?'<div class="once gone">🔒 Foto 1× lihat</div>':'<div class="ph"><span class="mut">Memuat foto…</span></div>')+(m.body?`<div class="cap">${linkify(m.body)}</div>`:""):linkify(m.body||""))+
+        `<div class="t">${hhmm(m.created_at)}</div>`;
+      box.appendChild(d);
+      if(img&&!m.once) PUB.rpc("guest_media",{mid:m.media_id}).then(({data:u})=>{ const ph=d.querySelector(".ph"); if(!ph) return; if(u&&/^data:image\//.test(u)){ const i=new Image(); i.src=u; i.style.maxWidth="100%"; ph.replaceChildren(i); } else ph.textContent="Foto tidak tersedia"; });
+    }
+    if(near) scrollEnd();
+  };
+  clearInterval(gTimer); gTimer=setInterval(pull,5000); await pull();
+}
 
 boot().catch(bootFail);
 
