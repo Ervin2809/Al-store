@@ -219,6 +219,49 @@
 <div class="flash" id="flash" role="status" hidden></div>
 
 <script src="app.js?v=4"></script>
+<!-- Refresh halaman produk: tetap di produk dan stok ikut segar -->
+<script>
+/* Refresh di halaman produk: tetap di produk (tidak mampir ke beranda dulu) dan stok ikut segar.
+   Dijalankan tepat setelah app.js. Semua dibungkus try/catch supaya tidak pernah mengganggu toko. */
+(function(){
+  try{
+    /* 1. katalog segar datang saat halaman produk terbuka -> perbarui paket & stok yang tampil */
+    if(typeof dripApply === "function"){
+      var _da = dripApply;
+      dripApply = function(){
+        var r = _da.apply(this, arguments);
+        try{
+          if(!$("productView").hidden && S.pid){
+            var p = prod();
+            if(p){ if(S.pkg >= p.packages.length) S.pkg = 0; renderPkgs(); updTotal(); }
+          }
+        }catch(_){}
+        return r;
+      };
+    }
+    /* 2. katalog tersimpan di HP sudah dipasang app.js: buka produk dari URL sekarang, jangan tunggu jaringan */
+    var sl = slugFromUrl();
+    if(sl && $("productView").hidden){
+      if(DB.products.some(function(x){ return x.slug === sl; })){
+        var _rf = routeFromUrl, opened = false;
+        routeFromUrl = function(initial){
+          /* app.js memanggil routeFromUrl(true) lagi setelah jaringan selesai; jangan buka ulang (pilihan paket akan ter-reset) */
+          if(initial && opened && !$("productView").hidden) return true;
+          return _rf.apply(this, arguments);
+        };
+        opened = _rf(true) === true;
+      }else if(typeof DRIP !== "undefined" && DRIP.loading){
+        /* kunjungan pertama (belum ada cache): sembunyikan beranda sampai produk dibuka */
+        var hv = $("homeView"), tm = 0;
+        var back = function(){ clearTimeout(tm); hv.style.visibility = ""; };
+        hv.style.visibility = "hidden";
+        tm = setTimeout(back, 10000);
+        DRIP.loading.then(back, back);
+      }
+    }
+  }catch(_){}
+})();
+</script>
 <script>
 (function(){
   var top=document.getElementById("homeTop"), ban=document.querySelector(".banner"), home=document.getElementById("homeView");
