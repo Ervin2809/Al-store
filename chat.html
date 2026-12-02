@@ -123,6 +123,15 @@ input,textarea{font-size:16px}
 .av img{width:100%;height:100%;object-fit:cover;display:block}
 .hc{flex:1;min-width:0;display:flex;align-items:center;gap:10px;cursor:pointer}
 .hc h1{flex:1}
+.hc .ht{flex:1;min-width:0;overflow:hidden}
+#cSub{font-size:12px;line-height:1.2;min-height:15px;margin-top:2px;white-space:nowrap}
+#cSub.on{color:#34d399}#cSub.off{color:#f87171}#cSub.ty{color:#34d399;font-style:italic}
+#cSub.on::before,#cSub.off::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:5px;vertical-align:middle}
+.dots{display:inline-flex;gap:3px;margin-left:4px;vertical-align:middle}
+.dots i{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.35;animation:dtb 1.2s infinite}
+.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes dtb{0%,60%,100%{opacity:.35;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+.m.typb{padding:12px 14px;color:var(--mut,#9aa)}.m.typb .dots{margin:0}
 #cAv .av{width:38px;height:38px;font-size:16px}
 /* link */
 .lk{color:#5ab0ff;text-decoration:underline;word-break:break-all}
@@ -290,7 +299,7 @@ input,textarea{font-size:16px}
 <div class="view" id="vChat">
   <div class="hd">
     <button class="ib" id="bBack">←</button>
-    <div class="hc" id="hInfo" title="Lihat info"><div id="cAv"></div><h1 id="cTitle"></h1></div>
+    <div class="hc" id="hInfo" title="Lihat info"><div id="cAv"></div><div class="ht"><h1 id="cTitle"></h1><div id="cSub"></div></div></div>
     <button class="ib" id="bMute" title="Senyapkan notifikasi">🔔</button>
     <button class="ib" id="bShare" title="Salin link grup">🔗</button>
   </div>
@@ -455,7 +464,7 @@ async function boot(){
   await Promise.all([probeV2(), sb.rpc("join_room",{c:"alstore"})]);
   if(V2) sb.rpc("purge_expired").then(()=>{},()=>{});
   await loadRooms();
-  startRealtime(); scheduleDelivered(); loadReceipts();
+  startRealtime(); presenceStart(); scheduleDelivered(); loadReceipts();
   show("vList"); BOOTED=true;
   if(V5){ $("tabs").style.display="flex"; loadStatuses(); }
   if(g) await handleLink(g);
@@ -588,7 +597,7 @@ async function onIncoming(p){
   if(inRoom){
     const box=$("msgs"), near=box.scrollHeight-box.scrollTop-box.clientHeight<120;
     addMsg(m); if(near||mine) scrollEnd();
-    markRead(m.room_id); if(!mine) scheduleRead(m.room_id);
+    markRead(m.room_id); if(!mine){ scheduleRead(m.room_id); [300,2500].forEach(ms=>setTimeout(()=>{ if(cur&&cur.id===m.room_id) loadReceipts(cur.id); },ms)); }
   }else if(!mine&&m.kind!=="system"){
     UNREAD[m.room_id]=(UNREAD[m.room_id]||0)+1;
   }
@@ -634,7 +643,7 @@ async function openRoom(id){
   }
   list.forEach(m=>{if(m.chat_profiles)setProf(m.user_id,m.chat_profiles); addMsg(m)});
   scrollEnd();
-  markRead(id); updMute(); hideBanner(); scheduleRead(id); loadReceipts(id);
+  markRead(id); updMute(); hideBanner(); scheduleRead(id); loadReceipts(id); typingJoin(id); paintSub();
   if(V3&&cur&&cur.kind==="group"&&ADM[id]) sb.rpc("group_pending",{rid:id}).then(({data})=>{ if(data&&data.length&&cur&&cur.id===id) toast(data.length+" permintaan gabung menunggu · buka Info grup"); });
 }
 function bodyHTML(m){
@@ -658,6 +667,7 @@ function paint(d,m){
 }
 function addMsg(m){
   if($("msgs").querySelector(`[data-mid="${m.id}"]`)) return;
+  { const tb=$("typB"); if(tb) tb.remove(); if(TYP&&m.user_id!==me.id){ TYP=null; clearTimeout(tHide); paintSub(); } }
   MSG[m.id]=m;
   const mine=m.user_id===me.id, d=document.createElement("div");
   d.className="m"+(m.kind==="system"?" sys":mine?" me":""); d.dataset.mid=m.id;
@@ -802,7 +812,7 @@ async function send(){
 }
 $("bSend").onclick=send;
 $("ti").onkeydown=e=>{if(e.key==="Enter")send()};
-$("bBack").onclick=()=>{ if(cur) markRead(cur.id); cur=null; hideBanner(); renderRooms(); show("vList"); };
+$("bBack").onclick=()=>{ typingLeave(); if(cur) markRead(cur.id); cur=null; hideBanner(); renderRooms(); show("vList"); };
 $("bShare").onclick=async()=>{
   const link=location.origin+location.pathname+"?g="+cur.code;
   try{await navigator.clipboard.writeText(link); alert("Link grup disalin:\n"+link);}catch(_){prompt("Salin link grup:",link)}
@@ -1538,6 +1548,52 @@ $("scSend").onclick=async()=>{
   closeSC(); toast("Status terkirim · hilang dalam 24 jam"); setTab("st"); loadStatuses();
 };
 
+/* ---------- status mengetik (titik tiga) + online/offline ---------- */
+let tch=null, tRoom=null, tSent=0, tHide=0, TYP=null, pch=null, pOK=false, ONL=new Set();
+const DOTS='<span class="dots"><i></i><i></i><i></i></span>';
+function paintSub(){
+  const s=$("cSub"); if(!s) return;
+  const none=()=>{ s.className=""; s.textContent=""; };
+  if(!cur||cur.kind==="pub"||!me||me.id==="guest") return none();
+  if(TYP){ s.className="ty"; s.innerHTML=(cur.kind==="dm"?"":esc(TYP)+" ")+"mengetik"+DOTS; return; }
+  if(cur.kind==="dm"&&pOK){ const on=ONL.has(cur.peer); s.className=on?"on":"off"; s.textContent=on?"Online":"Offline"; return; }
+  none();
+}
+function typBubble(on){
+  let b=$("typB");
+  if(!on){ if(b) b.remove(); return; }
+  const box=$("msgs"), near=box.scrollHeight-box.scrollTop-box.clientHeight<140;
+  if(!b){ b=document.createElement("div"); b.id="typB"; b.className="m typb"; b.innerHTML=DOTS; }
+  box.appendChild(b); if(near) scrollEnd();
+}
+function setTyping(name){
+  clearTimeout(tHide);
+  if(!name){ TYP=null; typBubble(false); paintSub(); return; }
+  TYP=name; typBubble(true); paintSub(); tHide=setTimeout(()=>setTyping(null),4500);
+}
+function typingJoin(rid){
+  if(tRoom===rid&&tch) return; typingLeave();
+  if(!me||me.id==="guest"||!rid) return;
+  tRoom=rid;
+  tch=sb.channel("typing:"+rid).on("broadcast",{event:"typing"},({payload})=>{
+    if(!payload||payload.uid===me.id||!cur||cur.id!==rid) return;
+    setTyping(String(payload.name||"Seseorang").slice(0,30));
+  }).subscribe();
+}
+function typingLeave(){ if(tch){ try{ sb.removeChannel(tch); }catch(_){} } tch=null; tRoom=null; if(TYP) setTyping(null); }
+$("ti").addEventListener("input",()=>{
+  if(!tch||!cur||cur.kind==="pub"||!$("ti").value.trim()||Date.now()-tSent<2500) return;
+  tSent=Date.now();
+  Promise.resolve(tch.send({type:"broadcast",event:"typing",payload:{uid:me.id,name:me.username||"Seseorang"}})).catch(()=>{});
+});
+function presenceStart(){
+  if(pch||!me||me.id==="guest") return;
+  pch=sb.channel("alstore-presence",{config:{presence:{key:me.id}}})
+    .on("presence",{event:"sync"},()=>{ ONL=new Set(Object.keys(pch.presenceState())); paintSub(); })
+    .subscribe(st=>{ pOK=st==="SUBSCRIBED"; if(pOK&&!document.hidden) pch.track({t:Date.now()}); paintSub(); });
+}
+document.addEventListener("visibilitychange",()=>{ if(!pch||!pOK) return; if(document.hidden) pch.untrack(); else pch.track({t:Date.now()}); });
+
 /* ================= mode tamu: baca grup resmi, chat hanya dengan admin, tanpa status ================= */
 let GUEST=false, PUB=null, GSB=null, PGR=[], gTimer=0, gBusy=false;
 const LOCK_TXT=$("lockBar").textContent;
@@ -1567,7 +1623,7 @@ async function guestStart(user){
   if(error||!pr) throw new Error("Profil tamu tidak ditemukan");
   sb=GSB; me=pr; setProf(me.id,me); MUTED=null; prefs();
   await probeV2(); V5=false;
-  await loadRooms(); startRealtime(); scheduleDelivered(); loadReceipts();
+  await loadRooms(); startRealtime(); presenceStart(); scheduleDelivered(); loadReceipts();
 }
 async function loadPublic(){ const {data,error}=await PUB.rpc("guest_groups"); if(!error) PGR=data||[]; }
 function renderGuest(){
@@ -1603,7 +1659,7 @@ async function openAdmin(){
   finally{ gBusy=false; }
 }
 async function openPublic(g){
-  cur={id:g.id,kind:"pub",name:g.name};
+  cur={id:g.id,kind:"pub",name:g.name}; typingLeave();
   setTitle(); $("cAv").innerHTML=avHTML(null,g.name||"Grup");
   $("bShare").style.display="none"; $("bMute").style.display="none";
   $("msgs").innerHTML=""; show("vChat");
