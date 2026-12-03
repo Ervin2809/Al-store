@@ -2144,7 +2144,7 @@ function dripApply(j){
   captureBase(); applyMarkup(); applyPlatOverride(); refreshAll();
   return list;
 }
-function dripLoad(){
+function dripLoad(fresh){
   if(!DRIP.url) return Promise.resolve(false);
   if(DRIP.loading) return DRIP.loading;
   /* katalog tersimpan di HP ditampilkan dulu (instan), lalu diperbarui dari Worker di belakang layar */
@@ -2154,12 +2154,14 @@ function dripLoad(){
       if(c && c.j && Array.isArray(c.j.products) && Date.now() - c.t < 7 * 864e5){ dripApply(c.j); DRIP.pending = false; renderGrid(); }
     }catch(_){}
   }
-  DRIP.loading = fetch(DRIP.url + "/catalog").then(r => r.json().then(j => ({ok: r.ok, j}))).then(({ok, j}) => {
+  DRIP.loading = fetch(DRIP.url + "/catalog", fresh === true ? {cache: "no-store"} : undefined).then(r => r.json().then(j => ({ok: r.ok, j}))).then(({ok, j}) => {
     if(!ok || !Array.isArray(j.products)) throw new Error("catalog");
     const list = dripApply(j);
     try{ localStorage.setItem(DRIP_CK, JSON.stringify({t: Date.now(), j})); }catch(_){}
     /* ada produk yang fotonya belum terisi di Worker -> coba lagi diam-diam, tanpa perlu muat ulang halaman */
-    if(list.some(p => !p.img) && dripRetry < 5){ dripRetry++; setTimeout(dripLoad, 3000 + dripRetry * 2000); } else dripRetry = 0;
+    /* Worker mengisi foto bertahap (maks 40 produk per putaran), produk urutan belakang (W/X/Z) baru kebagian di putaran akhir.
+       Ulangi tanpa cache browser (Worker kasih max-age 15 dtk) sampai semua foto terisi. */
+    if(list.some(p => !p.img) && dripRetry < 15){ dripRetry++; setTimeout(() => dripLoad(true), 5500); } else dripRetry = 0;
     return true;
   }).catch(() => { if(!DB.products.length){ DRIP.failed = true; renderGrid(); } return false; }).finally(() => { DRIP.loading = null; DRIP.pending = false; });
   return DRIP.loading;
