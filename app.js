@@ -1380,6 +1380,7 @@ function oqStart(id){
 /* ---------- Pesanan produk Drip: dibuat & diproses di server (Edge Function "checkout").
    Harga dicek ulang dari katalog, pembayaran QRIS Mutasiku / saldo, lalu key ASLI dibeli dari Drip. ---------- */
 const DO = {busy: {}, err: {}, timer: 0};
+const saldoReload = () => isAdmin() ? dripBalLoad(true) : ppLoadMine();   /* admin bayar dari saldo Drip */
 async function coCall(body){
   const s = await ppSession();
   const tok = s ? s.session.access_token : CONFIG.supabaseKey;
@@ -1404,7 +1405,7 @@ async function doCreate(id){
   try{
     const j = await coCall({action: "create", sku: o.sku, qty: o.qty, method: o.method, ref: o.ref, expect: o.total, buyer: o.buyer || ""});
     const o2 = doApply(id, j.order);
-    if(o.method === "Saldo") ppLoadMine();
+    if(o.method === "Saldo") saldoReload();
     if(o2 && o2.status === "done"){ clearGuestLock(); flash("Pembelian berhasil. Key sudah siap."); }
   }catch(e){
     DO.err[id] = (e && e.message) || "Gagal membuat pesanan.";
@@ -1419,8 +1420,8 @@ async function doCheck(id, manual){
   try{
     const before = JSON.stringify([o.status, o.sv]);
     const o2 = doApply(id, (await coCall({action: "status", id: o.srv.id, token: o.srv.token})).order);
-    if(o2 && o2.status === "done"){ clearGuestLock(); if(o2.method === "Saldo") ppLoadMine(); flash("Key sudah siap."); }
-    if(o2 && o2.status === "fail" && o2.method === "Saldo") ppLoadMine();
+    if(o2 && o2.status === "done"){ clearGuestLock(); if(o2.method === "Saldo") saldoReload(); flash("Key sudah siap."); }
+    if(o2 && o2.status === "fail" && o2.method === "Saldo") saldoReload();
     if(o2 && JSON.stringify([o2.status, o2.sv]) !== before){ DO.busy[id] = 0; doRerender(id); return; }
     if(manual) flash(o2 && o2.sv && o2.sv.paid ? "Pembayaran diterima, key sedang diambil." : "Belum ada pembayaran masuk.");
   }catch(e){ if(manual) flash((e && e.message) || "Gagal cek status."); }
@@ -1941,9 +1942,9 @@ async function cloudSignIn(idToken){
   if(!cloudOn() || !idToken) return; const sb = await cloudClient(); if(!sb) return;
   const {error} = await sb.auth.signInWithIdToken({provider: "google", token: idToken});
   if(error) console.warn("Supabase login:", error.message);
-  else { cloudPull(true); try{ PPX.t = 0; PPX.loaded = false; }catch(_){} ppLoadMine(); }
+  else { cloudPull(true); try{ PPX.t = 0; PPX.loaded = false; }catch(_){} ppLoadMine(); try{ if(isAdmin()) dripCostLoad(); }catch(_){} }
 }
-async function cloudSignOut(){ try{ ppReset(); }catch(_){} if(!CLOUD.sb) return; try{ await CLOUD.sb.auth.signOut(); }catch(_){} }
+async function cloudSignOut(){ try{ ppReset(); }catch(_){} try{ dripCostReset(); }catch(_){} if(!CLOUD.sb) return; try{ await CLOUD.sb.auth.signOut(); }catch(_){} }
 if(cloudOn()){
   cloudPull(true).then(cloudSubscribe);
   ppLoadMine();
@@ -2248,9 +2249,32 @@ function dripApply(j){
   const list = normDB({products: j.products.map(dripMap)}).products;
   if(!list.length) throw new Error("kosong");
   DB.products = list; DRIP.failed = false;
-  captureBase(); applyMarkup(); applyPlatOverride(); refreshAll();
+  captureBase(); applyMarkup(); applyAdminCost(); applyPlatOverride(); refreshAll();
+  if(isAdmin() && !(DCOST && DCOST.map)) dripCostLoad();
   return list;
 }
+/* Akun admin: harga produk Drip = harga modal (item.cost dari /admin/catalog), dibayar dari saldo Drip.
+   Server checkout memakai harga yang sama untuk admin, jadi angka di layar = angka yang dipotong. */
+var DCOST = {map: null, busy: false};
+function applyAdminCost(){
+  const on = isAdmin() && DCOST && DCOST.map;
+  DB.products.forEach(p => { if(!p.drip) return; p.packages.forEach((k, i) => { const c = on ? DCOST.map[k[2]] : null; k[1] = c != null ? c : (p.base && p.base[i] != null ? p.base[i] : k[1]); }); });
+}
+async function dripCostLoad(){
+  if(!DCOST) DCOST = {map: null, busy: false};
+  if(!DRIP.url || !isAdmin() || DCOST.busy) return;
+  DCOST.busy = true;
+  try{
+    const s = await ppSession(); if(!s) return;
+    const r = await fetch(DRIP.url + "/admin/catalog", {method: "POST", headers: {"Content-Type": "application/json", Authorization: "Bearer " + s.session.access_token}, body: "{}"});
+    const j = await r.json().catch(() => ({}));
+    if(!r.ok || !Array.isArray(j.products)) return;
+    const m = {}; j.products.forEach(p => (p.items || []).forEach(i => { const c = Math.ceil(+i.cost); if(c > 0) m[i.sku] = c; }));
+    DCOST.map = m; applyAdminCost(); refreshAll();
+  }catch(_){}
+  finally{ DCOST.busy = false; }
+}
+function dripCostReset(){ DCOST.map = null; applyAdminCost(); try{ refreshAll(); }catch(_){} }
 function dripLoad(fresh){
   if(!DRIP.url) return Promise.resolve(false);
   if(DRIP.loading) return DRIP.loading;
@@ -2379,7 +2403,7 @@ refreshAll();
     if(!routeFromUrl(true)) _notFound();
     dripLoad();
   }
-  try{ syncPpobMenu(); if(isAdmin()) dripBalLoad(true); }catch(_){}
+  try{ syncPpobMenu(); if(isAdmin()){ dripBalLoad(true); dripCostLoad(); } }catch(_){}
 }
 /* ================= INTRO ASLI (ai-store-intro-v4) DI LOGO + TULISAN HEADER =================
    Kode & aset dari file intro: pecahan kristal, urutan waktu, cahaya putih (mask), bintang kilau, robot.
