@@ -6,7 +6,7 @@ const CONFIG = {
   supabaseUrl: "https://oktbpyuyveqegukfeydy.supabase.co",       // isi: Project URL dari Supabase (https://xxxx.supabase.co)
   supabaseKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9rdGJweXV5dmVxZWd1a2ZleWR5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NzcwMDIsImV4cCI6MjExMTM1MzAwMn0.Z4OxloR_WEwTWBUSd9J4nyHMRCVjvql028xGHlWWaU4",       // isi: anon / publishable key dari Supabase (BUKAN service_role)
   dripUrl: "https://dripervin.al-store.biz.id",   // Worker katalog Drip
-  dripBuy: false,   // ubah ke true HANYA setelah pembelian key dari Drip (pengiriman key asli) sudah dipasang
+  dripBuy: true,   // pembelian produk Drip: key asli dibeli server (Edge Function "checkout") dari Drip Client
   keyPrefix: "",   // opsional: 4 huruf awal key, mis. "rezz" -> rezz-xxxx-xxxx. Kosong = acak semua
   googleClientId: "819412954986-q3fp052r1ts6i23f2imt2rt1ggggqt8m.apps.googleusercontent.com",           // isi Client ID dari Google Cloud Console (xxxx.apps.googleusercontent.com) agar tombol Google aktif
   brandA: "Al", brandB: "STORE",
@@ -748,7 +748,9 @@ $("buy").onclick = () => {
     if(!USER && S.pay === "Saldo") S.pay = "QRIS";
     const oid = saveOrder(p, pk, S.qty, total, S.pay);
     if(!USER) lsSet("alstore_active", oid);
-    const list = lsGet("alstore_orders", []); if(list[0] && list[0].id === oid){ list[0].buyer = name; list[0].phone = phone; lsSet("alstore_orders", list); }
+    const list = lsGet("alstore_orders", []); if(list[0] && list[0].id === oid){ list[0].buyer = name; list[0].phone = phone;
+      if(p.drip){ list[0].drip = 1; list[0].sku = pk[2]; list[0].ref = (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16))); }   /* produk Drip: key asli dibeli server */
+      lsSet("alstore_orders", list); }
     closeAll(); showPage("order", "a", oid);
   };
 };
@@ -1048,7 +1050,7 @@ function guestLock(){
   const id = lsGet("alstore_active", ""); if(!id) return "";
   const l = lsGet("alstore_orders", []), o = l.find(x => x.id === id);
   if(!o){ clearGuestLock(); return ""; }
-  if(o.status === "pending" && Date.now() > o.ts + PAY_MIN * 60000){ o.status = "fail"; lsSet("alstore_orders", l); }
+  if(o.status === "pending" && !o.drip && Date.now() > o.ts + PAY_MIN * 60000){ o.status = "fail"; lsSet("alstore_orders", l); }   /* pesanan Drip: status ditentukan server */
   if(o.status === "fail"){ clearGuestLock(); return ""; }
   return id;
 }
@@ -1375,11 +1377,113 @@ function oqStart(id){
   qrFill("ordQr", o.pay.qr_string, o.pay.qr_image);
   let n = 0; OQ.timer = setInterval(() => { if(PG.name !== "order" || PG.oid !== id || !$("ordQr")){ oqStop(); return; } if(++n % 2 === 0 && !document.hidden) oqCheck(id, false); }, 2500);
 }
+/* ---------- Pesanan produk Drip: dibuat & diproses di server (Edge Function "checkout").
+   Harga dicek ulang dari katalog, pembayaran QRIS Mutasiku / saldo, lalu key ASLI dibeli dari Drip. ---------- */
+const DO = {busy: {}, err: {}, timer: 0};
+async function coCall(body){
+  const s = await ppSession();
+  const tok = s ? s.session.access_token : CONFIG.supabaseKey;
+  const r = await fetch(CONFIG.supabaseUrl + "/functions/v1/checkout", {method: "POST", headers: {"Content-Type": "application/json", apikey: CONFIG.supabaseKey, Authorization: "Bearer " + tok}, body: JSON.stringify(body)});
+  let j = {}; try{ j = await r.json(); }catch(_){}
+  if(!r.ok){ const e = new Error(j.error || "Gagal memproses. Coba lagi."); e.status = r.status; throw e; }
+  return j;
+}
+function doApply(id, v){
+  const l = lsGet("alstore_orders", []), o = l.find(x => x.id === id); if(!o || !v) return null;
+  o.srv = {id: v.id, token: v.token};
+  o.sv = {paid: !!v.paid, qr_image: v.qr_image || "", checkout_url: v.checkout_url || "", exp: v.expires ? Date.parse(v.expires) || 0 : 0, waitBalance: !!v.waitBalance, needAdmin: !!v.needAdmin, refunded: !!v.refunded};
+  if(v.status === "done"){ o.status = "done"; o.keys = (v.keys || []).filter(k => typeof k === "string" && k); o.key = o.keys[0] || ""; }
+  else if(v.status === "fail") o.status = "fail";
+  lsSet("alstore_orders", l); return o;
+}
+const doRerender = id => { if(PG.name === "order" && PG.oid === id) renderPage(); };
+async function doCreate(id){
+  const o = lsGet("alstore_orders", []).find(x => x.id === id);
+  if(!o || o.srv || o.status !== "pending" || DO.busy[id]) return;
+  DO.busy[id] = 1; DO.err[id] = "";
+  try{
+    const j = await coCall({action: "create", sku: o.sku, qty: o.qty, method: o.method, ref: o.ref, expect: o.total, buyer: o.buyer || ""});
+    const o2 = doApply(id, j.order);
+    if(o.method === "Saldo") ppLoadMine();
+    if(o2 && o2.status === "done"){ clearGuestLock(); flash("Pembelian berhasil. Key sudah siap."); }
+  }catch(e){
+    DO.err[id] = (e && e.message) || "Gagal membuat pesanan.";
+    /* error pasti (input/harga/stok/saldo): pesanan ditutup. Error jaringan: boleh dicoba lagi dengan ref yang sama (aman, tidak dobel). */
+    if(e && [400, 401, 402, 404, 409].includes(e.status)){ const l = lsGet("alstore_orders", []), x = l.find(y => y.id === id); if(x){ x.status = "fail"; x.err = DO.err[id]; lsSet("alstore_orders", l); } clearGuestLock(); }
+  }
+  DO.busy[id] = 0; doRerender(id);
+}
+async function doCheck(id, manual){
+  const o = lsGet("alstore_orders", []).find(x => x.id === id); if(!o || !o.srv || o.status !== "pending" || DO.busy[id]) return;
+  DO.busy[id] = 1;
+  try{
+    const before = JSON.stringify([o.status, o.sv]);
+    const o2 = doApply(id, (await coCall({action: "status", id: o.srv.id, token: o.srv.token})).order);
+    if(o2 && o2.status === "done"){ clearGuestLock(); if(o2.method === "Saldo") ppLoadMine(); flash("Key sudah siap."); }
+    if(o2 && o2.status === "fail" && o2.method === "Saldo") ppLoadMine();
+    if(o2 && JSON.stringify([o2.status, o2.sv]) !== before){ DO.busy[id] = 0; doRerender(id); return; }
+    if(manual) flash(o2 && o2.sv && o2.sv.paid ? "Pembayaran diterima, key sedang diambil." : "Belum ada pembayaran masuk.");
+  }catch(e){ if(manual) flash((e && e.message) || "Gagal cek status."); }
+  DO.busy[id] = 0;
+}
+async function doCancel(id){
+  const o = lsGet("alstore_orders", []).find(x => x.id === id); if(!o) return;
+  if(!o.srv){ setOrderStatus(id, "fail"); clearGuestLock(); doRerender(id); return; }
+  try{ doApply(id, (await coCall({action: "cancel", id: o.srv.id, token: o.srv.token})).order); clearGuestLock(); }
+  catch(e){ flash((e && e.message) || "Pesanan tidak bisa dibatalkan."); await doCheck(id, false); }
+  doRerender(id);
+}
+function doStop(){ clearInterval(DO.timer); DO.timer = 0; }
+function doStart(id){
+  doStop();
+  DO.timer = setInterval(() => { if(PG.name !== "order" || PG.oid !== id){ doStop(); return; } if(!document.hidden) doCheck(id, false); }, 4000);
+}
+function renderDripPending(body, o){
+  const sv = o.sv || {}, err = DO.err[o.id], cd = (d, t) => `<p class="mut" style="margin-top:4px">${t} <b id="payCd">--:--</b></p>`;
+  $("pgTitle").textContent = "Pembayaran";
+  let h = stepper("pending"), card;
+  if(!o.srv){
+    card = `<div class="pgcard" style="text-align:center">${err ? `<p class="err">${esc(err)}</p>` : `<div class="pgspin" style="position:static;margin:8px auto"></div><p class="mut" style="margin-top:8px">${o.method === "Saldo" ? "Memproses pembelian…" : "Membuat QRIS…"}</p>`}</div>
+      ${orderCard(o)}
+      ${err ? `<button type="button" class="cta" data-act="doretry" style="width:100%;margin-top:12px">Coba lagi</button>` : ""}
+      <button type="button" class="ghost out" data-act="cancel" style="margin-top:8px">Batalkan pesanan</button>`;
+  } else if(!sv.paid && o.method === "QRIS"){
+    card = `<div class="pgcard" style="text-align:center"><small>Scan QRIS untuk membayar</small>
+      <div class="qrbox" id="ordQr" style="min-height:220px"><p class="mut">Memuat QR…</p></div>
+      <div class="big" style="margin-top:10px">${rp(o.total)}</div>
+      ${cd(sv.exp, "Bayar sebelum")}
+      <p class="mut">Menunggu pembayaran…</p>
+      ${sv.checkout_url ? `<a class="ghost" style="display:block;text-decoration:none;margin-top:8px;text-align:center" target="_blank" rel="noopener" href="${esc(sv.checkout_url)}">Buka halaman bayar</a>` : ""}</div>
+      ${orderCard(o)}
+      <button type="button" class="cta" data-act="pay" style="width:100%;margin-top:12px">Cek status pembayaran</button>
+      <button type="button" class="ghost out" data-act="cancel" style="margin-top:8px">Batalkan pesanan</button>`;
+  } else if(sv.needAdmin){
+    card = `<div class="pgcard" style="text-align:center"><h2 class="pgh">Pembayaran diterima</h2><p class="mut">Key belum bisa diambil otomatis dan perlu dicek admin. Kirim ID pesanan ini ke admin.</p><a class="cta" style="text-decoration:none;display:block;margin-top:10px" href="${CHAT_URL}">Hubungi admin</a></div>${orderCard(o)}`;
+  } else {
+    card = `<div class="pgcard" style="text-align:center"><div class="pgspin" style="position:static;margin:8px auto"></div><h2 class="pgh" style="margin-top:8px">Pembayaran diterima</h2>
+      <p class="mut">${sv.waitBalance ? "Stok key sedang diisi ulang. Key dikirim otomatis begitu tersedia. Halaman ini boleh ditutup, cek lagi lewat Riwayat Pesanan." : "Mengambil key dari server…"}</p></div>${orderCard(o)}
+      <button type="button" class="ghost" data-act="pay" style="margin-top:12px">Cek status</button>`;
+  }
+  body.innerHTML = h + card;
+  if(!o.srv && !err) doCreate(o.id);
+  if(o.srv){
+    doStart(o.id);
+    if(!sv.paid && o.method === "QRIS"){
+      qrFill("ordQr", "", sv.qr_image);
+      const exp = sv.exp || (o.ts + 10 * 60000);
+      const tick = () => { const el = $("payCd"); if(!el){ clearInterval(cdTimer); return; }
+        const left = Math.max(0, exp - Date.now()); el.textContent = String(Math.floor(left / 60000)).padStart(2, "0") + ":" + String(Math.floor(left % 60000 / 1000)).padStart(2, "0");
+        if(left <= 0){ clearInterval(cdTimer); setTimeout(() => doCheck(o.id, false), 3000); } };
+      tick(); cdTimer = setInterval(tick, 1000);
+    }
+  }
+}
 let orderTick = 0;
 function renderOrderPage(body){
-  clearInterval(cdTimer);
+  clearInterval(cdTimer); doStop();
   const all = lsGet("alstore_orders", []), o = all.find(x => x.id === PG.oid) || all[0];
   if(!o){ body.innerHTML = `<p class="empty" style="text-align:center">Pesanan tidak ditemukan.</p>`; return; }
+  if(o.drip && o.status === "pending"){ renderDripPending(body, o); return; }
   const deadline = (o.pay && o.pay.exp) ? Math.min(o.ts + PAY_MIN * 60000, o.pay.exp) : o.ts + PAY_MIN * 60000; // QRIS Mutasiku berlaku ±10 menit
   if(o.status === "pending" && Date.now() > deadline){ o.status = "fail"; lsSet("alstore_orders", all); }
   $("pgTitle").textContent = o.status === "done" ? "Pembayaran Sukses" : "Pembayaran";
@@ -1405,14 +1509,14 @@ function renderOrderPage(body){
       ${OQ.err && !q ? `<button type="button" class="cta" data-act="oqretry" style="width:100%;margin-top:12px">Coba buat QRIS lagi</button>` : `<button type="button" class="cta" data-act="pay" style="width:100%;margin-top:12px">Cek status pembayaran</button>`}
       <button type="button" class="ghost out" data-act="cancel" style="margin-top:8px">Batalkan pesanan</button>`;
   } else if(o.status === "done"){
-    h += `<div class="pgcard" style="text-align:center"><div style="font-size:44px;line-height:1;color:var(--ok)">✓</div><h2 class="pgh" style="margin-top:8px">Pembayaran sukses</h2><p class="mut">Pesananmu sedang diproses admin.</p></div>
+    h += `<div class="pgcard" style="text-align:center"><div style="font-size:44px;line-height:1;color:var(--ok)">✓</div><h2 class="pgh" style="margin-top:8px">Pembayaran sukses</h2><p class="mut">${o.drip ? "Key kamu sudah siap. Salin dan simpan baik-baik." : "Pesananmu sedang diproses admin."}</p></div>
       ${orderCard(Object.assign({}, o, {__opt: {reveal: true, drop: true}}))}
       ${reviewBox(o)}
       <button type="button" class="cta" data-act="guide" style="margin-top:14px;background:#22c55e;color:#04210f">Panduan Pasang</button>
       <button type="button" class="ghost" data-act="hist" style="margin-top:8px">Lihat Riwayat Pesanan</button>
       <button type="button" class="ghost" data-act="home" style="margin-top:8px">Kembali ke Beranda</button>`;
   } else {
-    h += `<div class="pgcard" style="text-align:center"><h2 class="pgh">Pesanan dibatalkan / kedaluwarsa</h2><p class="mut">Silakan buat pesanan baru.</p></div>${orderCard(o)}
+    h += `<div class="pgcard" style="text-align:center"><h2 class="pgh">Pesanan dibatalkan / kedaluwarsa</h2><p class="mut">${o.err ? esc(o.err) + " " : ""}${o.sv && o.sv.refunded ? "Saldo sudah dikembalikan. " : ""}Silakan buat pesanan baru.</p></div>${orderCard(o)}
       <button type="button" class="ghost" data-act="home" style="margin-top:12px">Kembali ke Beranda</button>`;
   }
   body.innerHTML = h;
@@ -2032,7 +2136,7 @@ function startProc(id){
   };
   cdTimer = setTimeout(run, 1100);
 }
-function setOrderStatus(id, st){ const l = lsGet("alstore_orders", []), o = l.find(x => x.id === id); if(o){ o.status = st; if(st === "done" && !keysOf(o).length){ o.keys = Array.from({length: Math.min(10, Math.max(1, +o.qty || 1))}, genKey); o.key = o.keys[0]; } lsSet("alstore_orders", l); } }
+function setOrderStatus(id, st){ const l = lsGet("alstore_orders", []), o = l.find(x => x.id === id); if(o){ o.status = st; if(st === "done" && !o.drip && !keysOf(o).length){ o.keys = Array.from({length: Math.min(10, Math.max(1, +o.qty || 1))}, genKey); o.key = o.keys[0]; } lsSet("alstore_orders", l); } }
 const maskKey = k => String(k).slice(0, 4) + "•".repeat(Math.max(8, String(k).length - 4));
 function keyBox(k, o){
   o = o || {}; const hid = !o.reveal;
@@ -2080,10 +2184,12 @@ $("pgBody").addEventListener("click", e => {
   else if(a === "dlf"){ const u = b.dataset.u; if(/^https?:\/\//i.test(u)) window.open(u, "_blank", "noopener"); else flash("Link unduhan belum diisi admin."); }
   else if(a === "video"){ const u = b.dataset.u; if(/^https?:\/\//i.test(u)) window.open(u, "_blank", "noopener"); else flash("Link video belum tersedia."); }
   else if(a === "eye"){ const c = b.parentNode.querySelector("code"); if(c){ const hid = c.dataset.hid === "1"; c.textContent = hid ? c.dataset.full : maskKey(c.dataset.full); c.dataset.hid = hid ? "0" : "1"; b.innerHTML = hid ? IC.xeyeoff : IC.xeye; } }
-  else if(a === "pay"){ oqCheck(PG.oid, true); }
+  else if(a === "pay"){ const od = lsGet("alstore_orders", []).find(x => x.id === PG.oid); if(od && od.drip) doCheck(PG.oid, true); else oqCheck(PG.oid, true); }
   else if(a === "oqretry"){ OQ.err = ""; renderPage(); }
+  else if(a === "doretry"){ DO.err[PG.oid] = ""; renderPage(); }
   else if(a === "cancel"){
     const o0 = lsGet("alstore_orders", []).find(x => x.id === PG.oid);
+    if(o0 && o0.drip){ doCancel(PG.oid); return; }
     if(o0 && o0.pay){ agpCall({action: "cancel", id: o0.pay.id}).catch(() => {}); }
     oqStop(); setOrderStatus(PG.oid, "fail"); clearGuestLock(); renderPage();
   }
