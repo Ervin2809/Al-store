@@ -123,3 +123,43 @@ export async function findPayment(env, order) {
   }
   return null;
 }
+
+// ---- Mode transfer manual (dari exchange / dompet tanpa Solana Pay): tanpa referensi ----
+// Dicocokkan lewat jumlah lamports yang UNIK per order (dijamin index unik di DB untuk order pending).
+// Syarat ketat: transaksi finalized, tidak error, saldo merchant naik TEPAT sebesar jumlah terkunci (bukan >=, supaya
+// pembayaran order lain yang lebih besar tidak salah dikreditkan), merchant bukan penanda tangan, dan waktu blok di dalam masa kuotasi.
+// Satu transaksi hanya bisa melunasi satu order (unique tx_signature di DB, dicek di status.js).
+const TX_CACHE = new Map();            // signature -> hasil parse (transaksi finalized tidak berubah)
+let SIG_CACHE = { t: 0, v: [] };      // daftar signature merchant, di-cache beberapa detik agar polling tidak membanjiri RPC
+export async function findPaymentByAmount(env, order) {
+  const merchant = merchantOf(env), need = Number(order.solana_lamports);
+  if (!Number.isFinite(need) || need <= 0 || !order.solana_expires_at) return null;
+  const expMs = Date.parse(order.solana_expires_at);
+  const startMs = expMs - QUOTE_MINUTES * 60000 - 30000, endMs = expMs + GRACE_MINUTES * 60000;
+  if (Date.now() - SIG_CACHE.t > 4000) {
+    const v = await rpc(env, "getSignaturesForAddress", [merchant, { limit: 40, commitment: "finalized" }]);
+    SIG_CACHE = { t: Date.now(), v: Array.isArray(v) ? v : [] };
+  }
+  for (const s of SIG_CACHE.v) {
+    if (s.err) continue;
+    if (s.blockTime && (s.blockTime * 1000 < startMs || s.blockTime * 1000 > endMs)) continue;
+    let r = TX_CACHE.get(s.signature);
+    if (!r) {
+      const tx = await rpc(env, "getTransaction", [s.signature, { encoding: "jsonParsed", commitment: "finalized", maxSupportedTransactionVersion: 0 }]);
+      if (!tx || !tx.meta) continue;   // belum tersedia: coba lagi di polling berikutnya
+      const keys = (tx.transaction && tx.transaction.message && tx.transaction.message.accountKeys) || [];
+      const pub = k => (typeof k === "string" ? k : k.pubkey);
+      const mi = keys.findIndex(k => pub(k) === merchant);
+      r = { ok: false, delta: 0, bt: tx.blockTime ? tx.blockTime * 1000 : 0 };
+      if (tx.meta.err === null && mi >= 0 && !(typeof keys[mi] === "object" && keys[mi].signer)) {
+        r.ok = true; r.delta = Number(tx.meta.postBalances[mi]) - Number(tx.meta.preBalances[mi]);
+      }
+      if (TX_CACHE.size > 500) TX_CACHE.clear();
+      TX_CACHE.set(s.signature, r);
+    }
+    if (!r.ok || r.delta !== need) continue;
+    if (r.bt && (r.bt < startMs || r.bt > endMs)) continue;
+    return { signature: s.signature, delta: r.delta };
+  }
+  return null;
+}
