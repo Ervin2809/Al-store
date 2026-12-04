@@ -1,8 +1,9 @@
 // POST /api/solana/status  {id, token}
-// Verifikasi on-chain (getSignaturesForAddress + getTransaction). Hanya jika transaksi FINALIZED, tidak error,
-// memuat referensi order, dan saldo wallet merchant naik >= jumlah terkunci, paid_at + tx_signature ditulis.
-// Pengiriman key dilakukan Edge Function checkout (deliver) begitu paid_at terisi.
-import { json, loadOwnedOrder, findPayment, sbPatch, sbRpc, GRACE_MINUTES } from "../../_lib/solana.js";
+// Verifikasi on-chain. Hanya jika transaksi FINALIZED, tidak error, dan:
+//  (a) memuat referensi order (Solana Pay) dan saldo wallet merchant naik >= jumlah terkunci, ATAU
+//  (b) transfer manual: saldo merchant naik TEPAT sebesar jumlah unik order dalam masa kuotasi.
+// paid_at + tx_signature ditulis. Pengiriman key dilakukan Edge Function checkout (deliver) begitu paid_at terisi.
+import { json, loadOwnedOrder, findPayment, findPaymentByAmount, sbPatch, sbRpc, GRACE_MINUTES } from "../../_lib/solana.js";
 
 export async function onRequestPost({ request, env }) {
   try {
@@ -14,7 +15,10 @@ export async function onRequestPost({ request, env }) {
     if (!o.solana_reference) return json({ status: "pending", quoted: false });
 
     let hit = null;
-    try { hit = await findPayment(env, o); }
+    try {
+      hit = await findPayment(env, o);
+      if (!hit) hit = await findPaymentByAmount(env, o);
+    }
     catch (e) { console.error("solana/status rpc", e && e.message); return json({ status: "pending", rpc_error: true }); }   // RPC gagal != kedaluwarsa
 
     if (hit) {
