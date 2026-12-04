@@ -817,11 +817,11 @@ async function ppCall(body){
   return j;
 }
 function ppErr(e){ return e && (e.status === 401 || e.message === "LOGIN") ? "Order PPOB butuh login Google. Keluar lalu masuk lagi pakai Google." : (e && e.message) || "Gagal memproses. Coba lagi."; }
-/* ---------- AutoGoPay (QRIS asli) lewat Edge Function "autogopay" ---------- */
+/* ---------- QRIS asli lewat Mutasiku (Edge Function Supabase "pay") ---------- */
 async function agpCall(body){
   const s = await ppSession();
   const tok = s ? s.session.access_token : CONFIG.supabaseKey;
-  const r = await fetch("https://autogopay.vinzprostore.workers.dev/", {method: "POST", headers: {"Content-Type": "application/json", apikey: CONFIG.supabaseKey, Authorization: "Bearer " + tok}, body: JSON.stringify(body)});
+  const r = await fetch("https://oktbpyuyveqegukfeydy.supabase.co/functions/v1/pay", {method: "POST", headers: {"Content-Type": "application/json", apikey: CONFIG.supabaseKey, Authorization: "Bearer " + tok}, body: JSON.stringify(body)});
   let j = {}; try{ j = await r.json(); }catch(_){}
   if(!r.ok){ const e = new Error(j.error || "Gagal memproses. Coba lagi."); e.status = r.status; throw e; }
   return j;
@@ -836,7 +836,8 @@ function qrLib(){
 function qrSvg(str){
   try{ const q = window.qrcode(0, "M"); q.addData(String(str)); q.make(); return q.createSvgTag({cellSize: 6, margin: 3, scalable: true}); }catch(_){ return ""; }
 }
-function qrFill(id, str){
+function qrFill(id, str, img){
+  if(img){ const el = $(id); if(el) el.innerHTML = `<img src="${esc(img)}" alt="Scan QRIS" width="220" height="220" style="display:block;margin:0 auto;width:220px;height:220px;max-width:100%;background:#fff;border-radius:8px;image-rendering:pixelated" onerror="this.outerHTML='<p class=&quot;mut&quot;>QR gagal dimuat. Pakai tombol &quot;Buka halaman bayar&quot;.</p>'">`; return; }
   qrLib().then(() => { const el = $(id); if(el) el.innerHTML = qrSvg(str) || '<p class="mut">QR gagal dibuat. Pakai tombol "Buka halaman bayar".</p>'; }).catch(() => { const el = $(id); if(el) el.innerHTML = '<p class="mut">QR gagal dimuat. Pakai tombol "Buka halaman bayar".</p>'; });
 }
 function ppSaldoText(){ return PPX.saldo != null ? rp(PPX.saldo) : (PPX.loaded ? "—" : "Memuat…"); }
@@ -1095,7 +1096,7 @@ async function depCheck(manual){
 }
 function depStartPoll(){
   depStopPoll(); const c = DEP.cur; if(!c) return;
-  qrFill("depQr", c.qr_string);
+  qrFill("depQr", c.qr_string, c.qr_image);
   const exp = c.expiry_ts || (Date.now() + 15 * 60000);
   const tick = () => { const el = $("depCd"); if(!el){ depStopPoll(); return; }
     const left = Math.max(0, exp - Date.now()); el.textContent = String(Math.floor(left / 60000)).padStart(2, "0") + ":" + String(Math.floor(left % 60000 / 1000)).padStart(2, "0");
@@ -1112,7 +1113,7 @@ async function depCreate(){
   const btn = document.querySelector('[data-act="deposit"]'); if(btn) btn.disabled = true;
   try{
     const j = await agpCall({action: "create_deposit", amount: v});
-    DEP.cur = {id: j.id, amount: j.amount, qr_string: j.qr_string, checkout_url: j.checkout_url || "", expiry_ts: j.expiry_time ? Date.parse(String(j.expiry_time).replace(" ", "T") + "+07:00") || 0 : 0};
+    DEP.cur = {id: j.id, amount: j.amount, qr_string: j.qr_string, qr_image: j.qr_image || "", checkout_url: j.checkout_url || "", expiry_ts: j.expiry_time ? Date.parse(String(j.expiry_time).replace(" ", "T") + "+07:00") || 0 : 0};
     if(PG.name === "deposit") renderPage();
   }catch(e){ const x = $("depErr"); if(x) x.textContent = ppErr(e); if(btn) btn.disabled = false; }
   DEP.busy = false;
@@ -1343,7 +1344,7 @@ function stepper(st){
   const steps = [["Pesan", "ok"], [st === "done" ? "Dibayar" : st === "fail" ? "Gagal" : "Menunggu", st === "pending" ? "on" : st === "fail" ? "bad" : "ok"], ["Sukses", st === "done" ? "ok" : "off"]];
   return `<div class="stp">${steps.map(([l, c], k) => `<div class="stp-i ${c}"><i>${c === "ok" ? "✓" : c === "bad" ? "✕" : k + 1}</i><span>${l}</span></div>`).join('<b class="stp-l"></b>')}</div>`;
 }
-/* ---------- QRIS pesanan asli (AutoGoPay) ---------- */
+/* ---------- QRIS pesanan asli (Mutasiku) ---------- */
 const OQ = {busy: false, err: "", timer: 0};
 function oqStop(){ clearInterval(OQ.timer); OQ.timer = 0; }
 async function oqCreate(id){
@@ -1353,7 +1354,7 @@ async function oqCreate(id){
   try{
     const j = await agpCall({action: "create_order_qris", ref: o.id, amount: o.total});
     const l2 = lsGet("alstore_orders", []), o2 = l2.find(x => x.id === id);
-    if(o2){ o2.pay = {id: j.id, qr_string: j.qr_string, checkout_url: j.checkout_url || ""}; lsSet("alstore_orders", l2); }
+    if(o2){ o2.pay = {id: j.id, qr_string: j.qr_string, qr_image: j.qr_image || "", checkout_url: j.checkout_url || "", exp: j.expiry_time ? Date.parse(String(j.expiry_time).replace(" ", "T") + "+07:00") || 0 : 0}; lsSet("alstore_orders", l2); }
   }catch(e){ OQ.err = (e && e.message) || "Gagal membuat QRIS."; }
   OQ.busy = false;
   if(PG.name === "order" && PG.oid === id) renderPage();
@@ -1371,7 +1372,7 @@ function oqStart(id){
   oqStop();
   const o = lsGet("alstore_orders", []).find(x => x.id === id); if(!o) return;
   if(!o.pay){ if(!OQ.err) oqCreate(id); return; }
-  qrFill("ordQr", o.pay.qr_string);
+  qrFill("ordQr", o.pay.qr_string, o.pay.qr_image);
   let n = 0; OQ.timer = setInterval(() => { if(PG.name !== "order" || PG.oid !== id || !$("ordQr")){ oqStop(); return; } if(++n % 2 === 0 && !document.hidden) oqCheck(id, false); }, 2500);
 }
 let orderTick = 0;
@@ -1379,7 +1380,7 @@ function renderOrderPage(body){
   clearInterval(cdTimer);
   const all = lsGet("alstore_orders", []), o = all.find(x => x.id === PG.oid) || all[0];
   if(!o){ body.innerHTML = `<p class="empty" style="text-align:center">Pesanan tidak ditemukan.</p>`; return; }
-  const deadline = o.ts + PAY_MIN * 60000;
+  const deadline = (o.pay && o.pay.exp) ? Math.min(o.ts + PAY_MIN * 60000, o.pay.exp) : o.ts + PAY_MIN * 60000; // QRIS Mutasiku berlaku ±10 menit
   if(o.status === "pending" && Date.now() > deadline){ o.status = "fail"; lsSet("alstore_orders", all); }
   $("pgTitle").textContent = o.status === "done" ? "Pembayaran Sukses" : "Pembayaran";
   if(PG.proc && o.status === "pending" && o.method === "Saldo"){ renderProc(body, o); return; }
