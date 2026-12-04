@@ -1203,6 +1203,37 @@ function helpHTML(){
   <p class="mut" style="text-align:center;margin:18px 0"><a href="${wa}">Masih butuh bantuan? Hubungi admin</a></p>
   </div>`;
 }
+/* ---------- riwayat pesanan dari server (tabel store_orders, dibatasi RLS ke pemilik akun).
+   Digabung dengan catatan lokal supaya pesanan dari bot Telegram / perangkat lain ikut tampil di web. ---------- */
+const ORS = {t: 0, busy: false};
+async function ordSync(force){
+  if(!USER || ORS.busy || (!force && Date.now() - ORS.t < 15000)) return;
+  ORS.busy = true;
+  try{
+    const s = await ppSession(); if(!s) return;
+    const r = await s.sb.from("store_orders").select("id,product_name,package_label,qty,total,method,status,keys,created_at").eq("user_id", s.session.user.id).order("created_at", {ascending: false}).limit(100);
+    if(r.error || !Array.isArray(r.data)) return;
+    const l = lsGet("alstore_orders", []), idx = {};
+    l.forEach(o => { idx[o.id] = o; if(o.srv && o.srv.id) idx[o.srv.id] = o; });
+    let changed = false;
+    r.data.forEach(v => {
+      const st = v.status === "done" || v.status === "fail" ? v.status : "pending";
+      const keys = (Array.isArray(v.keys) ? v.keys : []).filter(k => typeof k === "string" && k);
+      const o = idx[v.id];
+      if(!o){
+        l.push({id: v.id, name: v.product_name, pkg: v.package_label, qty: v.qty, total: v.total, method: v.method, ts: Date.parse(v.created_at) || Date.now(), status: st, keys, key: keys[0] || "", drip: true, ext: true}); changed = true;
+      } else if(o.srv || o.ext){   /* status server = acuan; catatan lokal tanpa server dibiarkan */
+        if(o.status !== st){ o.status = st; changed = true; }
+        if(st === "done" && keys.length && keysOf(o).join("|") !== keys.join("|")){ o.keys = keys; o.key = keys[0]; changed = true; }
+      }
+    });
+    if(changed){
+      l.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      lsSet("alstore_orders", l.slice(0, 100));
+      if(PG.name === "orders"){ const a = document.activeElement; if(!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName))) renderPage(); }
+    }
+  }catch(_){} finally{ ORS.t = Date.now(); ORS.busy = false; }
+}
 function renderPage(){
   const n = PG.name, body = $("pgBody");
   if(n === "help"){
@@ -1227,6 +1258,7 @@ function renderPage(){
     depLoad();
   } else if(n === "orders"){
     $("pgTitle").textContent = "Pesanan Saya";
+    ordSync();
     const all = lsGet("alstore_orders", []);
     const cnt = {all:all.length, done:all.filter(o => o.status==="done").length, pending:all.filter(o => o.status==="pending").length, fail:all.filter(o => o.status==="fail").length};
     let h = `<h2 class="pgh">Pesanan Saya</h2><p class="mut">${PG.tab==="a" ? all.length + " order tercatat di perangkat ini" : "Cek status pesanan dengan ID"}</p>
@@ -2149,7 +2181,7 @@ function orderCard(o){
   return `<article class="ord ${esc(o.status)}"><div class="ordh"><span class="oic">${IC.bag}</span><div><b>${esc(o.name)}</b><small>${esc(o.pkg)} × ${esc(o.qty)}</small></div><span class="stt ${esc(o.status)}">${lab}</span></div>
     <div class="ordm"><b>${rp(o.total)}</b><small>${IC.clock} ${esc(fmtDate(o.ts))}</small></div>
     ${o.status === "done" ? keyBoxes(o, o.__opt) : ""}
-    <div class="ordid"><code>${esc(o.id)}</code><button type="button" class="sm" data-act="trk" data-id="${esc(o.id)}">${IC.track}Lacak</button><button type="button" class="sm" data-act="cp" data-id="${esc(o.id)}">${IC.copy}Salin</button></div>${o.status === "pending" && PG.name !== "order" ? `<button type="button" class="cta" data-act="payview" data-id="${esc(o.id)}" style="width:100%;margin-top:10px;padding:11px;font-size:14px">${o.method === "Saldo" ? "Lanjut bayar" : "Lihat QRIS"}</button>` : ""}</article>`;
+    <div class="ordid"><code>${esc(o.id)}</code><button type="button" class="sm" data-act="trk" data-id="${esc(o.id)}">${IC.track}Lacak</button><button type="button" class="sm" data-act="cp" data-id="${esc(o.id)}">${IC.copy}Salin</button></div>${o.status === "pending" && !o.ext && PG.name !== "order" ? `<button type="button" class="cta" data-act="payview" data-id="${esc(o.id)}" style="width:100%;margin-top:10px;padding:11px;font-size:14px">${o.method === "Saldo" ? "Lanjut bayar" : "Lihat QRIS"}</button>` : ""}</article>`;
 }
 function trackOrder(id){
   id = String(id || "").trim().toUpperCase(); const out = $("trkOut"); if(!out) return;
