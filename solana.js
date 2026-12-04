@@ -1,6 +1,7 @@
 /* Solana Pay (Phantom) untuk AlSTORE. Dimuat setelah app.js; membungkus fungsi app.js tanpa mengubahnya.
    Alur: checkout (Supabase) buat order Solana -> /api/solana/create kunci kurs + referensi -> QR + tombol Phantom
-   -> polling /api/solana/status tiap 2 dtk -> setelah PAID, checkout (deliver) mengirim key. */
+   (atau transfer manual: alamat + jumlah unik, bisa disalin) -> polling /api/solana/status tiap 2 dtk
+   -> setelah PAID, checkout (deliver) mengirim key. */
 (function(){
   "use strict";
   var MERCHANT = "8vCyFKm32ashhNDC5DFwNmoziVS2xYpmDPsbKwAeppdG";
@@ -14,6 +15,15 @@
     var rerender = function(id){ if(onOrder(id)) renderPage(); };
     var amountOf = function(l){ var w = Math.floor(l / 1e9), f = String(l % 1e9).padStart(9, "0").replace(/0+$/, ""); return f ? w + "." + f : String(w); };
     var uriOf = function(o){ return "solana:" + MERCHANT + "?amount=" + amountOf(o.sol.lamports) + "&reference=" + o.sol.ref + "&label=AlSTORE&message=" + encodeURIComponent("Pesanan " + o.id); };
+
+    function fallbackCopy(t){
+      try{ var a = document.createElement("textarea"); a.value = t; a.setAttribute("readonly", ""); a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select(); a.setSelectionRange(0, t.length); var ok = document.execCommand("copy"); document.body.removeChild(a); return !!ok; }catch(_){ return false; }
+    }
+    function copyText(t){
+      var ok = function(){ flash("Disalin ✓"); }, bad = function(){ flash("Gagal menyalin. Tekan lama pada teks lalu salin."); };
+      if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(t).then(ok, function(){ fallbackCopy(t) ? ok() : bad(); }); }
+      else if(fallbackCopy(t)) ok(); else bad();
+    }
 
     async function api(path, body){
       var s = await ppSession(), h = {"Content-Type": "application/json"};
@@ -32,7 +42,7 @@
       loadQr().then(function(){
         el = $("solQr"); if(!el) return; el.innerHTML = "";
         new QRCode(el, {text: text, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M});
-      }).catch(function(){ var e2 = $("solQr"); if(e2) e2.innerHTML = '<p class="mut">QR gagal dimuat. Pakai tombol "Buka di Phantom".</p>'; });
+      }).catch(function(){ var e2 = $("solQr"); if(e2) e2.innerHTML = '<p class="mut">QR gagal dimuat. Pakai tombol "Buka di Phantom" atau transfer manual.</p>'; });
     }
 
     /* ---- kuotasi: kunci kurs + referensi di server ---- */
@@ -62,6 +72,13 @@
       S2.busy["c" + id] = 0;
     }
 
+    function copyRow(label, value, shown){
+      return '<div style="margin-top:10px"><small class="mut">' + label + '</small>' +
+        '<div style="display:flex;gap:8px;align-items:center;margin-top:4px">' +
+        '<code style="flex:1;min-width:0;word-break:break-all;font-size:12.5px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.06);user-select:all">' + esc(shown || value) + '</code>' +
+        '<button type="button" class="ghost out" data-copy="' + esc(value) + '" style="flex:none;width:auto;padding:8px 14px">Salin</button></div></div>';
+    }
+
     function renderSol(body, o){
       stop(); $("pgTitle").textContent = "Pembayaran";
       var q = o.sol && o.sol.ref ? o.sol : null, err = S2.err[o.id], h = stepper("pending");
@@ -74,20 +91,31 @@
         if(!err) quote(o.id);
         doStart(o.id); return;
       }
-      var uri = uriOf(o);
+      var uri = uriOf(o), amt = amountOf(q.lamports);
       h += '<div class="pgcard" style="text-align:center"><small>Bayar pakai Solana (SOL) · 0% biaya toko</small>' +
         '<div class="qrbox" id="solQr" style="min-height:236px;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:12px;padding:8px;margin:8px auto;width:fit-content"><p class="mut" style="color:#333">Memuat QR…</p></div>' +
-        '<div class="big" style="margin-top:6px">' + esc(amountOf(q.lamports)) + ' SOL</div>' +
+        '<div class="big" style="margin-top:6px">' + esc(amt) + ' SOL</div>' +
         '<p class="mut" style="margin-top:2px">≈ ' + rp(o.total) + ' · kurs terkunci</p>' +
         '<p class="mut" style="margin-top:4px">Bayar sebelum <b id="payCd">--:--</b></p>' +
         '<p class="mut" id="solSt">Menunggu pembayaran… (terdeteksi otomatis setelah transaksi final)</p>' +
         '<a class="cta" id="solOpen" href="' + esc(uri) + '" style="display:block;text-decoration:none;margin-top:10px">Buka di Phantom / Wallet</a>' +
-        '<p class="mut" style="margin-top:8px;font-size:12px">Bayar lewat QR atau tombol di atas agar terdeteksi otomatis. Jangan transfer manual.</p></div>' +
+        '<p class="mut" style="margin-top:8px;font-size:12px">Scan QR atau pakai tombol di atas untuk dompet yang mendukung Solana Pay.</p>' +
+        '<details style="margin-top:12px;text-align:left"><summary style="cursor:pointer;text-align:center;font-weight:600">Pakai exchange / dompet lain? Transfer manual</summary>' +
+        '<div style="margin-top:8px">' +
+        copyRow("Alamat tujuan (jaringan Solana)", MERCHANT) +
+        copyRow("Jumlah SOL yang harus DITERIMA", amt, amt + " SOL") +
+        '<p class="mut" style="margin-top:10px;font-size:12px;line-height:1.5">• Pilih jaringan <b>Solana</b> dan token <b>SOL</b>.<br>' +
+        '• Kirim <b>PERSIS</b> jumlah di atas, jangan dibulatkan. Jumlah ini unik untuk pesananmu dan dipakai untuk mendeteksi pembayaran.<br>' +
+        '• Dari exchange, tambahkan biaya penarikan agar jumlah yang <b>diterima</b> tepat sama.<br>' +
+        '• Kurang atau lebih dari jumlah ini tidak terdeteksi otomatis. Hubungi CS dengan bukti transfer.<br>' +
+        '• Selesaikan sebelum waktu habis.</p></div></details></div>' +
         orderCard(o) +
         '<button type="button" class="cta" id="solChk" style="width:100%;margin-top:12px">Cek status pembayaran</button>' +
         '<button type="button" class="ghost out" data-act="cancel" style="margin-top:8px">Batalkan pesanan</button>';
       body.innerHTML = h;
       drawQr(uri);
+      var cps = body.querySelectorAll("[data-copy]");
+      for(var ci = 0; ci < cps.length; ci++){ (function(b){ b.onclick = function(){ copyText(b.getAttribute("data-copy")); }; })(cps[ci]); }
       var cb = $("solChk"); if(cb) cb.onclick = function(){ check(o.id, true); };
       var id = o.id, exp = q.exp || 0;
       var tick = function(){
