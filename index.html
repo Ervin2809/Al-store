@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="msvalidate.01" content="1238053FBBECB39C95067831A00BAC1F" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<meta name="theme-color" content="#07040f">
+<meta name="theme-color" content="#000000">
 <script>try{var __t=localStorage.getItem("alstore_theme");if(__t==="light"||__t==="dark")document.documentElement.setAttribute("data-theme",__t)}catch(e){}</script>
 <link rel="preconnect" href="https://dripervin.al-store.biz.id" crossorigin>
 <title>AlSTORE — Digital Store Otomatis 24 Jam</title>
@@ -73,6 +73,39 @@
 </style>
 <style>html,body,*{touch-action:pan-x pan-y}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}</style>
 <script>["gesturestart","gesturechange","gestureend"].forEach(function(e){document.addEventListener(e,function(ev){ev.preventDefault()},{passive:false})});document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault()},{passive:false});</script>
+<style>
+/* ===== Logo AL-STORE OFFICIAL: putih di tema gelap, hitam di tema terang ===== */
+.top .logo,.fhead .flogo,#hiStage,.vbadge{display:none!important}
+.top.hi-live #brand .brandimg{visibility:visible!important}
+.brand .brandimg.al-logo{height:34px;width:auto;max-width:100%;display:block}
+html[data-theme="light"] .brand .brandimg.al-logo{filter:invert(1)}
+</style>
+<style>
+/* ===== Tema hitam putih (tanpa ungu) ===== */
+:root{--bg:#000;--surface:#0b0b0b;--surface-2:#161616;--line:#2c2c2c;--text:#fff;--muted:#a3a3a3;--accent:#4a4a4a;--accent-2:#fff;--bgglow:transparent;--mono-soft:rgba(255,255,255,.1);--mono-soft2:rgba(255,255,255,.16)}
+html[data-theme="light"]{--bg:#fff;--surface:#fff;--surface-2:#f2f2f2;--line:#dcdcdc;--text:#111;--muted:#666;--accent:#111;--accent-2:#111;--bgglow:transparent;--mono-soft:rgba(0,0,0,.06);--mono-soft2:rgba(0,0,0,.1)}
+#splash{background:#000}
+.top{background:rgba(0,0,0,.92)}
+html[data-theme="light"] .top{background:rgba(255,255,255,.94)}
+.bar{background:rgba(0,0,0,.96)}
+html[data-theme="light"] .bar{background:rgba(255,255,255,.97)}
+html[data-theme="light"] .tile{background:#ececec}
+.pgload{background:rgba(0,0,0,.55)}
+.slide a{color:#000}
+.foot,html[data-theme="light"] .foot{background:linear-gradient(160deg,#1c1c1c,#000);border-color:#444;color:#fff}
+.howbtn{background:#fff;color:#000;box-shadow:0 8px 22px rgba(255,255,255,.12)}
+html[data-theme="light"] .howbtn{background:#111;color:#fff;box-shadow:0 8px 22px rgba(0,0,0,.2)}
+.pgbar i{background:linear-gradient(90deg,#777,#fff);box-shadow:0 0 10px #fff}
+html[data-theme="light"] .pgbar i{background:linear-gradient(90deg,#777,#111);box-shadow:0 0 10px #111}
+.pgspin{border-color:var(--mono-soft2);border-top-color:var(--text)}
+.user .role,.badge,.chip,.hlp .sum,.sm,.bonusb,.ubtns .ghost,.panel h4 em{background:var(--mono-soft)}
+.pkg[aria-pressed="true"],.pprow[aria-pressed="true"]{background:var(--mono-soft)}
+.swp-f{background:var(--mono-soft2)}
+.lbic{background:linear-gradient(135deg,#444,#000);border:2px solid #fff;box-shadow:0 0 30px var(--mono-soft2)}
+.pod.p1{box-shadow:0 0 30px var(--mono-soft2)}
+.thm button[data-t="light"] i{background:linear-gradient(#fff 0 35%,#e5e5e5 35%)}
+.thm button[data-t="dark"] i{background:linear-gradient(#1a1a1a 0 35%,#000 35%)}
+</style>
 </head>
 <body>
 <script>
@@ -92,11 +125,11 @@
 
 <!-- HOME -->
 <div id="homeView">
-  <header class="top calm intro-on" id="homeTop">
+  <header class="top calm" id="homeTop">
     <div class="wrap">
       <div class="logo" id="logo">A</div>
       <div class="brand" id="brand"></div>
-      <div class="hr"><button class="icon-btn" id="curBtn" type="button" aria-label="Ganti mata uang / Currency" style="width:auto;min-width:46px;padding:0 9px;font-size:12px;font-weight:800;letter-spacing:.3px">IDR</button><button class="icon-btn" id="chatBtn" aria-label="Buka chat" onclick="location.href='chat.html'"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.5-4.6A8 8 0 1 1 21 12z"/><circle cx="9" cy="12" r=".8" fill="currentColor"/><circle cx="13" cy="12" r=".8" fill="currentColor"/><circle cx="17" cy="12" r=".8" fill="currentColor"/></svg></button><button class="icon-btn" id="menuBtn" aria-label="Buka menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg></button></div>
+      <div class="hr"><button class="icon-btn" id="curBtn" type="button" aria-label="Ganti mata uang / Currency" style="width:auto;min-width:46px;padding:0 9px;font-size:12px;font-weight:800;letter-spacing:.3px">IDR</button><button class="icon-btn" id="menuBtn" aria-label="Buka menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg></button></div>
     </div>
   </header>
 
@@ -133,7 +166,7 @@
 
   <footer class="wrap">
     <div class="foot">
-      <div class="fhead"><img class="flogo" src="assets/image-c5d1c977.png" alt="Logo" width="44" height="44"><div class="brand" id="brand2"></div></div>
+      <div class="fhead"><div class="brand" id="brand2"></div></div>
       <p id="aboutText"></p>
       <div class="soc">
         <a id="soWa" href="#" aria-label="Chat Admin">Chat</a>
@@ -224,6 +257,22 @@
 
 <script src="app.js?v=12"></script>
 <script src="solana.js?v=3"></script>
+<script>
+/* ganti logo header & halaman produk dengan AL-STORE OFFICIAL, hapus logo lama (ikon + footer) */
+(function(){
+  var SRC="assets/logo-putih.svg";
+  function fix(id){
+    var el=document.getElementById(id); if(!el) return;
+    if(id==="brand2"){ if(el.firstChild) el.innerHTML=""; return; }
+    if(el.querySelector(".al-logo")) return;
+    el.innerHTML='<img class="brandimg al-logo" src="'+SRC+'" alt="AL-STORE OFFICIAL">';
+  }
+  function all(){ ["brand","brandP","brand2"].forEach(fix); }
+  all();
+  var mo=new MutationObserver(all);
+  ["brand","brandP","brand2"].forEach(function(id){ var el=document.getElementById(id); if(el) mo.observe(el,{childList:true}); });
+})();
+</script>
 <script src="crypto.js?v=1"></script>
 <!-- Refresh halaman produk: tetap di produk dan stok ikut segar -->
 <script>
