@@ -1,2 +1,0 @@
-AlSTORE GitHub write test
-Status: successful
