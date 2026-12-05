@@ -28,6 +28,7 @@
     async function api(path, body){
       var s = await ppSession(), h = {"Content-Type": "application/json"};
       if(s && s.session) h.Authorization = "Bearer " + s.session.access_token;
+      else if(path.indexOf("/deposit") === 0){ var e0 = new Error("Sesi login habis. Keluar lalu masuk lagi dengan Google, kemudian coba lagi."); e0.status = 401; throw e0; }
       var r = await fetch("/api/solana" + path, {method: "POST", headers: h, body: JSON.stringify(body)}), j = {};
       try{ j = await r.json(); }catch(_){}
       if(!r.ok){ var e = new Error(j.error || "Gagal memproses. Coba lagi."); e.status = r.status; throw e; }
@@ -160,10 +161,10 @@
     function syncBtn(){
       var b = document.querySelector('.pay[data-m="Solana"]'); if(!b) return;
       var p = null; try{ p = prod(); }catch(_){}
-      var ok = !!(p && p.drip && !dripOff(p));
+      var ok = CUR !== "USD" && !!(p && p.drip && !dripOff(p));   /* mode USD: beli hanya pakai Saldo */
       b.hidden = !ok; b.style.display = ok ? "" : "none";
       if(ok){ b.disabled = false; b.removeAttribute("aria-disabled"); b.style.filter = ""; }
-      else if(S.pay === "Solana"){ S.pay = "QRIS"; document.querySelectorAll(".pay").forEach(function(x){ x.setAttribute("aria-pressed", x.dataset.m === "QRIS"); }); }
+      else if(S.pay === "Solana"){ var to = CUR === "USD" ? "Saldo" : "QRIS"; S.pay = to; document.querySelectorAll(".pay").forEach(function(x){ x.setAttribute("aria-pressed", x.dataset.m === to); }); }
     }
     var _upd = updTotal;
     updTotal = function(){ var t = _upd.apply(this, arguments); try{ syncBtn(); }catch(_){} return t; };

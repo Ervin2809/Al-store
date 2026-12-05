@@ -665,26 +665,32 @@ async function dripBalLoad(force){
 }
 const PPOB_MIN = 10000;   /* menu PPOB baru muncul kalau saldo >= Rp10.000 */
 function syncPpobMenu(){ const ok = getSaldo() >= PPOB_MIN; document.querySelectorAll('[data-dm="ppob"]').forEach(a => { if(ok) a.style.removeProperty("display"); else a.style.setProperty("display", "none", "important"); }); }
-function usdOnly(){   /* mode USD: QRIS & Saldo (khusus Rupiah) disembunyikan, hanya Solana */
-  ["QRIS", "Saldo"].forEach(m => { const x = document.querySelector('.pay[data-m="' + m + '"]'); if(x){ x.hidden = true; x.style.display = "none"; } });
-  S.pay = "Solana";
-  document.querySelectorAll(".pay").forEach(x => x.setAttribute("aria-pressed", x.dataset.m === "Solana"));
+function usdOnly(){   /* mode USD: QRIS & Solana langsung disembunyikan, beli hanya pakai Saldo (isi saldo lewat Solana di menu Isi Saldo) */
+  ["QRIS", "Solana"].forEach(m => { const x = document.querySelector('.pay[data-m="' + m + '"]'); if(x){ x.hidden = true; x.style.display = "none"; } });
+  S.pay = "Saldo";
+  document.querySelectorAll(".pay").forEach(x => x.setAttribute("aria-pressed", x.dataset.m === "Saldo"));
 }
 function refreshPay(total){
-  if(CUR === "USD"){ usdOnly(); return; }
+  const usd = CUR === "USD";
   const b = document.querySelector('.pay[data-m="Saldo"]'); if(!b) return;
   const pd = (() => { try{ return prod(); }catch(_){ return null; } })();
+  const sm = b.querySelector("small");
   if(!USER || (dripSaldoOn() && !(pd && pd.drip))){   /* admin: saldo Drip hanya untuk produk Drip */
+    if(usd){   /* mode USD: Saldo satu-satunya metode, tampil abu-abu dengan alasannya */
+      b.hidden = false; b.style.display = ""; b.classList.add("nsf"); b.disabled = true; b.setAttribute("aria-disabled", "true");
+      sm.textContent = !USER ? "Masuk dulu untuk bayar pakai saldo" : "Saldo Drip hanya untuk produk Drip";
+      return;
+    }
     b.hidden = true; b.style.display = "none";
     if(S.pay === "Saldo"){ S.pay = "QRIS"; document.querySelectorAll(".pay").forEach(x => x.setAttribute("aria-pressed", x.dataset.m === "QRIS")); }
     return;
   }
-  b.hidden = false; b.style.display = "";
-  const sal = getSaldo(), ok = sal >= total, sm = b.querySelector("small");
+  b.hidden = false; b.style.display = ""; b.disabled = false; b.removeAttribute("aria-disabled");
+  const sal = getSaldo(), ok = sal >= total;
   b.classList.toggle("nsf", !ok); b.disabled = !ok; b.setAttribute("aria-disabled", String(!ok));   /* saldo kurang: abu-abu & tidak bisa ditekan */
   const sn = dripSaldoOn() ? "Saldo Drip" : "Saldo kamu";
-  sm.textContent = ok ? "Bayar pakai saldo · " + sn + " " + rp(sal) : "Saldo tidak cukup · " + sn + " " + rp(sal);
-  if(!ok && S.pay === "Saldo"){
+  sm.textContent = ok ? "Bayar pakai saldo · " + sn + " " + cp(sal) : "Saldo tidak cukup · " + sn + " " + cp(sal) + (usd ? " · isi saldo dulu" : "");
+  if(!ok && S.pay === "Saldo" && !usd){
     S.pay = "QRIS";
     document.querySelectorAll(".pay").forEach(x => x.setAttribute("aria-pressed", x.dataset.m === "QRIS"));
   }
@@ -735,7 +741,7 @@ $("q").addEventListener("input", e => { S.q = e.target.value; renderGrid(); });
 $("back").onclick = () => goBack(showHome);
 $("pk").addEventListener("click", e => { const b = e.target.closest(".pkg"); if(!b) return; S.pkg = +b.dataset.i; renderPkgs(); updTotal(); });
 document.querySelectorAll(".pay").forEach(b => b.onclick = () => {
-  if(b.classList.contains("nsf")){ flash("Saldo tidak cukup."); return; }
+  if(b.classList.contains("nsf")){ flash(CUR === "USD" && !USER ? "Masuk dulu untuk bayar pakai saldo." : CUR === "USD" ? "Saldo tidak cukup. Isi saldo dulu lewat menu." : "Saldo tidak cukup."); return; }
   S.pay = b.dataset.m;
   document.querySelectorAll(".pay").forEach(x => x.setAttribute("aria-pressed", x === b));
 });
@@ -748,6 +754,10 @@ function orderMsg(o){
 $("buy").onclick = () => {
   if(dripOff(prod())) return;
   { const p0 = prod(), k0 = p0.packages[S.pkg]; if(p0.drip){ if(!k0 || k0[3] !== "ready"){ flash("Paket ini sedang tidak tersedia."); return; } if(!CONFIG.dripBuy){ flash("Pembelian produk ini segera dibuka."); return; } } }
+  if(CUR === "USD"){   /* mode USD: hanya Saldo, wajib login dan saldo cukup */
+    if(!USER){ flash("Masuk dulu untuk bayar pakai saldo."); openLogin(); return; }
+    if(getSaldo() < prod().packages[S.pkg][1] * S.qty){ flash("Saldo tidak cukup. Isi saldo dulu lewat menu."); return; }
+  }
   const name = (USER && USER.name) || S.guest || "Tamu";
   if(!USER && S.pay === "Saldo") S.pay = "QRIS";
   $("err").textContent = "";
@@ -1261,7 +1271,7 @@ function renderPage(){
     const solM = DEP.method === "solana";
     body.innerHTML = `<div class="pgcard row2"><div><small>${dripSaldoOn() ? "Saldo Drip" : "Saldo kamu"}</small><div class="big" id="depSaldo">${cp(getSaldo())}</div></div><span class="wic">${IC.wallet}</span></div>
       <div class="pgcard"><small class="mut">Pilih metode isi saldo</small>
-        <div class="seg2" role="group" style="margin-top:8px"><button type="button" data-act="depm" data-m="qris" aria-pressed="${!solM}">QRIS · Rupiah</button><button type="button" data-act="depm" data-m="solana" aria-pressed="${solM}">Solana · USD</button></div></div>
+        <div class="seg2" role="group" style="margin-top:8px"><button type="button" data-act="depm" data-m="qris" aria-pressed="${!solM}"><img src="assets/image-6e3ce645.png" alt="QRIS" height="20" style="height:20px;width:auto"><span>Rupiah</span></button><button type="button" data-act="depm" data-m="solana" aria-pressed="${solM}"><img src="assets/solana-logo.png" alt="Solana" width="24" height="24" style="width:24px;height:24px;border-radius:50%"><span>Solana · USD</span></button></div></div>
       ${solM ? `<div id="solDep"></div>` : `<div class="pgcard"><label class="lb" for="depIn">Nominal deposit (Rupiah)</label>
         <input class="in" id="depIn" inputmode="numeric" autocomplete="off" placeholder="Rp 0" value="${PG.dep ? rp(PG.dep) : ""}">
         <div class="qgrid">${DEPOSIT.quick.map(v => `<button type="button" data-act="quick" data-v="${v}">${v.toLocaleString("id-ID")}</button>`).join("")}</div>
