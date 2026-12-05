@@ -58,6 +58,13 @@ const RECENT_ORDERS = []; // contoh: [{who:"ab***", item:"Produk Contoh 01", ago
 
 const $ = id => document.getElementById(id);
 const rp = n => "Rp" + Number(n).toLocaleString("id-ID");
+/* ---------- mata uang tampilan: IDR (default) atau USD untuk pembeli luar negeri. Kurs tetap, ubah USD_RATE kalau perlu.
+   Pesanan tetap dicatat dalam Rupiah; USD hanya tampilan + bayar lewat Solana. ---------- */
+const USD_RATE = 20000;   /* 1 USD = Rp20.000 */
+let CUR = "IDR"; try{ if(localStorage.getItem("alstore_cur") === "USD") CUR = "USD"; }catch(_){}
+const cp = n => CUR === "USD" ? "$" + (Number(n) / USD_RATE).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2}) : rp(n);
+function setCur(c){ try{ localStorage.setItem("alstore_cur", c === "USD" ? "USD" : "IDR"); }catch(_){} location.reload(); }
+(function(){ const b = document.getElementById("curBtn"); if(!b) return; b.textContent = CUR; b.title = CUR === "USD" ? "Prices in USD. Tap for Rupiah" : "Harga dalam Rupiah. Ketuk untuk USD"; b.addEventListener("click", () => setCur(CUR === "USD" ? "IDR" : "USD")); })();
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
 const CHAT_URL = "chat.html";   /* admin dihubungi lewat halaman chat, bukan WhatsApp */
@@ -189,7 +196,7 @@ const minPrice = p => Math.min(...p.packages.map(x => x[1]));
 function card(p, rank){
   return `<article class="card">${rank ? `<span class="rank">#${rank}</span>` : ""}${tile(p)}
     <div class="name">${esc(p.name)}</div>
-    <div><small>Mulai dari</small><div class="price">${rp(minPrice(p))}</div></div>
+    <div><small>Mulai dari</small><div class="price">${cp(minPrice(p))}</div></div>
     ${p.sold ? `<div class="sold">${p.sold.toLocaleString("id-ID")} terjual</div>` : ""}
     <button class="go" data-id="${esc(p.id)}">${dripOff(p) ? "Detail" : "Beli"}</button></article>`;
 }
@@ -200,7 +207,7 @@ function gridCard(p){
     <div class="pb"><div class="pcat">${esc(p.cat)}<span class="vf">${IC.check}</span></div>
       <div class="pn go" data-id="${esc(p.id)}">${esc(p.name)}</div>
       ${pill}
-      <div class="pp"><span class="pf">Mulai dari</span>${rp(minPrice(p))}</div>
+      <div class="pp"><span class="pf">Mulai dari</span>${cp(minPrice(p))}</div>
       <button type="button" class="go pbtn" data-id="${esc(p.id)}">${IC.bag}${dripOff(p) ? "Detail" : "Beli"}</button></div></article>`;
 }
 function renderRail(){
@@ -632,7 +639,7 @@ function renderPkgs(){
   if(off(p.packages[S.pkg] || [])){ const f = p.packages.findIndex(k => !off(k)); S.pkg = f < 0 ? 0 : f; }
   $("pk").innerHTML = p.packages.map((k,i) => {
     const lab = !p.drip || !off(k) ? "Stok tersedia" : (k[3] === "maintenance" ? "Maintenance" : "Stok habis");
-    return `<button class="pkg" data-i="${i}" aria-pressed="${S.pkg===i}"${off(k) ? ' disabled style="opacity:.45"' : ""}><small>${esc(k[0])}</small><b>${rp(k[1])}</b><br><i>${lab}</i></button>`;
+    return `<button class="pkg" data-i="${i}" aria-pressed="${S.pkg===i}"${off(k) ? ' disabled style="opacity:.45"' : ""}><small>${esc(k[0])}</small><b>${cp(k[1])}</b><br><i>${lab}</i></button>`;
   }).join("");
 }
 function setTab(t){
@@ -658,7 +665,13 @@ async function dripBalLoad(force){
 }
 const PPOB_MIN = 10000;   /* menu PPOB baru muncul kalau saldo >= Rp10.000 */
 function syncPpobMenu(){ const ok = getSaldo() >= PPOB_MIN; document.querySelectorAll('[data-dm="ppob"]').forEach(a => { if(ok) a.style.removeProperty("display"); else a.style.setProperty("display", "none", "important"); }); }
+function usdOnly(){   /* mode USD: QRIS & Saldo (khusus Rupiah) disembunyikan, hanya Solana */
+  ["QRIS", "Saldo"].forEach(m => { const x = document.querySelector('.pay[data-m="' + m + '"]'); if(x){ x.hidden = true; x.style.display = "none"; } });
+  S.pay = "Solana";
+  document.querySelectorAll(".pay").forEach(x => x.setAttribute("aria-pressed", x.dataset.m === "Solana"));
+}
 function refreshPay(total){
+  if(CUR === "USD"){ usdOnly(); return; }
   const b = document.querySelector('.pay[data-m="Saldo"]'); if(!b) return;
   const pd = (() => { try{ return prod(); }catch(_){ return null; } })();
   if(!USER || (dripSaldoOn() && !(pd && pd.drip))){   /* admin: saldo Drip hanya untuk produk Drip */
@@ -680,7 +693,7 @@ function updTotal(){
   const total = prod().packages[S.pkg][1] * S.qty;
   $("qn").textContent = S.qty;
   $("tl").textContent = `Total (${S.qty} item)`;
-  $("tt").textContent = rp(total);
+  $("tt").textContent = cp(total);
   refreshPay(total);
   /* produk maintenance / stok habis: metode bayar abu-abu & tidak bisa ditekan, bar Beli Sekarang disembunyikan */
   const offAll = !!dripOff(prod());
@@ -689,6 +702,7 @@ function updTotal(){
     else { b.style.filter = ""; if(b.dataset.m === "QRIS") b.disabled = false; }
   });
   if(!offAll){ const q = document.querySelector('.pay[data-m="QRIS"]'); if(q && S.pay === "QRIS") q.setAttribute("aria-pressed", "true"); }
+  if(CUR === "USD") usdOnly();
   const bar = document.querySelector(".bar"); if(bar) bar.style.display = offAll ? "none" : "";
   const mw = document.querySelector("#productView main.wrap"); if(mw) mw.style.paddingBottom = offAll ? "24px" : "110px";
   return total;
@@ -740,7 +754,7 @@ $("buy").onclick = () => {
   const p = prod(), pk = p.packages[S.pkg], total = updTotal(), phone = "";
   const X = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   openModal(`<div class="done"><div class="hd" style="justify-content:center"><h5>${S.pay === "Saldo" ? "Konfirmasi Pembelian" : "Konfirmasi Pesanan"}</h5></div><small style="color:var(--muted)">${S.pay === "Saldo" ? "Cek lagi pembelianmu. Lanjutkan beli pakai saldo?" : "Cek lagi pesananmu. Lanjutkan?"}</small>
-    <div class="sum"><div><span>Produk</span><b>${esc(p.name)} · ${esc(pk[0])} × ${S.qty}</b></div><div><span>Total</span><b>${rp(total)}</b></div><div><span>Metode</span><b>${esc(S.pay)}</b></div></div>
+    <div class="sum"><div><span>Produk</span><b>${esc(p.name)} · ${esc(pk[0])} × ${S.qty}</b></div><div><span>Total</span><b>${cp(total)}</b></div><div><span>Metode</span><b>${esc(S.pay)}</b></div></div>
     <button type="button" class="wa" id="cfOk" style="width:100%;border:0">${S.pay === "Saldo" ? "Beli" : "Konfirmasi Pesanan"}</button>
     <button type="button" class="ghost" data-close style="margin-top:8px">Batal</button></div>`);
   $("cfOk").onclick = () => {
@@ -1598,7 +1612,7 @@ function fillKeys(){
     const p = prodOfOrder(o);
     h += `<article class="kcard"><div class="kh"><span class="oic">${IC.bag}</span><div><b>${esc(o.name)}</b><span class="kchip">${esc(o.pkg)} × ${esc(o.qty)}</span></div></div>
       ${keyBoxes(o)}
-      <div class="kf"><b class="kpr">${rp(o.total)}</b><span>· ${esc(fmtDate(o.ts))}</span>${p ? `<button type="button" class="sm" data-act="gopen" data-id="${esc(p.id)}">Panduan</button>` : ""}<button type="button" class="lnk" data-act="trk" data-id="${esc(o.id)}">Detail${IC.xchev}</button></div></article>`;
+      <div class="kf"><b class="kpr">${cp(o.total)}</b><span>· ${esc(fmtDate(o.ts))}</span>${p ? `<button type="button" class="sm" data-act="gopen" data-id="${esc(p.id)}">Panduan</button>` : ""}<button type="button" class="lnk" data-act="trk" data-id="${esc(o.id)}">Detail${IC.xchev}</button></div></article>`;
   });
   box.innerHTML = h || `<p class="empty" style="text-align:center;margin-top:24px">${all.length ? "Tidak ada key yang cocok." : "Belum ada key. Key muncul setelah pembelianmu sukses."}</p>`;
   const c = $("kCount"); if(c) c.textContent = list.length + " dari " + all.length + " key";
@@ -2179,7 +2193,7 @@ const keyBoxes = (o, opt) => keysOf(o).map((k, i) => keyBox(k, Object.assign({},
 function orderCard(o){
   const lab = {done:"SELESAI", pending:"PENDING", fail:"GAGAL"}[o.status] || "PENDING";
   return `<article class="ord ${esc(o.status)}"><div class="ordh"><span class="oic">${IC.bag}</span><div><b>${esc(o.name)}</b><small>${esc(o.pkg)} × ${esc(o.qty)}</small></div><span class="stt ${esc(o.status)}">${lab}</span></div>
-    <div class="ordm"><b>${rp(o.total)}</b><small>${IC.clock} ${esc(fmtDate(o.ts))}</small></div>
+    <div class="ordm"><b>${cp(o.total)}</b><small>${IC.clock} ${esc(fmtDate(o.ts))}</small></div>
     ${o.status === "done" ? keyBoxes(o, o.__opt) : ""}
     <div class="ordid"><code>${esc(o.id)}</code><button type="button" class="sm" data-act="trk" data-id="${esc(o.id)}">${IC.track}Lacak</button><button type="button" class="sm" data-act="cp" data-id="${esc(o.id)}">${IC.copy}Salin</button></div>${o.status === "pending" && !o.ext && PG.name !== "order" ? `<button type="button" class="cta" data-act="payview" data-id="${esc(o.id)}" style="width:100%;margin-top:10px;padding:11px;font-size:14px">${o.method === "Saldo" ? "Lanjut bayar" : "Lihat QRIS"}</button>` : ""}</article>`;
 }
