@@ -332,7 +332,7 @@ function renderDrawer(){
   const nm = (USER && USER.name) || S.guest || "Tamu";
   $("drawerUser").innerHTML = `<div class="row"><div class="av">${esc(nm[0].toUpperCase())}</div>
     <div><div class="nm">@${esc(nm)}</div><span class="role">${isAdmin() ? "Admin" : "Member"}</span></div></div>
-    <div class="sal-box"><div><small>${dripSaldoOn() ? "SALDO DRIP" + (DBAL.usd ? " · $" + esc(DBAL.usd) : "") : "SALDO KAMU"}</small><b>${dripSaldoOn() && DBAL.idr == null ? "Rp —" : rp(getSaldo())}</b>${dripSaldoOn() && DBAL.idr == null ? `<small style="display:block;font-size:11px;letter-spacing:0;opacity:.85">${esc(DBAL.err || "Menghubungkan ke Drip…")}</small>` : ""}</div><button type="button" class="topup" data-dm="topup"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Isi Saldo</button></div>
+    <div class="sal-box"><div><small>${dripSaldoOn() ? "SALDO DRIP" + (DBAL.usd && CUR !== "USD" ? " · $" + esc(DBAL.usd) : "") : "SALDO KAMU"}</small><b>${dripSaldoOn() && DBAL.idr == null ? (CUR === "USD" ? "$ —" : "Rp —") : cp(getSaldo())}</b>${dripSaldoOn() && DBAL.idr == null ? `<small style="display:block;font-size:11px;letter-spacing:0;opacity:.85">${esc(DBAL.err || "Menghubungkan ke Drip…")}</small>` : ""}</div><button type="button" class="topup" data-dm="topup"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Isi Saldo</button></div>
     <div class="ubtns"><button type="button" class="ghost" data-dm="hist">Riwayat Order</button><button type="button" class="ghost out" data-dm="logout">Logout</button></div>`;
   $("adminSlot").innerHTML = isAdmin() ? `<a href="#" data-dm="admin" role="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z" fill="currentColor"/><path d="M9 12l2 2 4-4" stroke="#07040f"/></svg><span>Panel Admin</span></a><a href="#" data-dm="adminguide" role="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg><span>Kelola Link Panduan</span></a>` : "";
   try{ if(dripSaldoOn()){ const t = $("drawerUser").querySelector(".topup"); if(t) t.style.setProperty("display", "none", "important"); } syncPpobMenu(); }catch(_){}
@@ -474,7 +474,7 @@ function renderAdminPage(body){
     <button type="button" class="cta" data-gonav="adminsaldo" style="margin-top:10px">Saldo &amp; Order PPOB</button>
     <button type="button" class="cta" data-gonav="admintesti" style="margin-top:10px">Ulasan Pembeli</button>
     <div class="pgcard" style="margin-top:14px"><h4 class="ph">Pesanan terbaru</h4>${orders.length ? orders.slice(0, 20).map(o => `<div class="hist"><b>${esc(o.name)}</b> · ${esc(o.pkg)} x${+o.qty}<br><small>${esc(o.id)} · ${rp(o.total)} · ${esc(o.status)}</small></div>`).join("") : `<p class="mut">Belum ada pesanan.</p>`}</div>
-    <div class="pgcard"><h4 class="ph">Deposit terbaru</h4>${deps.length ? deps.slice(0, 20).map(d => `<div class="hist"><b>${rp(d.amount)}</b><br><small>${esc(fmtDate(d.ts))}</small></div>`).join("") : `<p class="mut">Belum ada deposit.</p>`}</div>
+    <div class="pgcard"><h4 class="ph">Deposit terbaru</h4>${deps.length ? deps.slice(0, 20).map(d => `<div class="hist"><b>${cp(d.amount)}</b><br><small>${esc(fmtDate(d.ts))}</small></div>`).join("") : `<p class="mut">Belum ada deposit.</p>`}</div>
     <a class="cta" style="text-decoration:none" href="${CHAT_URL}">Buka Chat Admin</a>`;
 }
 function openDrawer(){ renderDrawer(); dripBalLoad(); ovPush(); $("ov").hidden = false; $("drawer").hidden = false; $("closeD").focus(); }
@@ -654,13 +654,15 @@ async function dripBalLoad(force){
   if(!url || !isAdmin() || DBAL.busy || (!force && Date.now() - DBAL.t < 20000)) return;
   DBAL.busy = true;
   try{
-    const s = await ppSession(); if(!s) return;
+    let s = null;   /* habis login Google, sesi cloud butuh beberapa detik: tunggu, jangan menyerah (dulu "busy" nyangkut sampai refresh) */
+    for(let i = 0; i < 12 && !s; i++){ s = await ppSession(); if(!s) await new Promise(r => setTimeout(r, 700)); }
+    if(!s){ DBAL.err = "Sesi login belum siap. Coba buka menu lagi."; return; }
     const r = await fetch(url + "/admin/balance", {method: "POST", headers: {"Content-Type": "application/json", Authorization: "Bearer " + s.session.access_token}, body: "{}"});
     const j = await r.json().catch(() => ({}));
     if(r.ok && Number.isFinite(j.idr)){ DBAL.idr = j.idr; DBAL.usd = j.usd; DBAL.err = ""; }
     else DBAL.err = j.error || "Gagal memuat saldo Drip.";
   }catch(_){ DBAL.err = "Worker Drip tidak bisa dihubungi."; }
-  DBAL.t = Date.now(); DBAL.busy = false;
+  finally{ DBAL.t = Date.now(); DBAL.busy = false; }
   try{ ppRerender(); if(!$("drawer").hidden) renderDrawer(); }catch(_){}
 }
 const PPOB_MIN = 10000;   /* menu PPOB baru muncul kalau saldo >= Rp10.000 */
@@ -882,6 +884,7 @@ function ppRerender(){
   try{ if(!$("productView").hidden) updTotal(); }catch(_){}
   const h = $("ppHist"); if(h) h.innerHTML = ppHistHTML();
   try{ syncPpobMenu(); }catch(_){}
+  try{ if(!$("drawer").hidden) renderDrawer(); }catch(_){}   /* menu titik tiga terbuka: saldo ikut diperbarui tanpa refresh */
 }
 function ppReset(){
   PPX.saldo = null; PPX.orders = []; PPX.loaded = false; PPX.t = 0;
@@ -1115,7 +1118,7 @@ async function depCheck(manual){
   try{
     const j = await agpCall({action: "check_deposit", id: c.id});
     if(!DEP.cur || DEP.cur.id !== c.id) return;
-    if(j.status === "paid"){ depStopPoll(); DEP.cur = null; await ppLoadMine(); flash("Saldo bertambah " + rp(c.amount) + "."); if(PG.name === "deposit"){ PG.dep = 0; renderPage(); } return; }
+    if(j.status === "paid"){ depStopPoll(); DEP.cur = null; await ppLoadMine(); flash("Saldo bertambah " + cp(c.amount) + "."); if(PG.name === "deposit"){ PG.dep = 0; renderPage(); } return; }
     if(j.status === "expired" || j.status === "cancel"){ depStopPoll(); DEP.cur = null; flash("QRIS kedaluwarsa. Buat deposit baru."); if(PG.name === "deposit") renderPage(); return; }
     if(manual) flash("Belum ada pembayaran masuk.");
   }catch(e){ if(manual) flash(ppErr(e)); }
@@ -1554,7 +1557,7 @@ function renderOrderPage(body){
   if(o.status === "pending" && o.method === "Saldo"){
     h += `<div class="pgcard" style="text-align:center"><small>Bayar pakai saldo</small>
       <div class="big" style="margin-top:6px">${rp(o.total)}</div>
-      <p class="mut" style="margin-top:4px">Saldo kamu ${rp(getSaldo())} · Sisa setelah bayar ${rp(Math.max(0, getSaldo() - o.total))}</p>
+      <p class="mut" style="margin-top:4px">Saldo kamu ${cp(getSaldo())} · Sisa setelah bayar ${cp(Math.max(0, getSaldo() - o.total))}</p>
       <p class="mut" style="margin-top:4px">Konfirmasi sebelum <b id="payCd">--:--</b></p></div>
       ${orderCard(o)}
       <div class="swp" id="swp"><div class="swp-f" id="swpF"></div><div class="swp-t">Geser untuk konfirmasi</div><div class="swp-h" id="swpH">${IC.arrow}</div></div>
@@ -2003,7 +2006,7 @@ async function cloudSignIn(idToken){
   if(!cloudOn() || !idToken) return; const sb = await cloudClient(); if(!sb) return;
   const {error} = await sb.auth.signInWithIdToken({provider: "google", token: idToken});
   if(error) console.warn("Supabase login:", error.message);
-  else { cloudPull(true); try{ PPX.t = 0; PPX.loaded = false; }catch(_){} ppLoadMine(); try{ if(isAdmin()) dripCostLoad(); }catch(_){} }
+  else { cloudPull(true); try{ PPX.t = 0; PPX.loaded = false; }catch(_){} ppLoadMine(); try{ if(isAdmin()){ dripCostLoad(); dripBalLoad(true); } }catch(_){} }
 }
 async function cloudSignOut(){ try{ ppReset(); }catch(_){} try{ dripCostReset(); }catch(_){} if(!CLOUD.sb) return; try{ await CLOUD.sb.auth.signOut(); }catch(_){} }
 if(cloudOn()){
