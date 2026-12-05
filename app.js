@@ -1,6 +1,6 @@
 /* ================= EDIT BAGIAN INI ================= */
 const VERIF_IMG = "assets/image-c7069daf.png";
-const BRAND_IMG = "assets/image-08bbcee6.webp";
+const BRAND_IMG = "assets/alstore-official.svg";
 const LOGO_MARK = "assets/image-9848dc10.webp";
 const CONFIG = {
   supabaseUrl: "https://oktbpyuyveqegukfeydy.supabase.co",       // isi: Project URL dari Supabase (https://xxxx.supabase.co)
