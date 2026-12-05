@@ -17,9 +17,9 @@ const CONFIG = {
   channel2: "https://t.me/username_backup",
   banners: [
     // pic: gambar banner penuh (tanpa teks & tombol). Urutan = urutan tampil.
-    {title: "AL-STORE - al-store.biz.id", pic: "assets/image-a8ea2b20.webp"},
-    {title: "AL-STORE - Lebih mudah, lebih murah", pic: "assets/image-ad8f3f3b.webp"},
-    {title: "AL-STORE - Top Up, Game, E-Wallet & More", pic: "assets/image-93c8abdb.webp"}
+    {title: "AL-STORE - Bayar pakai QRIS", pic: "assets/banner-qris.webp"},
+    {title: "AL-STORE - Crypto Pay (SOL, BNB, BTC)", pic: "assets/banner-crypto.webp"},
+    {title: "AL-STORE - Android Rooting Guide", pic: "assets/banner-root.webp"}
   ],
   ticker: {on: true, speed: 5, items: ["Selamat datang di toko kami", "Website digital store otomatis 24 jam", "100% aman & terpercaya", "Pesanan diproses cepat"]}
 };
