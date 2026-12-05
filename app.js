@@ -332,7 +332,7 @@ function renderDrawer(){
   const nm = (USER && USER.name) || S.guest || "Tamu";
   $("drawerUser").innerHTML = `<div class="row"><div class="av">${esc(nm[0].toUpperCase())}</div>
     <div><div class="nm">@${esc(nm)}</div><span class="role">${isAdmin() ? "Admin" : "Member"}</span></div></div>
-    <div class="sal-box"><div><small>${dripSaldoOn() ? "SALDO DRIP" + (DBAL.usd && CUR !== "USD" ? " · $" + esc(DBAL.usd) : "") : "SALDO KAMU"}</small><b>${dripSaldoOn() && DBAL.idr == null ? (CUR === "USD" ? "$ —" : "Rp —") : cp(getSaldo())}</b>${dripSaldoOn() && DBAL.idr == null ? `<small style="display:block;font-size:11px;letter-spacing:0;opacity:.85">${esc(DBAL.err || "Menghubungkan ke Drip…")}</small>` : ""}</div><button type="button" class="topup" data-dm="topup"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Isi Saldo</button></div>
+    <div class="sal-box"><div><small>${dripSaldoOn() ? "SALDO DRIP" + (DBAL.usd && CUR !== "USD" ? " · $" + esc(DBAL.usd) : "") : "SALDO KAMU"}</small><b>${dripSaldoOn() && DBAL.idr == null ? (CUR === "USD" ? "$ —" : "Rp —") : saldoTxt(getSaldo())}</b>${dripSaldoOn() && DBAL.idr == null ? `<small style="display:block;font-size:11px;letter-spacing:0;opacity:.85">${esc(DBAL.err || "Menghubungkan ke Drip…")}</small>` : ""}</div><button type="button" class="topup" data-dm="topup"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Isi Saldo</button></div>
     <div class="ubtns"><button type="button" class="ghost" data-dm="hist">Riwayat Order</button><button type="button" class="ghost out" data-dm="logout">Logout</button></div>`;
   $("adminSlot").innerHTML = isAdmin() ? `<a href="#" data-dm="admin" role="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z" fill="currentColor"/><path d="M9 12l2 2 4-4" stroke="#07040f"/></svg><span>Panel Admin</span></a><a href="#" data-dm="adminguide" role="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg><span>Kelola Link Panduan</span></a>` : "";
   try{ if(dripSaldoOn()){ const t = $("drawerUser").querySelector(".topup"); if(t) t.style.setProperty("display", "none", "important"); } syncPpobMenu(); }catch(_){}
@@ -648,6 +648,7 @@ function setTab(t){
 const PPX = {saldo: null, orders: [], loaded: false, loading: false, busy: false, t: 0, timer: null, chs: null, deb: 0};
 var DBAL = {idr: null, usd: null, err: "", t: 0, busy: false};   /* saldo wallet Drip (khusus admin) */
 const dripSaldoOn = () => isAdmin();   /* admin selalu pakai saldo Drip (bukan saldo internal) */
+const saldoTxt = n => (CUR === "USD" && dripSaldoOn() && DBAL.usd != null && Number.isFinite(Number(DBAL.usd))) ? "$" + Number(DBAL.usd).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2}) : cp(n);   /* admin: USD asli dari Drip; member: Rupiah / kurs toko */
 const getSaldo = () => dripSaldoOn() ? Math.max(0, Number(DBAL.idr) || 0) : Math.max(0, Number(PPX.saldo) || 0);   /* member: profiles.saldo; admin: saldo Drip */
 async function dripBalLoad(force){
   const url = String(CONFIG.dripUrl || "").replace(/\/$/, "");
@@ -691,7 +692,7 @@ function refreshPay(total){
   const sal = getSaldo(), ok = sal >= total;
   b.classList.toggle("nsf", !ok); b.disabled = !ok; b.setAttribute("aria-disabled", String(!ok));   /* saldo kurang: abu-abu & tidak bisa ditekan */
   const sn = dripSaldoOn() ? "Saldo Drip" : "Saldo kamu";
-  sm.textContent = ok ? "Bayar pakai saldo · " + sn + " " + cp(sal) : "Saldo tidak cukup · " + sn + " " + cp(sal) + (usd ? " · isi saldo dulu" : "");
+  sm.textContent = ok ? "Bayar pakai saldo · " + sn + " " + saldoTxt(sal) : "Saldo tidak cukup · " + sn + " " + saldoTxt(sal) + (usd && !dripSaldoOn() ? " · isi saldo dulu" : "");
   if(!ok && S.pay === "Saldo" && !usd){
     S.pay = "QRIS";
     document.querySelectorAll(".pay").forEach(x => x.setAttribute("aria-pressed", x.dataset.m === "QRIS"));
@@ -880,7 +881,7 @@ function ppHistHTML(){
 }
 function ppRerender(){
   const s = $("ppSaldo"); if(s) s.textContent = ppSaldoText();
-  const d = $("depSaldo"); if(d) d.textContent = cp(getSaldo());
+  const d = $("depSaldo"); if(d) d.textContent = saldoTxt(getSaldo());
   try{ if(!$("productView").hidden) updTotal(); }catch(_){}
   const h = $("ppHist"); if(h) h.innerHTML = ppHistHTML();
   try{ syncPpobMenu(); }catch(_){}
@@ -1272,7 +1273,7 @@ function renderPage(){
     $("pgTitle").textContent = "Isi Saldo";
     if(!DEP.method) DEP.method = CUR === "USD" ? "solana" : "qris";   /* mode USD: langsung Solana; selain itu QRIS */
     const solM = DEP.method === "solana";
-    body.innerHTML = `<div class="pgcard row2"><div><small>${dripSaldoOn() ? "Saldo Drip" : "Saldo kamu"}</small><div class="big" id="depSaldo">${cp(getSaldo())}</div></div><span class="wic">${IC.wallet}</span></div>
+    body.innerHTML = `<div class="pgcard row2"><div><small>${dripSaldoOn() ? "Saldo Drip" : "Saldo kamu"}</small><div class="big" id="depSaldo">${saldoTxt(getSaldo())}</div></div><span class="wic">${IC.wallet}</span></div>
       <div class="pgcard"><small class="mut">Pilih metode isi saldo</small>
         <div class="seg2" role="group" style="margin-top:8px"><button type="button" data-act="depm" data-m="qris" aria-pressed="${!solM}"><img src="assets/image-6e3ce645.png" alt="QRIS" height="20" style="height:20px;width:auto"><span>Rupiah</span></button><button type="button" data-act="depm" data-m="solana" aria-pressed="${solM}"><img src="assets/solana-logo.png" alt="Solana" width="24" height="24" style="width:24px;height:24px;border-radius:50%"><span>Solana · USD</span></button></div></div>
       ${solM ? `<div id="solDep"></div>` : `<div class="pgcard"><label class="lb" for="depIn">Nominal deposit (Rupiah)</label>
