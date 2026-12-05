@@ -180,6 +180,8 @@
         <button class="pay" data-m="QRIS" aria-pressed="true"><span class="r"></span><span><b>QRIS</b><small>Proses paling lambat 1-3 menit</small></span><img class="qlogo" alt="QRIS" src="assets/image-6e3ce645.png"></button>
         <button class="pay" data-m="Saldo" aria-pressed="false"><span class="r"></span><span><b>Saldo</b><small>Bayar pakai saldo</small></span></button>
         <button class="pay" data-m="Solana" aria-pressed="false"><span class="r"></span><span><b>Solana (SOL)</b><small>Bayar dari wallet Phantom · tanpa biaya toko</small></span></button>
+        <button class="pay" data-m="BNB" aria-pressed="false" hidden style="display:none"><span class="r"></span><span><b>BNB (BNB Smart Chain)</b><small>Bayar dari wallet Phantom · tanpa biaya toko</small></span></button>
+        <button class="pay" data-m="BTC" aria-pressed="false" hidden style="display:none"><span class="r"></span><span><b>Bitcoin (BTC)</b><small>Dari Phantom / dompet BTC · lunas setelah 1 konfirmasi</small></span></button>
         <div class="err" id="err" role="alert"></div>
         <p class="legal">Dengan membeli, kamu menyetujui <a href="?halaman=syarat" data-help="syarat">Syarat &amp; Ketentuan</a> dan <a href="?halaman=garansi" data-help="garansi">Kebijakan Garansi</a>. Ada pertanyaan? Cek <a href="?halaman=faq" data-help="faq">FAQ</a>.</p>
       </div>
@@ -220,8 +222,9 @@
 <section class="modal" id="modal" hidden role="dialog" aria-modal="true"></section>
 <div class="flash" id="flash" role="status" hidden></div>
 
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 <script src="solana.js?v=3"></script>
+<script src="crypto.js?v=1"></script>
 <!-- Refresh halaman produk: tetap di produk dan stok ikut segar -->
 <script>
 /* Refresh di halaman produk: tetap di produk (tidak mampir ke beranda dulu) dan stok ikut segar.
