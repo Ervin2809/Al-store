@@ -1,2 +1,0 @@
-GitHub write test: SUCCESS
-Repository: Ervin2809/Al-store
