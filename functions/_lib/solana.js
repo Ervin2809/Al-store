@@ -55,7 +55,18 @@ export async function solIdrRate() {
   throw new Error("RATE_UNAVAILABLE");
 }
 
-const sbHead = env => { const k = env.SUPABASE_SERVICE_ROLE_KEY; if (!k) throw new Error("SUPABASE_SERVICE_ROLE_KEY belum diisi"); return { apikey: k, Authorization: "Bearer " + k, "Content-Type": "application/json" }; };
+// Kurs tetap toko: 1 USD = Rp20.000 (harus sama dengan USD_RATE di app.js). Bisa diganti lewat env USD_IDR_RATE.
+export const usdIdr = env => { const n = Number(env && env.USD_IDR_RATE); return Number.isFinite(n) && n > 0 ? n : 20000; };
+// Kurs live SOL/USD (setoran dalam USD dibayar dengan nilai pasar SOL): CoinGecko, cadangan Binance lalu Coinbase.
+export async function solUsdRate() {
+  const sane = n => Number.isFinite(n) && n > 1 && n < 10000;
+  try { const n = Number((await jget("https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd"))?.solana?.usd); if (sane(n)) return { rate: n, source: "coingecko" }; } catch (_) {}
+  try { const n = Number((await jget("https://api.binance.com/api/v3/ticker/price?symbol=SOLUSDT")).price); if (sane(n)) return { rate: n, source: "binance" }; } catch (_) {}
+  try { const n = Number((await jget("https://api.coinbase.com/v2/prices/SOL-USD/spot"))?.data?.amount); if (sane(n)) return { rate: n, source: "coinbase" }; } catch (_) {}
+  throw new Error("RATE_UNAVAILABLE");
+}
+
+const sbHead =env => { const k = env.SUPABASE_SERVICE_ROLE_KEY; if (!k) throw new Error("SUPABASE_SERVICE_ROLE_KEY belum diisi"); return { apikey: k, Authorization: "Bearer " + k, "Content-Type": "application/json" }; };
 export async function sbGet(env, path) {
   const r = await fetch(sbUrl(env) + "/rest/v1/" + path, { headers: sbHead(env) });
   if (!r.ok) throw new Error("supabase " + r.status);
@@ -63,6 +74,11 @@ export async function sbGet(env, path) {
 }
 export async function sbPatch(env, path, body) {
   const r = await fetch(sbUrl(env) + "/rest/v1/" + path, { method: "PATCH", headers: { ...sbHead(env), Prefer: "return=representation" }, body: JSON.stringify(body) });
+  if (!r.ok) { const e = new Error("supabase " + r.status); e.status = r.status; throw e; }
+  return r.json();
+}
+export async function sbInsert(env, table, body) {
+  const r = await fetch(sbUrl(env) + "/rest/v1/" + table, { method: "POST", headers: { ...sbHead(env), Prefer: "return=representation" }, body: JSON.stringify(body) });
   if (!r.ok) { const e = new Error("supabase " + r.status); e.status = r.status; throw e; }
   return r.json();
 }

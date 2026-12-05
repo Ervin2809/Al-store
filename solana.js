@@ -174,5 +174,153 @@
     };
     document.addEventListener("visibilitychange", function(){ if(!document.hidden && PG.name === "order" && S2.poll) check(PG.oid, false); });
     syncBtn();
+
+    /* ================= ISI SALDO LEWAT SOLANA (nominal USD) =================
+       Halaman "Isi Saldo" (app.js) punya pilihan QRIS (Rupiah) dan Solana (USD). Bagian ini mengisi #solDep.
+       Server: /api/solana/deposit. Saldo masuk = USD x kurs tetap (USD_RATE di app.js), dikreditkan server lewat credit_payment(). */
+    var SD = {cur: null, loaded: false, loading: false, busy: false, err: "", usd: 0, raw: "", poll: 0, cd: 0, chk: false};
+    var SD_MIN = 1, SD_MAX = 250, SD_QUICK = [1, 5, 10, 25, 50, 100];
+    var sdOn = function(){ return PG.name === "deposit" && DEP.method === "solana" && !!$("solDep"); };
+    var sdStop = function(){ clearInterval(SD.poll); clearInterval(SD.cd); SD.poll = SD.cd = 0; };
+    var usdTxt = function(n){ return "$" + Number(n).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2}); };
+    var sdIdr = function(u){ return Math.round(u * USD_RATE); };
+
+    function sdQr(text){
+      loadQr().then(function(){
+        var el = $("sdQr"); if(!el) return; el.innerHTML = "";
+        new QRCode(el, {text: text, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M});
+      }).catch(function(){ var e2 = $("sdQr"); if(e2) e2.innerHTML = '<p class="mut" style="color:#333">QR gagal dimuat. Pakai tombol "Buka di Phantom" atau transfer manual.</p>'; });
+    }
+
+    function sdFormHTML(){
+      var u = SD.usd;
+      return '<div class="pgcard"><label class="lb" for="sdIn">Nominal isi saldo (USD)</label>' +
+        '<input class="in" id="sdIn" inputmode="decimal" autocomplete="off" placeholder="$0.00" value="' + esc(SD.raw) + '">' +
+        '<div class="qgrid">' + SD_QUICK.map(function(v){ return '<button type="button" data-sd="quick" data-v="' + v + '">$' + v + '</button>'; }).join("") + '</div>' +
+        '<p class="mut" id="sdConv" style="margin-top:6px">' + (u >= SD_MIN ? 'Saldo bertambah ' + cp(sdIdr(u)) + ' (1 USD = ' + rp(USD_RATE) + ')' : '1 USD = ' + rp(USD_RATE)) + '</p>' +
+        '<p class="mut">Minimal $' + SD_MIN + ' • Maksimal $' + SD_MAX + '</p>' +
+        '<div class="err" id="sdErr" role="alert">' + esc(SD.err) + '</div>' +
+        '<button type="button" class="cta" data-sd="create"' + (SD.busy ? ' disabled' : '') + '>' + (SD.busy ? 'Memproses…' : IC.wallet + 'Bayar pakai Solana (SOL)') + '</button>' +
+        '<p class="mut" style="margin-top:10px">Bayar dengan SOL dari Phantom atau dompet lain. Jumlah SOL dihitung dari harga pasar saat ini dan dikunci 15 menit. Saldo bertambah otomatis setelah transaksi final.</p></div>';
+    }
+
+    function sdCardHTML(d){
+      var uri = d.uri, amt = d.sol;
+      return '<div class="pgcard" style="text-align:center"><small>Isi saldo pakai Solana (SOL) · ' + usdTxt(d.usd) + '</small>' +
+        '<div class="qrbox" id="sdQr" style="min-height:236px;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:12px;padding:8px;margin:8px auto;width:fit-content"><p class="mut" style="color:#333">Memuat QR…</p></div>' +
+        '<div class="big" style="margin-top:6px">' + esc(amt) + ' SOL</div>' +
+        '<p class="mut" style="margin-top:2px">≈ ' + usdTxt(d.usd) + ' · saldo bertambah ' + cp(d.idr) + ' · kurs terkunci</p>' +
+        '<p class="mut" style="margin-top:4px">Bayar sebelum <b id="sdCd">--:--</b></p>' +
+        '<p class="mut" id="sdSt">Menunggu pembayaran… (terdeteksi otomatis setelah transaksi final)</p>' +
+        '<a class="cta" href="' + esc(uri) + '" style="display:block;text-decoration:none;margin-top:10px">Buka di Phantom / Wallet</a>' +
+        '<p class="mut" style="margin-top:8px;font-size:12px">Scan QR atau pakai tombol di atas untuk dompet yang mendukung Solana Pay.</p>' +
+        '<details style="margin-top:12px;text-align:left"><summary style="cursor:pointer;text-align:center;font-weight:600">Pakai exchange / dompet lain? Transfer manual</summary>' +
+        '<div style="margin-top:8px">' + copyRow("Alamat tujuan (jaringan Solana)", d.merchant || MERCHANT) + copyRow("Jumlah SOL yang harus DITERIMA", amt, amt + " SOL") +
+        '<p class="mut" style="margin-top:10px;font-size:12px;line-height:1.5">• Pilih jaringan <b>Solana</b> dan token <b>SOL</b>.<br>' +
+        '• Kirim <b>PERSIS</b> jumlah di atas, jangan dibulatkan. Jumlah ini unik untuk setoranmu dan dipakai untuk mendeteksi pembayaran.<br>' +
+        '• Dari exchange, tambahkan biaya penarikan agar jumlah yang <b>diterima</b> tepat sama.<br>' +
+        '• Kurang atau lebih dari jumlah ini tidak terdeteksi otomatis. Hubungi CS dengan bukti transfer.<br>' +
+        '• Selesaikan sebelum waktu habis.</p></div></details></div>' +
+        '<button type="button" class="cta" data-sd="check" style="width:100%;margin-top:12px">Cek status pembayaran</button>' +
+        '<button type="button" class="ghost out" data-sd="cancel" style="margin-top:8px">Batalkan setoran</button>';
+    }
+
+    function sdDraw(){
+      var box = $("solDep"); if(!box) return;
+      sdStop();
+      if(!USER){ box.innerHTML = '<div class="pgcard"><p class="empty" style="text-align:center">Masuk dengan Google untuk isi saldo.</p></div>'; return; }
+      if(SD.loading && !SD.cur){ box.innerHTML = '<div class="pgcard"><p class="empty" style="text-align:center">Memuat…</p></div>'; return; }
+      if(!SD.cur){ box.innerHTML = sdFormHTML(); return; }
+      box.innerHTML = sdCardHTML(SD.cur);
+      sdQr(SD.cur.uri);
+      var cps = box.querySelectorAll("[data-copy]");
+      for(var i = 0; i < cps.length; i++){ (function(b){ b.onclick = function(){ copyText(b.getAttribute("data-copy")); }; })(cps[i]); }
+      var exp = Date.parse(SD.cur.expires) || 0;
+      var tick = function(){ var el = $("sdCd"); if(!el || !sdOn()){ sdStop(); return; }
+        var left = Math.max(0, exp - Date.now());
+        el.textContent = String(Math.floor(left / 60000)).padStart(2, "0") + ":" + String(Math.floor(left % 60000 / 1000)).padStart(2, "0"); };
+      tick(); SD.cd = setInterval(tick, 1000);
+      SD.poll = setInterval(function(){ if(!sdOn() || !$("sdQr")){ sdStop(); return; } if(!document.hidden) sdCheck(false); }, 3000);
+    }
+
+    async function sdLoad(){
+      if(SD.loaded || SD.loading || !USER) return;
+      SD.loading = true; sdDraw();
+      try{
+        var j = await api("/deposit", {action: "current"});
+        if(j.deposit) SD.cur = j.deposit;
+        else if(j.status === "paid"){ await ppLoadMine(); flash("Saldo bertambah " + cp(j.idr) + "."); }
+        SD.loaded = true;
+      }catch(e){ SD.err = (e && e.message) || ""; }
+      SD.loading = false;
+      if(sdOn()){ sdDraw(); if(j && j.status === "paid") renderPage(); }
+    }
+
+    async function sdCheck(manual){
+      var d = SD.cur; if(!d || SD.chk) return; SD.chk = true;
+      try{
+        var j = await api("/deposit", {action: "status", id: d.id});
+        if(!SD.cur || SD.cur.id !== d.id) return;
+        if(j.status === "paid"){ sdStop(); SD.cur = null; SD.usd = 0; SD.raw = ""; await ppLoadMine(); flash("Saldo bertambah " + cp(j.idr) + "."); if(PG.name === "deposit"){ DEP.list = null; renderPage(); } return; }
+        if(j.status === "expired" || j.status === "cancel"){ sdStop(); SD.cur = null; flash(j.status === "expired" ? "Setoran kedaluwarsa. Buat setoran baru." : "Setoran dibatalkan."); if(sdOn()){ sdDraw(); depLoad(); } return; }
+        if(manual) flash(j.rpc_error ? "Jaringan Solana sedang sibuk. Coba lagi." : "Belum ada pembayaran masuk.");
+      }catch(e){ if(manual) flash((e && e.message) || "Gagal cek status."); }
+      finally{ SD.chk = false; }
+    }
+
+    async function sdCreate(){
+      if(!USER){ openLogin(); flash("Masuk dulu untuk isi saldo."); return; }
+      if(SD.busy) return;
+      var u = Math.round(SD.usd * 100) / 100;
+      if(!(u >= SD_MIN && u <= SD_MAX)){ SD.err = "Nominal harus $" + SD_MIN + " sampai $" + SD_MAX + "."; sdDraw(); return; }
+      SD.err = ""; SD.busy = true; sdDraw();
+      try{
+        var j = await api("/deposit", {action: "create", usd: u});
+        if(j.status === "paid"){ await ppLoadMine(); flash("Saldo bertambah " + cp(j.idr) + "."); SD.cur = null; SD.usd = 0; SD.raw = ""; SD.busy = false; if(PG.name === "deposit"){ DEP.list = null; renderPage(); } return; }
+        SD.cur = j;
+        if(j.existing) flash("Kamu masih punya setoran Solana yang belum dibayar.");
+      }catch(e){ SD.err = (e && e.message) || "Gagal membuat setoran."; }
+      SD.busy = false;
+      if(sdOn()){ sdDraw(); depLoad(); }
+    }
+
+    async function sdCancel(){
+      var d = SD.cur; if(!d) return;
+      if(!window.confirm("Jika kamu sudah mengirim SOL, JANGAN batalkan (saldo tetap masuk otomatis). Lanjut batalkan setoran?")) return;
+      try{
+        var j = await api("/deposit", {action: "cancel", id: d.id});
+        if(j.status === "paid"){ await ppLoadMine(); flash("Pembayaran sudah terdeteksi. Saldo bertambah " + cp(j.idr) + "."); }
+        else flash("Setoran dibatalkan.");
+        sdStop(); SD.cur = null; if(PG.name === "deposit"){ DEP.list = null; renderPage(); }
+      }catch(e){ flash((e && e.message) || "Gagal membatalkan. Coba lagi."); }
+    }
+
+    window.solDepRender = function(){
+      if(!SD.loaded && USER) sdLoad(); else sdDraw();
+    };
+    /* input nominal: tidak render ulang halaman supaya keyboard tidak tertutup */
+    var pgb = $("pgBody");
+    pgb.addEventListener("input", function(e){
+      if(!e.target || e.target.id !== "sdIn") return;
+      var raw = String(e.target.value).replace(",", ".").replace(/[^0-9.]/g, "");
+      var dot = raw.indexOf("."); if(dot >= 0) raw = raw.slice(0, dot + 1) + raw.slice(dot + 1).replace(/\./g, "").slice(0, 2);
+      if(raw !== e.target.value) e.target.value = raw;
+      SD.raw = raw; SD.usd = parseFloat(raw) || 0; SD.err = "";
+      var c = $("sdConv"), er = $("sdErr");
+      if(er) er.textContent = "";
+      if(c) c.textContent = SD.usd >= SD_MIN ? "Saldo bertambah " + cp(sdIdr(SD.usd)) + " (1 USD = " + rp(USD_RATE) + ")" : "1 USD = " + rp(USD_RATE);
+    });
+    pgb.addEventListener("click", function(e){
+      var b = e.target.closest ? e.target.closest("[data-sd]") : null; if(!b) return;
+      var a = b.getAttribute("data-sd");
+      if(a === "quick"){ SD.usd = +b.getAttribute("data-v"); SD.raw = String(SD.usd); SD.err = ""; sdDraw(); }
+      else if(a === "create") sdCreate();
+      else if(a === "check") sdCheck(true);
+      else if(a === "cancel") sdCancel();
+    });
+    document.addEventListener("visibilitychange", function(){ if(!document.hidden && sdOn() && SD.cur) sdCheck(false); });
+    /* ganti akun / keluar: bersihkan setoran yang tersimpan di memori */
+    var _sdUser = USER && USER.email;
+    setInterval(function(){ var n = USER && USER.email; if(n !== _sdUser){ _sdUser = n; sdStop(); SD.cur = null; SD.loaded = false; SD.err = ""; if(sdOn()) window.solDepRender(); } }, 2000);
   }catch(e){ try{ console.warn("solana.js nonaktif:", e && e.message); }catch(_){} }
 })();

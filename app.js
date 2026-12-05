@@ -868,7 +868,7 @@ function ppHistHTML(){
 }
 function ppRerender(){
   const s = $("ppSaldo"); if(s) s.textContent = ppSaldoText();
-  const d = $("depSaldo"); if(d) d.textContent = rp(getSaldo());
+  const d = $("depSaldo"); if(d) d.textContent = cp(getSaldo());
   try{ if(!$("productView").hidden) updTotal(); }catch(_){}
   const h = $("ppHist"); if(h) h.innerHTML = ppHistHTML();
   try{ syncPpobMenu(); }catch(_){}
@@ -1076,17 +1076,17 @@ function saveOrder(p, pk, qty, total, method){
   return id;
 }
 
-const DEP = {cur: null, list: null, timer: 0, busy: false};
+const DEP = {cur: null, list: null, timer: 0, busy: false, method: ""};   /* method: "qris" (Rupiah) | "solana" (USD, ditangani solana.js) */
 const DEP_LAB = {pending: "Menunggu pembayaran", paid: "Berhasil", expired: "Kedaluwarsa", cancel: "Dibatalkan"};
 function depHistHTML(){
   if(!USER) return `<p class="empty" style="text-align:center">Masuk dengan Google untuk isi saldo.</p>`;
   if(!DEP.list) return `<p class="empty" style="text-align:center">Memuat…</p>`;
   if(!DEP.list.length) return `<p class="empty" style="text-align:center">Belum ada deposit.</p>`;
-  return DEP.list.map(d => `<div class="hist"><b>${rp(d.amount)}</b><small>${esc(fmtDate(d.created_at))} · ${esc(DEP_LAB[d.status] || d.status)}</small></div>`).join("");
+  return DEP.list.map(d => `<div class="hist"><b>${rp(d.amount)}</b><small>${d.method === "solana" ? "Solana" + (d.usd_amount != null ? " · $" + Number(d.usd_amount).toFixed(2) : "") + " · " : ""}${esc(fmtDate(d.created_at))} · ${esc(DEP_LAB[d.status] || d.status)}</small></div>`).join("");
 }
 async function depLoad(){
   const s = await ppSession(); if(!s){ DEP.list = []; const h0 = $("depHist"); if(h0) h0.innerHTML = depHistHTML(); return; }
-  try{ const r = await s.sb.from("deposits").select("id,amount,status,created_at").order("created_at", {ascending: false}).limit(20); DEP.list = r.data || []; }catch(_){ DEP.list = DEP.list || []; }
+  try{ const r = await s.sb.from("deposits").select("id,amount,status,created_at,method,usd_amount").order("created_at", {ascending: false}).limit(20); DEP.list = r.data || []; }catch(_){ DEP.list = DEP.list || []; }
   const h = $("depHist"); if(h) h.innerHTML = depHistHTML();
 }
 function depQrCard(){
@@ -1257,8 +1257,12 @@ function renderPage(){
     if(sec && !ROUTING && PG.tab !== "faq") setTimeout(() => helpGo(PG.tab, false), 250);
   } else if(n === "deposit"){
     $("pgTitle").textContent = "Isi Saldo";
-    body.innerHTML = `<div class="pgcard row2"><div><small>${dripSaldoOn() ? "Saldo Drip" : "Saldo kamu"}</small><div class="big" id="depSaldo">${rp(getSaldo())}</div></div><span class="wic">${IC.wallet}</span></div>
-      <div class="pgcard"><label class="lb" for="depIn">Nominal deposit (Rupiah)</label>
+    if(!DEP.method) DEP.method = CUR === "USD" ? "solana" : "qris";   /* mode USD: langsung Solana; selain itu QRIS */
+    const solM = DEP.method === "solana";
+    body.innerHTML = `<div class="pgcard row2"><div><small>${dripSaldoOn() ? "Saldo Drip" : "Saldo kamu"}</small><div class="big" id="depSaldo">${cp(getSaldo())}</div></div><span class="wic">${IC.wallet}</span></div>
+      <div class="pgcard"><small class="mut">Pilih metode isi saldo</small>
+        <div class="seg2" role="group" style="margin-top:8px"><button type="button" data-act="depm" data-m="qris" aria-pressed="${!solM}">QRIS · Rupiah</button><button type="button" data-act="depm" data-m="solana" aria-pressed="${solM}">Solana · USD</button></div></div>
+      ${solM ? `<div id="solDep"></div>` : `<div class="pgcard"><label class="lb" for="depIn">Nominal deposit (Rupiah)</label>
         <input class="in" id="depIn" inputmode="numeric" autocomplete="off" placeholder="Rp 0" value="${PG.dep ? rp(PG.dep) : ""}">
         <div class="qgrid">${DEPOSIT.quick.map(v => `<button type="button" data-act="quick" data-v="${v}">${v.toLocaleString("id-ID")}</button>`).join("")}</div>
         ${DEPOSIT.bonusText ? `<div class="bonus">${IC.gift}<span>${esc(DEPOSIT.bonusText)}</span></div>` : ""}
@@ -1266,9 +1270,10 @@ function renderPage(){
         <div class="err" id="depErr" role="alert"></div>
         <button type="button" class="cta" data-act="deposit">${IC.wallet}Bayar pakai QRIS</button>
         <p class="mut" style="margin-top:10px">Scan QRIS, saldo bertambah otomatis setelah pembayaran terdeteksi.</p></div>
-      ${DEP.cur ? depQrCard() : ""}
+      ${DEP.cur ? depQrCard() : ""}`}
       <div class="pgcard"><h4 class="ph">${IC.hist}Riwayat deposit</h4><div id="depHist">${depHistHTML()}</div></div>`;
-    if(DEP.cur) depStartPoll();
+    if(solM){ if(window.solDepRender) window.solDepRender(); else { const sd = $("solDep"); if(sd) sd.innerHTML = `<div class="pgcard"><p class="empty" style="text-align:center">Memuat…</p></div>`; } }   /* UI Solana ada di solana.js */
+    else if(DEP.cur) depStartPoll();
     depLoad();
   } else if(n === "orders"){
     $("pgTitle").textContent = "Pesanan Saya";
@@ -2216,6 +2221,7 @@ $("pgBody").addEventListener("click", e => {
   else if(a === "filter"){ PG.filter = b.dataset.f; renderPage(); }
   else if(a === "quick"){ PG.dep = +b.dataset.v; renderPage(); }
   else if(a === "depchk"){ depCheck(true); }
+  else if(a === "depm"){ if(DEP.method !== b.dataset.m){ DEP.method = b.dataset.m; renderPage(); } }
   else if(a === "cp" || a === "cpk") copyText(b.dataset.id);
   else if(a === "payview"){ showPage("order", "a", b.dataset.id); }
   else if(a === "trk"){ if(PG.name !== "orders") showPage("orders", "b"); PG.tab = "b"; renderPage(); replaceUrl(null, slugOfPage(PG.name, "b")); $("trkIn").value = b.dataset.id; trackOrder(b.dataset.id); }
