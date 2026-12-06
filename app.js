@@ -805,7 +805,7 @@ $("buy").onclick = () => {
     <div class="sum"><div><span>Produk</span><b>${esc(p.name)} · ${esc(pk[0])} × ${S.qty}</b></div><div><span>Total</span><b>${cp(total)}</b></div><div><span>Metode</span><b>${esc(S.pay)}</b></div></div>
     <button type="button" class="wa" id="cfOk" style="width:100%;border:0">${S.pay === "Saldo" ? "Beli" : "Konfirmasi Pesanan"}</button>
     <button type="button" class="ghost" data-close style="margin-top:8px">Batal</button></div>`);
-  $("cfOk").onclick = () => {
+  $("cfOk").onclick = async () => {
     if(S.pay === "Saldo" && getSaldo() < total){ closeAll(); updTotal(); flash("Saldo tidak cukup."); return; }
     if(!USER && S.pay === "Saldo") S.pay = "QRIS";
     const oid = saveOrder(p, pk, S.qty, total, S.pay);
@@ -1518,6 +1518,8 @@ async function oqCreate(id){
   OQ.busy = true; OQ.err = "";
   try{
     const j = await agpCall({action: "create_order_qris", ref: o.id, amount: o.total});
+    if(j.status === "paid"){setOrderStatus(id,"done");if(PG.name==="order"&&PG.oid===id)renderPage();flash("Pembayaran sudah diterima.");return;}
+    if(j.status === "expired" || j.status === "cancel"){setOrderStatus(id,"fail");if(PG.name==="order"&&PG.oid===id)renderPage();return;}
     const l2 = lsGet("alstore_orders", []), o2 = l2.find(x => x.id === id);
     if(o2){ o2.pay = {id: j.id, qr_string: j.qr_string, qr_image: j.qr_image || "", checkout_url: j.checkout_url || "", exp: j.expiry_time ? Date.parse(String(j.expiry_time).replace(" ", "T") + "+07:00") || 0 : 0}; lsSet("alstore_orders", l2); }
   }catch(e){ OQ.err = (e && e.message) || "Gagal membuat QRIS."; }
