@@ -62,10 +62,21 @@ export async function usdRate(coin) {
   if (coin.coinbase) { try { const n = Number((await jget("https://api.coinbase.com/v2/prices/" + coin.coinbase + "/spot"))?.data?.amount); if (sane(n)) return { rate: n, source: "coinbase" }; } catch (_) {} }
   throw new Error("RATE_UNAVAILABLE");
 }
+async function usdIdrRate() {
+  const sources = [
+    async () => Number((await jget("https://open.er-api.com/v6/latest/USD"))?.rates?.IDR),
+    async () => Number((await jget("https://api.frankfurter.app/latest?from=USD&to=IDR"))?.rates?.IDR),
+    async () => Number((await jget("https://latest.currency-api.pages.dev/v1/currencies/usd.json"))?.usd?.idr),
+  ];
+  for (const get of sources) {
+    try { const n = await get(); if (Number.isFinite(n) && n > 10000 && n < 30000) return n; } catch (_) {}
+  }
+  throw new Error("USD_IDR_UNAVAILABLE");
+}
 export async function idrRate(coin) {
   const sane = n => Number.isFinite(n) && n > coin.usd[0] * 10000 && n < coin.usd[1] * 25000;
   try { const n = Number((await jget("https://api.coingecko.com/api/v3/simple/price?ids=" + coin.cg + "&vs_currencies=idr"))?.[coin.cg]?.idr); if (sane(n)) return { rate: n, source: "coingecko" }; } catch (_) {}
-  // POL: gunakan sumber harga cadangan independen jika CoinGecko gagal / membatasi permintaan.
+  // CoinPaprika menjadi sumber alternatif langsung dalam IDR untuk Polygon.
   if (coin.code === "POL") {
     try {
       const p = await jget("https://api.coinpaprika.com/v1/tickers/pol-polygon-ecosystem-token?quotes=IDR");
@@ -73,9 +84,10 @@ export async function idrRate(coin) {
       if (sane(n)) return { rate: n, source: "coinpaprika" };
     } catch (_) {}
   }
+  // Jangan bergantung pada satu API kurs USD/IDR: jika provider pertama down, coba provider berikutnya.
   const u = await usdRate(coin);
-  const n = u.rate * Number((await jget("https://open.er-api.com/v6/latest/USD"))?.rates?.IDR);
-  if (sane(n)) return { rate: n, source: "usd-cross" };
+  const n = u.rate * await usdIdrRate();
+  if (sane(n)) return { rate: n, source: u.source + "-usd-idr" };
   throw new Error("RATE_UNAVAILABLE");
 }
 
