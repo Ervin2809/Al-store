@@ -7,9 +7,9 @@
 (function(){
   "use strict";
   var QR_CDN = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
-  var NAME = {BNB: "BNB", BTC: "Bitcoin (BTC)"};
-  var BSC = {chainId: "0x38", chainName: "BNB Smart Chain", nativeCurrency: {name: "BNB", symbol: "BNB", decimals: 18}, rpcUrls: ["https://bsc-dataseed.bnbchain.org"], blockExplorerUrls: ["https://bscscan.com"]};
-  var EXPLORER = {BNB: "https://bscscan.com/tx/", BTC: "https://mempool.space/tx/"};
+  var NAME = {BNB: "BNB", ETH: "Ethereum (ETH)", POL: "Polygon (POL)", BTC: "Bitcoin (BTC)"};
+  var EVM = {BNB:{chainId:"0x38",chainName:"BNB Smart Chain",nativeCurrency:{name:"BNB",symbol:"BNB",decimals:18},rpcUrls:["https://bsc-dataseed.bnbchain.org"],blockExplorerUrls:["https://bscscan.com"]},ETH:{chainId:"0x1",chainName:"Ethereum Mainnet",nativeCurrency:{name:"Ether",symbol:"ETH",decimals:18},rpcUrls:["https://ethereum-rpc.publicnode.com"],blockExplorerUrls:["https://etherscan.io"]},POL:{chainId:"0x89",chainName:"Polygon",nativeCurrency:{name:"POL",symbol:"POL",decimals:18},rpcUrls:["https://polygon-bor-rpc.publicnode.com"],blockExplorerUrls:["https://polygonscan.com"]}};
+  var EXPLORER = {BNB: "https://bscscan.com/tx/", ETH:"https://etherscan.io/tx/", POL:"https://polygonscan.com/tx/", BTC: "https://mempool.space/tx/"};
   var C = {poll: 0, cd: 0, busy: {}, err: {}, info: {}};
   window.CRY_ON = window.CRY_ON || {};
   try{
@@ -204,7 +204,7 @@
       var pb = body.querySelector('[data-cry="phantom"]');
       if(pb) pb.onclick = async function(){
         pb.disabled = true; pb.textContent = "Membuka Phantom…";
-        try{ var hash = await payEvmPhantom(q.address, q.units); if(hash){ flash("Transaksi terkirim. Menunggu konfirmasi…"); await submitTx(id, hash); return; } }
+        try{ var hash = await payEvmPhantom(q.coin, q.address, q.units); if(hash){ flash("Transaksi terkirim. Menunggu konfirmasi…"); await submitTx(id, hash); return; } }
         catch(e){ flash(friendly(e)); }
         pb.disabled = false; pb.textContent = "Bayar dengan Phantom";
       };
@@ -291,7 +291,7 @@
       var pb = box.querySelector('[data-cry="phantom"]');
       if(pb) pb.onclick = async function(){
         pb.disabled = true; pb.textContent = "Membuka Phantom…";
-        try{ var hash = await payEvmPhantom(d.address, d.units); if(hash){ flash("Transaksi terkirim. Menunggu konfirmasi…"); s.cur.tx = hash; s.inf = {confirming: true, tx: hash}; dDraw(c); await dCheck(c, true, hash); return; } }
+        try{ var hash = await payEvmPhantom(c, d.address, d.units); if(hash){ flash("Transaksi terkirim. Menunggu konfirmasi…"); s.cur.tx = hash; s.inf = {confirming: true, tx: hash}; dDraw(c); await dCheck(c, true, hash); return; } }
         catch(e){ flash(friendly(e)); }
         pb.disabled = false; pb.textContent = "Bayar dengan Phantom";
       };
