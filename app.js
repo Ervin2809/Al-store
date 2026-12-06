@@ -582,7 +582,7 @@ let PENDING_SLUG = "";
 function urlFor(p, hal, ex){
   const q = new URLSearchParams(location.search); q.delete("produk"); q.delete("halaman"); q.delete("item");
   if(ex) Object.keys(ex).forEach(k => { if(ex[k]) q.set(k, ex[k]); });
-  if(p && !PRODUCT_PATHS) q.set("produk", p.slug);
+  if(p && !PRODUCT_PATHS) q.set("produk", p.slug || slugify(p.name));
   if(hal) q.set("halaman", hal);
   const qs = q.toString();
   return (p && PRODUCT_PATHS ? "/produk/" + p.slug : "/") + (qs ? "?" + qs : "");
@@ -627,7 +627,7 @@ function routeFromUrl(initial){
   const sl = slugFromUrl(), hal = halFromUrl(); ROUTING = true;
   try{
     if(!initial && (!$("modal").hidden || !$("drawer").hidden)) closeAll();
-    if(sl){ const p = DB.products.find(x => x.slug === sl); if(p){ openProduct(p.id); return true; } if(initial) return false; showHome(); return true; }
+    if(sl){ let p = DB.products.find(x => x.slug === sl); if(!p && (sl === "undefined" || sl === "null")) p = DB.products.find(x => x.id === "al-reseller-basic" || x.reseller); if(p){ openProduct(p.id); return true; } if(initial) return false; showHome(); return true; }
     if(hal && openBySlug(hal)) return true;
     if(!$("productView").hidden || !$("pageView").hidden){ closeAll(); showHome(); REOPEN = true; }
     else if(!$("modal").hidden) closeAll();
@@ -1839,7 +1839,7 @@ function applyResellerProducts(){
   const price=resellerPrices().basic;
   DB.products=DB.products.filter(p=>!p.reseller && p.id!=="al-reseller-basic");
   if(price>0) DB.products.push({
-    id:"al-reseller-basic",name:"Reseller Basic",short:"RESELLER BASIC",cat:"RESELLER",platform:"DIGITAL",
+    id:"al-reseller-basic",slug:"reseller-basic",name:"Reseller Basic",short:"RESELLER BASIC",cat:"RESELLER",platform:"DIGITAL",
     hue:278,img:"",sold:0,popular:0,desc:"Aktifkan akun AlSTORE menjadi reseller. Status reseller tetap aktif meskipun harga produk berubah.",
     how:["Masuk ke akun AlSTORE.","Pilih Reseller Basic dan selesaikan pembayaran.","Setelah pembayaran terverifikasi, akun otomatis diaktifkan sebagai reseller."],
     packages:[["Aktivasi Reseller",price]],reseller:1,manualPrice:1,drip:0
