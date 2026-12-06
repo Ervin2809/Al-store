@@ -499,7 +499,8 @@ function renderAdminPage(body){
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">${stat("Produk", DB.products.length)}${stat("Pesanan", orders.length)}${stat("Menunggu", pending)}${stat("Total order", rp(sum))}</div>
     <button type="button" class="cta" data-gonav="admindrip" style="margin-top:0">Produk Drip &amp; Harga</button>
     <button type="button" class="cta" data-gonav="adminreseller" style="margin-top:10px">Produk Reseller (Produk Sendiri)</button>
-    <button type="button" class="cta" data-gonav="adminmarkup" style="margin-top:10px">Markup Harga</button>
+    <button type="button" class="cta" data-gonav="adminmarkup" style="margin-top:10px">Markup Harga Member</button>
+     <button type="button" class="cta" data-gonav="adminresellerprice" style="margin-top:10px">Harga Produk Reseller</button>
     <button type="button" class="cta" data-gonav="adminbanner" style="margin-top:10px">Kelola Banner Beranda</button>
     <button type="button" class="cta" data-gonav="adminlb" style="margin-top:10px">Edit Leaderboard</button>
     <button type="button" class="cta" data-gonav="adminguide" style="margin-top:10px">Kelola Link Panduan</button>
@@ -1394,7 +1395,7 @@ function renderPage(){
     renderDRP();
   } else if(n === "adminreseller"){
     renderResellerAdmin();
-  } else if(n === "adminmarkup"){
+  } else if(n === "adminresellerprice"){ renderRM(); } else if(n === "adminmarkup"){
     renderMK();
   } else if(n === "adminbanner"){
     renderBN();
@@ -1830,6 +1831,8 @@ $("pgBody").addEventListener("click", e => {
 /* ---------- markup harga & banner beranda (edit dari panel admin) ---------- */
 const MK_KEY = "alstore_markup", BN_KEY = "alstore_banners";
 const RS_KEY = "alstore_reseller";
+const RM_KEY = "alstore_reseller_markup";
+let RM = null;
 let RSE = null;
 function resellerPrices(){
   const v=lsGet(RS_KEY, {});
@@ -1869,6 +1872,17 @@ let MK = null, BN = null;
 function captureBase(){ DB.products.forEach(p => { p.base = p.packages.map(k => k[1]); }); }
 function markupOf(p){ const m = lsGet(MK_KEY, {g: 0, p: {}}), v = m.p && m.p[p.id]; return Math.max(0, Math.round(+(v != null && v !== "" ? v : m.g) || 0)); }
 function applyMarkup(){ DB.products.forEach(p => { if(p.drip || p.reseller || p.manualPrice) return; const mk = markupOf(p); p.packages.forEach((k, i) => { k[1] = (p.base[i] != null ? p.base[i] : k[1]) + mk; }); }); }
+function resellerMarkupOf(p){ const m=lsGet(RM_KEY,{g:0,p:{}}), v=m.p&&m.p[p.id]; return Math.max(0,Math.round(+(v!=null&&v!==""?v:m.g)||0)); }
+function applyResellerMarkup(){
+  DB.products.forEach(p=>{
+    if(p.drip||p.reseller||p.manualPrice) return;
+    const member=markupOf(p), reseller=resellerMarkupOf(p);
+    p.packages.forEach((k,i)=>{
+      const base=Number(p.base[i]!=null?p.base[i]:k[1])||0;
+      k[1]=base+(PPX.isReseller?reseller:member);
+    });
+  });
+}
 function applyBannerOverride(){ const bo = lsGet(BN_KEY, null); if(Array.isArray(bo)) DB.banners = normDB({banners: bo}).banners; }
 /* ---------- teks berjalan & label platform (edit dari panel admin) ---------- */
 const TK_KEY = "alstore_ticker", PL_KEY = "alstore_plat";
@@ -2052,7 +2066,7 @@ captureBase(); applyMarkup(); applyBannerOverride(); applyTickerOverride(); appl
 /* ================= SINKRON SUPABASE (data admin dipakai bersama semua HP) =================
    Yang disinkronkan: markup, banner, teks berjalan, label platform, leaderboard, link panduan.
    Baca: semua pengunjung. Tulis: hanya admin (login Google) -> dijaga RLS di Supabase. */
-var CLOUD_KEYS = ["alstore_markup", "alstore_banners", "alstore_ticker", "alstore_plat", "alstore_lb", "alstore_guides", "alstore_reseller"];
+var CLOUD_KEYS = ["alstore_markup", "alstore_reseller_markup", "alstore_banners", "alstore_ticker", "alstore_plat", "alstore_lb", "alstore_guides", "alstore_reseller"];
 var CLOUD = {sb: null, ready: null, subbed: false};
 function cloudOn(){ return !!(CONFIG.supabaseUrl && CONFIG.supabaseKey); }
 function cloudLib(){
@@ -2074,7 +2088,7 @@ function cloudClient(){
 function cloudApplyAll(){
   const d = normDB(clone(DEFAULT_DB));
   DB.banners = d.banners; DB.ticker = d.ticker;
-  applyResellerProducts(); captureBase(); applyMarkup(); applyBannerOverride(); applyTickerOverride(); applyPlatOverride();
+  applyResellerProducts(); captureBase(); applyMarkup(); applyResellerMarkup(); applyBannerOverride(); applyTickerOverride(); applyPlatOverride();
   refreshAll();
   try{
     const ae = document.activeElement, typing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
@@ -2133,6 +2147,40 @@ if(cloudOn()){
   setInterval(() => { if(!document.hidden) cloudPull(false); }, 60000);                             /* cadangan kalau realtime putus */
 }
 
+
+function rmLoad(){ const m=lsGet(RM_KEY,{g:0,p:{}}); RM={g:m.g||0,p:Object.assign({},m.p||{})}; }
+function renderRM(){
+  $("pgTitle").textContent="Harga Produk Reseller"; if(!RM) rmLoad();
+  const num=v=>Math.max(0,Math.round(+v||0));
+  const rows=DB.products.filter(p=>!p.drip&&!p.reseller&&!p.manualPrice).map(p=>{
+    const own=RM.p[p.id], mk=num(own!=null&&own!==""?own:RM.g);
+    return `<div class="pgcard"><b>${esc(p.name)}</b> <small class="mut">${esc(p.platform)}</small>
+      <label class="lb" style="display:block;margin-top:8px">Markup reseller produk ini (Rp) — kosong = pakai markup umum</label>
+      <input class="in" data-rm="p" data-id="${esc(p.id)}" inputmode="numeric" placeholder="${num(RM.g)}" value="${own!=null&&own!==""?num(own):""}">
+      ${p.base.map((b,i)=>`<div class="hist" style="margin-top:6px"><small>${esc(p.packages[i][0])}: harga dasar ${rp(b)} + ${rp(mk)} = <b>${rp(b+mk)}</b></small></div>`).join("")}</div>`;
+  }).join("");
+  const y=window.scrollY;
+  $("pgBody").innerHTML=`<p class="mut" style="margin:0 0 10px">Atur markup khusus akun reseller. Harga reseller = harga dasar + markup reseller. Harga member tetap memakai pengaturan Markup Harga Member. Perubahan hanya berlaku untuk pembelian baru.</p>
+    <div class="pgcard"><label class="lb" style="display:block">Markup umum semua produk reseller (Rp)</label><input class="in" data-rm="g" inputmode="numeric" placeholder="0" value="${num(RM.g)||""}"></div>
+    ${rows}<button type="button" class="cta" data-rm-save style="margin-top:0">Simpan &amp; terapkan</button>
+    <button type="button" class="sm" data-rm-reset style="margin:10px auto 0">Hapus semua markup reseller</button>`;
+  window.scrollTo(0,y);
+}
+$("pgBody").addEventListener("input",e=>{
+  const k=e.target.dataset&&e.target.dataset.rm;if(!k||!RM)return;
+  const v=e.target.value.replace(/[^0-9]/g,"");if(v!==e.target.value)e.target.value=v;
+  if(k==="g")RM.g=v;else if(v==="")delete RM.p[e.target.dataset.id];else RM.p[e.target.dataset.id]=v;
+});
+$("pgBody").addEventListener("click",e=>{
+  if(!RM||!e.target.closest)return;
+  if(e.target.closest("[data-rm-save]")){
+    const out={g:Math.max(0,Math.round(+RM.g||0)),p:{}};
+    Object.keys(RM.p).forEach(id=>{out.p[id]=Math.max(0,Math.round(+RM.p[id]||0));});
+    lsSet(RM_KEY,out);cloudPush(RM_KEY,out);applyResellerMarkup();refreshAll();rmLoad();renderRM();flash("Markup harga reseller disimpan.");
+  }else if(e.target.closest("[data-rm-reset]")){
+    lsSet(RM_KEY,{g:0,p:{}});cloudPush(RM_KEY,{g:0,p:{}});applyResellerMarkup();refreshAll();rmLoad();renderRM();flash("Markup reseller dihapus.");
+  }
+});
 function mkLoad(){ const m = lsGet(MK_KEY, {g: 0, p: {}}); MK = {g: m.g || 0, p: Object.assign({}, m.p || {})}; }
 function renderMK(){
   $("pgTitle").textContent = "Markup Harga";
