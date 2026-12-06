@@ -796,6 +796,7 @@ $("buy").onclick = () => {
     if(!USER){ flash("Masuk dulu untuk bayar pakai saldo."); openLogin(); return; }
     if(getSaldo() < prod().packages[S.pkg][1] * S.qty){ flash("Saldo tidak cukup. Isi saldo dulu lewat menu."); return; }
   }
+  if(prod().reseller && !USER){ flash("Masuk dulu untuk membeli Reseller Basic."); openLogin(); return; }
   const name = (USER && USER.name) || S.guest || "Tamu";
   if(!USER && S.pay === "Saldo") S.pay = "QRIS";
   $("err").textContent = "";
@@ -811,7 +812,7 @@ $("buy").onclick = () => {
     const oid = saveOrder(p, pk, S.qty, total, S.pay);
     if(!USER) lsSet("alstore_active", oid);
     const list = lsGet("alstore_orders", []); if(list[0] && list[0].id === oid){ list[0].buyer = name; list[0].phone = phone;
-      if(p.drip){ list[0].drip = 1; list[0].sku = pk[2]; list[0].ref = (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16))); }   /* produk Drip: key asli dibeli server */
+      if(p.drip || p.reseller){ list[0].drip = 1; list[0].reseller = !!p.reseller; list[0].sku = pk[2] || ""; list[0].ref = (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16))); }   /* Drip / Reseller diproses server */
       lsSet("alstore_orders", list); }
     closeAll(); showPage("order", "a", oid);
   };
@@ -1548,10 +1549,10 @@ async function doCreate(id){
   if(!o || o.srv || o.status !== "pending" || DO.busy[id]) return;
   DO.busy[id] = 1; DO.err[id] = "";
   try{
-    const j = await coCall({action: "create", sku: o.sku, qty: o.qty, method: o.method, ref: o.ref, expect: o.total, buyer: o.buyer || ""});
+    const j = await coCall({action: o.reseller ? "reseller_create" : "create", sku: o.sku, qty: o.qty, method: o.method, ref: o.ref, expect: o.total, buyer: o.buyer || ""});
     const o2 = doApply(id, j.order);
     if(o.method === "Saldo") saldoReload();
-    if(o2 && o2.status === "done"){ clearGuestLock(); flash("Pembelian berhasil. Key sudah siap."); }
+    if(o2 && o2.status === "done"){ clearGuestLock(); flash(o2.reseller ? "Reseller Basic aktif. Akun kamu sudah menjadi reseller." : "Pembelian berhasil. Key sudah siap."); }
   }catch(e){
     DO.err[id] = (e && e.message) || "Gagal membuat pesanan.";
     /* error pasti (input/harga/stok/saldo): pesanan ditutup. Error jaringan: boleh dicoba lagi dengan ref yang sama (aman, tidak dobel). */
@@ -1565,7 +1566,7 @@ async function doCheck(id, manual){
   try{
     const before = JSON.stringify([o.status, o.sv]);
     const o2 = doApply(id, (await coCall({action: "status", id: o.srv.id, token: o.srv.token})).order);
-    if(o2 && o2.status === "done"){ clearGuestLock(); if(o2.method === "Saldo") saldoReload(); flash("Key sudah siap."); }
+    if(o2 && o2.status === "done"){ clearGuestLock(); if(o2.method === "Saldo") saldoReload(); flash(o2.reseller ? "Reseller Basic aktif." : "Key sudah siap."); }
     if(o2 && o2.status === "fail" && o2.method === "Saldo") saldoReload();
     if(o2 && JSON.stringify([o2.status, o2.sv]) !== before){ DO.busy[id] = 0; doRerender(id); return; }
     if(manual) flash(o2 && o2.sv && o2.sv.paid ? "Pembayaran diterima, key sedang diambil." : "Belum ada pembayaran masuk.");
@@ -1655,7 +1656,7 @@ function renderOrderPage(body){
       ${OQ.err && !q ? `<button type="button" class="cta" data-act="oqretry" style="width:100%;margin-top:12px">Coba buat QRIS lagi</button>` : `<button type="button" class="cta" data-act="pay" style="width:100%;margin-top:12px">Cek status pembayaran</button>`}
       <button type="button" class="ghost out" data-act="cancel" style="margin-top:8px">Batalkan pesanan</button>`;
   } else if(o.status === "done"){
-    h += `<div class="pgcard" style="text-align:center"><div style="font-size:44px;line-height:1;color:var(--ok)">✓</div><h2 class="pgh" style="margin-top:8px">Pembayaran sukses</h2><p class="mut">${o.drip ? "Key kamu sudah siap. Salin dan simpan baik-baik." : "Pesananmu sedang diproses admin."}</p></div>
+    h += `<div class="pgcard" style="text-align:center"><div style="font-size:44px;line-height:1;color:var(--ok)">✓</div><h2 class="pgh" style="margin-top:8px">Pembayaran sukses</h2><p class="mut">${o.reseller ? "Pembayaran sukses. Akun kamu sudah aktif sebagai Reseller Basic." : o.drip ? "Key kamu sudah siap. Salin dan simpan baik-baik." : "Pesananmu sedang diproses admin."}</p></div>
       ${orderCard(Object.assign({}, o, {__opt: {reveal: true, drop: true}}))}
       ${reviewBox(o)}
       <button type="button" class="cta" data-act="guide" style="margin-top:14px;background:#22c55e;color:#04210f">Panduan Pasang</button>
