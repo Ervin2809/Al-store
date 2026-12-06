@@ -1,4 +1,4 @@
-/* Pembayaran BNB (BNB Smart Chain) & Bitcoin untuk AlSTORE. Dimuat setelah app.js dan solana.js; membungkus fungsi app.js.
+/* Pembayaran BNB, Ethereum, Polygon & Bitcoin untuk AlSTORE. Dimuat setelah app.js dan solana.js; membungkus fungsi app.js.
    Pola sama dengan Solana: kurs dikunci di server (/api/crypto/order), jumlah UNIK per pesanan, verifikasi on-chain di server.
    - BNB: tombol "Bayar dengan Phantom" (provider EVM Phantom, jaringan BNB Smart Chain) -> TX hash dikirim otomatis ke server.
           Transfer manual dari exchange/dompet lain: salin alamat + jumlah, lalu tempel TX hash.
@@ -13,7 +13,7 @@
   var C = {poll: 0, cd: 0, busy: {}, err: {}, info: {}};
   window.CRY_ON = window.CRY_ON || {};
   try{
-    var isCry = function(m){ return m === "BNB" || m === "BTC"; };
+    var isCry = function(m){ return m === "BNB" || m === "ETH" || m === "POL" || m === "BTC"; };
     var onOrder = function(id){ return PG.name === "order" && PG.oid === id; };
     var getO = function(id){ return lsGet("alstore_orders", []).find(function(x){ return x.id === id; }); };
     var patchO = function(id, fn){ var l = lsGet("alstore_orders", []), x = l.find(function(y){ return y.id === id; }); if(x){ fn(x); lsSet("alstore_orders", l); } return x; };
@@ -72,15 +72,15 @@
       return j;
     }
 
-    /* ---- Phantom EVM: kirim BNB di BNB Smart Chain, kembalikan TX hash ---- */
+    /* ---- Phantom EVM: kirim native BNB / ETH / POL di jaringan yang benar ---- */
     function evmProvider(){
       var ph = window.phantom && window.phantom.ethereum;
       if(ph) return ph;
       if(window.ethereum && window.ethereum.isPhantom) return window.ethereum;
       return null;
     }
-    async function payBnbPhantom(address, units){
-      var p = evmProvider();
+    async function payEvmPhantom(coin, address, units){
+      var p = evmProvider(), cfg = EVM[coin];
       if(!p){
         if(mobile){ location.href = "https://phantom.app/ul/browse/" + encodeURIComponent(location.href) + "?ref=" + encodeURIComponent(location.origin); return null; }
         window.open("https://phantom.com/download", "_blank", "noopener");
@@ -88,14 +88,14 @@
       }
       var acc = await p.request({method: "eth_requestAccounts"});
       if(!acc || !acc[0]) throw new Error("Wallet tidak terhubung.");
-      try{ await p.request({method: "wallet_switchEthereumChain", params: [{chainId: BSC.chainId}]}); }
+      try{ await p.request({method: "wallet_switchEthereumChain", params: [{chainId: cfg.chainId}]}); }
       catch(e){
-        if(e && e.code === 4001) throw new Error("Ganti jaringan ke BNB Smart Chain dibatalkan.");
-        try{ await p.request({method: "wallet_addEthereumChain", params: [BSC]}); }
-        catch(_){ throw new Error("Wallet belum bisa pindah ke BNB Smart Chain. Aktifkan jaringan BNB Chain di pengaturan Phantom, atau pakai transfer manual."); }
+        if(e && e.code === 4001) throw new Error("Ganti jaringan ke " + cfg.chainName + " dibatalkan.");
+        try{ await p.request({method: "wallet_addEthereumChain", params: [cfg]}); }
+        catch(_){ throw new Error("Wallet belum bisa pindah ke " + cfg.chainName + ". Aktifkan jaringan tersebut di Phantom, atau pakai transfer manual."); }
       }
       var cid = await p.request({method: "eth_chainId"}).catch(function(){ return ""; });
-      if(String(cid).toLowerCase() !== BSC.chainId) throw new Error("Wallet belum di jaringan BNB Smart Chain. Pilih BNB Chain di Phantom lalu coba lagi.");
+      if(String(cid).toLowerCase() !== cfg.chainId) throw new Error("Wallet belum di jaringan " + cfg.chainName + ". Pilih jaringan tersebut di Phantom lalu coba lagi.");
       var hash = await p.request({method: "eth_sendTransaction", params: [{from: acc[0], to: address, value: weiHex(units)}]});
       if(!isHash(hash)) throw new Error("Transaksi tidak terkirim.");
       return hash.toLowerCase();
@@ -116,9 +116,9 @@
         '<p class="mut" id="' + pre + 'St">' + esc(st) + '</p>' +
         (inf.tx_error ? '<p class="err">' + esc(inf.tx_error) + '</p>' : "") +
         (tx ? '<p class="mut" style="font-size:12px;word-break:break-all">TX: <a href="' + EXPLORER[coin] + esc(tx) + '" target="_blank" rel="noopener">' + esc(tx.slice(0, 14) + "…" + tx.slice(-8)) + '</a></p>' : "");
-      if(coin === "BNB"){
+      if(coin !== "BTC"){
         h += (tx && !inf.tx_error ? "" : '<button type="button" class="cta" data-cry="phantom" style="width:100%;margin-top:10px">Bayar dengan Phantom</button>' +
-          '<p class="mut" style="margin-top:8px;font-size:12px">Phantom akan diminta pindah ke jaringan <b>BNB Smart Chain</b> lalu mengirim jumlah persis.</p>');
+          '<p class="mut" style="margin-top:8px;font-size:12px">Phantom akan diminta pindah ke jaringan <b>' + esc(q.network) + '</b> lalu mengirim jumlah persis.</p>');
       } else {
         h += '<a class="cta" href="' + esc(q.uri) + '" style="display:block;text-decoration:none;margin-top:10px">Buka di dompet Bitcoin</a>' +
           '<p class="mut" style="margin-top:8px;font-size:12px">Di Phantom: <b>Kirim</b> → <b>Bitcoin</b> → tempel alamat dan jumlah di bawah. Atau scan QR dari dompet lain.</p>';
@@ -204,7 +204,7 @@
       var pb = body.querySelector('[data-cry="phantom"]');
       if(pb) pb.onclick = async function(){
         pb.disabled = true; pb.textContent = "Membuka Phantom…";
-        try{ var hash = await payBnbPhantom(q.address, q.units); if(hash){ flash("Transaksi terkirim. Menunggu konfirmasi…"); await submitTx(id, hash); return; } }
+        try{ var hash = await payEvmPhantom(q.address, q.units); if(hash){ flash("Transaksi terkirim. Menunggu konfirmasi…"); await submitTx(id, hash); return; } }
         catch(e){ flash(friendly(e)); }
         pb.disabled = false; pb.textContent = "Bayar dengan Phantom";
       };
@@ -240,7 +240,7 @@
     /* ---- tombol metode bayar: hanya untuk produk Drip, mode Rupiah, dan koin yang aktif ---- */
     function syncBtns(){
       var p = null; try{ p = prod(); }catch(_){}
-      ["BNB", "BTC"].forEach(function(m){
+      ["BNB", "ETH", "POL", "BTC"].forEach(function(m){
         var b = document.querySelector('.pay[data-m="' + m + '"]'); if(!b) return;
         var ok = !!window.CRY_ON[m] && CUR !== "USD" && !!(p && p.drip && !dripOff(p));
         b.hidden = !ok; b.style.display = ok ? "" : "none";
@@ -273,7 +273,7 @@
         '<p class="mut">Minimal $' + D_MIN + ' • Maksimal $' + D_MAX + '</p>' +
         '<div class="err" id="cdErr" role="alert">' + esc(s.err) + '</div>' +
         '<button type="button" class="cta" data-cd="create"' + (s.busy ? ' disabled' : '') + '>' + (s.busy ? 'Memproses…' : IC.wallet + 'Bayar pakai ' + NAME[c]) + '</button>' +
-        '<p class="mut" style="margin-top:10px">' + (c === "BTC" ? 'Kirim BTC dari Phantom atau dompet lain. Jumlah dikunci ' + 30 + ' menit, saldo bertambah setelah 1 konfirmasi blok.' : 'Bayar BNB dari Phantom (jaringan BNB Smart Chain) atau dompet lain. Jumlah dikunci 15 menit, saldo bertambah otomatis setelah transaksi terkonfirmasi.') + '</p></div>';
+        '<p class="mut" style="margin-top:10px">' + (c === "BTC" ? "Kirim BTC dari Phantom atau dompet lain. Jumlah dikunci 30 menit, saldo bertambah setelah 1 konfirmasi blok." : "Bayar " + NAME[c] + " dari Phantom atau dompet lain pada jaringan " + EVM[c].chainName + ". Jumlah dikunci 15 menit, saldo bertambah otomatis setelah transaksi terkonfirmasi.") + '</p></div>';
     }
 
     function dDraw(c){
@@ -291,7 +291,7 @@
       var pb = box.querySelector('[data-cry="phantom"]');
       if(pb) pb.onclick = async function(){
         pb.disabled = true; pb.textContent = "Membuka Phantom…";
-        try{ var hash = await payBnbPhantom(d.address, d.units); if(hash){ flash("Transaksi terkirim. Menunggu konfirmasi…"); s.cur.tx = hash; s.inf = {confirming: true, tx: hash}; dDraw(c); await dCheck(c, true, hash); return; } }
+        try{ var hash = await payEvmPhantom(d.address, d.units); if(hash){ flash("Transaksi terkirim. Menunggu konfirmasi…"); s.cur.tx = hash; s.inf = {confirming: true, tx: hash}; dDraw(c); await dCheck(c, true, hash); return; } }
         catch(e){ flash(friendly(e)); }
         pb.disabled = false; pb.textContent = "Bayar dengan Phantom";
       };
@@ -361,7 +361,7 @@
     }
 
     window.cryDepRender = function(c){
-      ["BNB", "BTC"].forEach(function(x){ if(x !== c) dStop(x); });
+      ["BNB", "ETH", "POL", "BTC"].forEach(function(x){ if(x !== c) dStop(x); });
       DS.coin = c;
       var s = dst(c);
       if(!s.loaded && USER) dLoad(c); else dDraw(c);
@@ -388,7 +388,7 @@
     });
     document.addEventListener("visibilitychange", function(){ if(!document.hidden && dOn(DS.coin) && dst(DS.coin).cur) dCheck(DS.coin, false); });
     var _cdUser = USER && USER.email;
-    setInterval(function(){ var n = USER && USER.email; if(n !== _cdUser){ _cdUser = n; ["BNB", "BTC"].forEach(function(c){ dStop(c); DS.st[c] = null; }); if(PG.name === "deposit" && $("cryDep")) window.cryDepRender(DS.coin); } }, 2000);
+    setInterval(function(){ var n = USER && USER.email; if(n !== _cdUser){ _cdUser = n; ["BNB", "ETH", "POL", "BTC"].forEach(function(c){ dStop(c); DS.st[c] = null; }); if(PG.name === "deposit" && $("cryDep")) window.cryDepRender(DS.coin); } }, 2000);
 
     /* ---- koin aktif dari server ---- */
     fetch("/api/crypto/config", {headers: {accept: "application/json"}}).then(function(r){ return r.ok ? r.json() : {coins: {}}; }).then(function(j){
