@@ -1837,12 +1837,18 @@ let RM = null;
 let RSE = null;
 function resellerPrices(){
   const v=lsGet(RS_KEY, {});
-  return {basic:Math.max(0,Math.round(+v.basic||0))};
+  return {
+    basic:Math.max(0,Math.round(+v.basic||0)),
+    cost:Math.max(0,Math.round(+v.cost||0)),
+    hidden:!!v.hidden
+  };
 }
 function applyResellerProducts(){
-  const price=resellerPrices().basic;
+  const cfg=resellerPrices();
+  const automatic=cfg.cost;
+  const price=cfg.basic>0?cfg.basic:automatic;
   DB.products=DB.products.filter(p=>!p.reseller && p.id!=="al-reseller-basic");
-  if(price>0) DB.products.push({
+  if(price>0 && !cfg.hidden) DB.products.push({
     id:"al-reseller-basic",slug:"reseller-basic",name:"Reseller Basic",short:"RESELLER BASIC",cat:"RESELLER",platform:"DIGITAL",
     hue:278,img:"",sold:0,popular:0,desc:"Aktifkan akun AlSTORE menjadi reseller. Status reseller tetap aktif meskipun harga produk berubah.",
     how:["Masuk ke akun AlSTORE.","Pilih Reseller Basic dan selesaikan pembayaran.","Setelah pembayaran terverifikasi, akun otomatis diaktifkan sebagai reseller."],
@@ -1851,19 +1857,45 @@ function applyResellerProducts(){
 }
 function renderResellerAdmin(){
   $("pgTitle").textContent="Produk Reseller";
-  const p=resellerPrices();
-  $("pgBody").innerHTML=`<p class="mut" style="margin:0 0 12px">Produk Reseller Basic milik AL-STORE. Harga dapat diubah kapan saja. Perubahan harga hanya berlaku untuk pembelian baru; reseller yang sudah aktif tetap aktif.</p>
-    <div class="pgcard"><b>Reseller Basic</b><label class="lb" style="display:block;margin-top:8px">Harga jual (Rp)</label><input class="in" id="rsBasic" inputmode="numeric" placeholder="Masukkan harga Reseller Basic" value="${p.basic||""}"></div>
-    <p class="mut" id="rsErr" style="color:#ff6b6b"></p><button type="button" class="cta" id="rsSave">Simpan harga &amp; tampilkan produk</button>
-    <p class="mut" style="margin-top:10px">Harga Rp0 akan menyembunyikan produk dari beranda.</p>`;
+  const p=resellerPrices(), automatic=p.cost, shown=p.basic>0?p.basic:automatic;
+  const profit=shown-p.cost;
+  $("pgBody").innerHTML=`<p class="mut" style="margin:0 0 12px">Atur modal dan harga jual Reseller Basic. Harga otomatis mengikuti modal (untung 0%). Isi Harga manual untuk menentukan harga jual sendiri. Keuntungan dihitung otomatis dan perubahan harga hanya berlaku untuk pembelian baru; reseller yang sudah aktif tetap aktif.</p>
+    <div class="pgcard">
+      <b>Reseller Basic</b>
+      <div class="hist" style="display:block;margin-top:10px;padding:12px">
+        <b>Aktivasi Reseller</b>
+        <div class="mut" style="margin-top:8px">Modal</div>
+        <input class="in" id="rsCost" inputmode="numeric" placeholder="Masukkan modal (Rp)" value="${p.cost||""}">
+        <div class="mut" style="margin-top:10px">Harga otomatis: <b id="rsAuto">${rp(automatic)}</b></div>
+        <label class="lb" style="display:block;margin-top:10px">Harga manual (Rp) — kosong = otomatis</label>
+        <input class="in" id="rsBasic" inputmode="numeric" placeholder="Kosong = harga otomatis" value="${p.basic||""}">
+        <div class="mut" style="margin-top:10px">Harga tampil: <b id="rsShow">${rp(shown)}</b></div>
+        <div class="mut" id="rsProfit" style="margin-top:4px">Untung: <b style="color:${profit>=0?"#16a34a":"#dc2626"}">${rp(profit)}</b></div>
+        <label style="display:block;margin-top:12px;font-size:13px"><input type="checkbox" id="rsHide"${p.hidden?" checked":""}> Sembunyikan produk ini dari beranda</label>
+      </div>
+    </div>
+    <p class="mut" id="rsErr" style="color:#ff6b6b"></p>
+    <button type="button" class="cta" id="rsSave">Simpan &amp; terapkan</button>
+    <p class="mut" style="margin-top:10px">Jika harga tampil Rp0 atau produk disembunyikan, produk tidak muncul di beranda. Pengaturan tersimpan ke Supabase dan berlaku di perangkat lain.</p>`;
+  const num=v=>Math.max(0,Math.round(+String(v||"").replace(/[^0-9]/g,"")||0));
+  const preview=()=>{
+    const cost=num($("rsCost").value), manual=num($("rsBasic").value);
+    const price=manual>0?manual:cost, gain=price-cost;
+    $("rsAuto").textContent=rp(cost);
+    $("rsShow").textContent=rp(price);
+    $("rsProfit").innerHTML='Untung: <b style="color:'+(gain>=0?'#16a34a':'#dc2626')+'">'+rp(gain)+'</b>';
+  };
+  $("rsCost").addEventListener("input",preview);
+  $("rsBasic").addEventListener("input",preview);
   $("rsSave").onclick=async()=>{
-    const basic=Math.max(0,Math.round(+$("rsBasic").value.replace(/[^0-9]/g,"")||0));
-    if(!basic){$("rsErr").textContent="Harga Reseller Basic harus lebih dari Rp0.";return;}
-    const value={basic};
+    const cost=num($("rsCost").value), basic=num($("rsBasic").value), hidden=$("rsHide").checked;
+    const price=basic>0?basic:cost;
+    if(!hidden && price<=0){$("rsErr").textContent="Isi modal atau harga manual terlebih dahulu.";return;}
+    const value={basic,cost,hidden};
     lsSet(RS_KEY,value);
     await cloudPush(RS_KEY,value);
     applyResellerProducts(); captureBase(); refreshAll();
-    flash("Harga Reseller Basic disimpan.");
+    flash("Pengaturan harga Reseller Basic disimpan.");
     renderResellerAdmin();
   };
 }
