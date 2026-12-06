@@ -1394,6 +1394,7 @@ function renderPage(){
       <div class="live" role="status"><i aria-hidden="true"></i><span>Live · diperbarui otomatis</span></div>`;
     const tick = () => {
       if(!$("cdD")){ clearInterval(cdTimer); return; }
+      lbRefresh();
       const nx = lbNext(cfg);
       let s = Math.max(0, Math.floor((nx - Date.now()) / 1000));
       const d = Math.floor(s / 86400); s %= 86400; const h = Math.floor(s / 3600); s %= 3600;
