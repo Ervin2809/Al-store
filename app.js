@@ -1933,7 +1933,7 @@ function applyResellerMarkup(){
       const base=resellerCostOf(p,i);
       const sku=k[2], adminCost=isAdmin()&&p.drip&&DCOST&&DCOST.map&&sku?Number(DCOST.map[sku])||0:0;
       /* Admin selalu melihat harga modal asli Drip; member tetap memakai harga jual member. */
-      k[1]=PPX.isReseller?resellerPriceOf(p,i,base):(adminCost>0?adminCost:(p.drip?Number(p.base&&p.base[i]!=null?p.base[i]:k[1])||0:base+markupOf(p)));
+      k[1]=isAdmin()?(adminCost>0?adminCost:(p.drip?Number(p.base&&p.base[i]!=null?p.base[i]:k[1])||0:base+markupOf(p))):(PPX.isReseller?resellerPriceOf(p,i,base):(p.drip?Number(p.base&&p.base[i]!=null?p.base[i]:k[1])||0:base+markupOf(p)));
     });
   });
 }
