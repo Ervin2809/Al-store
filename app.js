@@ -92,7 +92,7 @@ async function setLang(code){
 }
 (function(){
  const b=document.getElementById("curBtn"), l=document.getElementById("langBtn");
- if(b){b.textContent=CUR;b.title="Currency: "+CUR;b.addEventListener("click",()=>setLang(LANG==="id"?"en":"id"));}
+ if(b){b.textContent=CUR;b.title="Currency follows selected language";b.addEventListener("click",()=>{if(l)l.click();});}
  if(l){l.textContent=LOCALES[LANG].flag;l.title="Change language";l.addEventListener("click",()=>{
    const opts=Object.keys(LOCALES).map(k=>'<button type="button" class="lang-option" data-lang="'+k+'" style="display:flex;align-items:center;gap:12px;width:100%;padding:13px 15px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--text);text-align:left;font:inherit"><span style="font-size:22px">'+LOCALES[k].flag+'</span><span style="flex:1;font-weight:700">'+LOCALES[k].name+'</span><small>'+LOCALES[k].currency+'</small>'+(LANG===k?'<b>✓</b>':'')+'</button>').join("");
    openModal('<div class="hd"><h5>🌐 Language / Bahasa</h5><button class="x" data-close aria-label="Close">×</button></div><div>'+opts+'</div>');
