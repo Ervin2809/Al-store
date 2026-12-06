@@ -161,7 +161,7 @@
     function syncBtn(){
       var b = document.querySelector('.pay[data-m="Solana"]'); if(!b) return;
       var p = null; try{ p = prod(); }catch(_){}
-      var ok = CUR !== "USD" && !!(p && p.drip && !dripOff(p));   /* mode USD: beli hanya pakai Saldo */
+      var ok = CUR !== "USD" && !!(p && (p.drip || p.reseller) && !dripOff(p));   /* mode USD: beli hanya pakai Saldo */
       b.hidden = !ok; b.style.display = ok ? "" : "none";
       if(ok){ b.disabled = false; b.removeAttribute("aria-disabled"); b.style.filter = ""; }
       else if(S.pay === "Solana"){ var to = CUR === "USD" ? "Saldo" : "QRIS"; S.pay = to; document.querySelectorAll(".pay").forEach(function(x){ x.setAttribute("aria-pressed", x.dataset.m === to); }); }
@@ -170,7 +170,7 @@
     updTotal = function(){ var t = _upd.apply(this, arguments); try{ syncBtn(); }catch(_){} return t; };
     var buy = $("buy"), _buy = buy.onclick;
     buy.onclick = function(){
-      if(S.pay === "Solana"){ var p = prod(); if(!p || !p.drip){ flash("Bayar Solana hanya untuk produk otomatis."); return; } }
+      if(S.pay === "Solana"){ var p = prod(); if(!p || (!p.drip && !p.reseller)){ flash("Bayar Solana hanya untuk produk otomatis."); return; } }
       return _buy.apply(this, arguments);
     };
     document.addEventListener("visibilitychange", function(){ if(!document.hidden && PG.name === "order" && S2.poll) check(PG.oid, false); });
