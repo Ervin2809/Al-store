@@ -8,9 +8,15 @@
 import { sbGet, sbPatch, sbRpc } from "./solana.js";
 
 export const COINS = {
-  BNB: { code: "BNB", dep: "bnb", net: "BNB Smart Chain (BEP20)", quoteMin: 15, graceMin: 5, offsetMax: 999, conf: 3,
+  BNB: { code: "BNB", dep: "bnb", net: "BNB Smart Chain (BEP20)", chainId: 56, quoteMin: 15, graceMin: 5, offsetMax: 999, conf: 3,
          cg: "binancecoin", binance: "BNBUSDT", coinbase: null, usd: [20, 50000],
-         envKey: "BNB_MERCHANT", cfgKey: "crypto_bnb_address", valid: a => /^0x[0-9a-fA-F]{40}$/.test(a) },
+         envKey: "BNB_MERCHANT", cfgKey: "crypto_bnb_address", rpcEnv: "BSC_RPC_URL", rpcs: ["https://bsc-dataseed.bnbchain.org","https://bsc-rpc.publicnode.com","https://bsc-dataseed1.binance.org"], explorer: "https://bscscan.com/tx/", valid: a => /^0x[0-9a-fA-F]{40}$/.test(a) },
+  ETH: { code: "ETH", dep: "eth", net: "Ethereum Mainnet (ERC20)", chainId: 1, quoteMin: 15, graceMin: 5, offsetMax: 999, conf: 3,
+         cg: "ethereum", binance: "ETHUSDT", coinbase: "ETH-USD", usd: [100, 100000],
+         envKey: "ETH_MERCHANT", cfgKey: "crypto_eth_address", rpcEnv: "ETH_RPC_URL", rpcs: ["https://ethereum-rpc.publicnode.com","https://cloudflare-eth.com"], explorer: "https://etherscan.io/tx/", valid: a => /^0x[0-9a-fA-F]{40}$/.test(a) },
+  POL: { code: "POL", dep: "pol", net: "Polygon PoS", chainId: 137, quoteMin: 15, graceMin: 5, offsetMax: 999, conf: 64,
+         cg: "polygon-ecosystem-token", binance: "POLUSDT", coinbase: null, usd: [0.01, 100],
+         envKey: "POL_MERCHANT", cfgKey: "crypto_pol_address", rpcEnv: "POL_RPC_URL", rpcs: ["https://polygon-bor-rpc.publicnode.com","https://polygon-rpc.com"], explorer: "https://polygonscan.com/tx/", valid: a => /^0x[0-9a-fA-F]{40}$/.test(a) },
   BTC: { code: "BTC", dep: "btc", net: "Bitcoin", quoteMin: 30, graceMin: 15, offsetMax: 199, conf: 1,
          cg: "bitcoin", binance: "BTCUSDT", coinbase: "BTC-USD", usd: [1000, 5000000],
          envKey: "BTC_MERCHANT", cfgKey: "crypto_btc_address", valid: a => /^(bc1[02-9ac-hj-np-z]{11,71}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/.test(a) },
@@ -23,9 +29,10 @@ export async function merchants(env) {
   if (Date.now() - ADDR.t > 60000) {
     const v = {};
     let cfg = [];
-    try { cfg = await sbGet(env, "ai_config?key=in.(crypto_bnb_address,crypto_btc_address)&select=key,value"); } catch (_) {}
+    try { cfg = await sbGet(env, "ai_config?key=in.(crypto_bnb_address,crypto_btc_address,crypto_eth_address,crypto_pol_address)&select=key,value"); } catch (_) {}
     for (const c of Object.values(COINS)) {
-      const a = String(env[c.envKey] || (cfg.find(r => r.key === c.cfgKey) || {}).value || "").trim();
+      const defaults = { ETH: "0x9a277f88c7172529fbfdd2929069b9d165cdee30", POL: "0x9a277f88c7172529fbfdd2929069b9d165cdee30" };
+      const a = String(env[c.envKey] || (cfg.find(r => r.key === c.cfgKey) || {}).value || defaults[c.code] || "").trim();
       if (c.valid(a)) v[c.code] = c.code === "BNB" ? a.toLowerCase() : a;
     }
     ADDR = { t: Date.now(), v };
@@ -38,7 +45,7 @@ export const unitsToStr = u => { u = Number(u); const w = Math.floor(u / 1e8), f
 export const unitsToWei = u => BigInt(u) * 10000000000n;
 export function payUri(coin, addr, units, label) {
   if (coin.code === "BTC") return "bitcoin:" + addr + "?amount=" + unitsToStr(units) + "&label=AlSTORE&message=" + encodeURIComponent(label);
-  return "ethereum:" + addr + "@56?value=" + unitsToWei(units).toString();
+  return "ethereum:" + addr + "@" + coin.chainId + "?value=" + unitsToWei(units).toString();
 }
 export const randOffset = coin => 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % coin.offsetMax);
 
@@ -65,11 +72,12 @@ export async function idrRate(coin) {
 }
 
 // ---- BNB Smart Chain ----
-const BSC_RPCS = ["https://bsc-dataseed.bnbchain.org", "https://bsc-rpc.publicnode.com", "https://bsc-dataseed1.binance.org"];
-async function bsc(env, method, params) {
-  const list = env.BSC_RPC_URL ? [env.BSC_RPC_URL, ...BSC_RPCS] : BSC_RPCS;
+// ---- EVM native coin transfer (BNB / ETH / POL) ----
+async function evmRpc(env, coin, method, params) {
+  const list = coin.rpcs || [];
+  const custom = coin.rpcEnv && env[coin.rpcEnv] ? [env[coin.rpcEnv], ...list] : list;
   let last;
-  for (const url of list) {
+  for (const url of custom) {
     try {
       const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(8000) });
       if (!r.ok) throw new Error("http " + r.status);
@@ -78,28 +86,29 @@ async function bsc(env, method, params) {
       return j.result;
     } catch (e) { last = e; }
   }
-  throw new Error("BSC_RPC " + (last && last.message));
+  throw new Error(coin.code + "_RPC " + (last && last.message));
 }
 export const isEvmHash = h => typeof h === "string" && /^0x[0-9a-fA-F]{64}$/.test(h);
+const unitsToWei = u => BigInt(u) * 10000000000n;
 
-// Periksa satu TX BNB. state: ok | wait (belum masuk blok / kurang konfirmasi) | unknown (belum terlihat) | bad (bukan pembayaran ini)
-export async function checkBnbTx(env, addr, row, hash) {
-  const tx = await bsc(env, "eth_getTransactionByHash", [hash]);
+// Periksa native coin EVM: tujuan, nilai persis, status sukses, konfirmasi dan waktu blok.
+export async function checkEvmTx(env, coin, addr, row, hash) {
+  const tx = await evmRpc(env, coin, "eth_getTransactionByHash", [hash]);
   if (!tx) return { state: "unknown" };
-  if (String(tx.to || "").toLowerCase() !== addr) return { state: "bad", reason: "Alamat tujuan TX ini bukan alamat toko." };
-  if (BigInt(tx.value) !== unitsToWei(row.crypto_units)) return { state: "bad", reason: "Jumlah BNB di TX ini tidak sama persis dengan tagihan." };
+  if (String(tx.to || "").toLowerCase() !== addr.toLowerCase()) return { state: "bad", reason: "Alamat tujuan TX ini bukan alamat toko." };
+  if (BigInt(tx.value) !== unitsToWei(row.crypto_units)) return { state: "bad", reason: "Jumlah " + coin.code + " di TX ini tidak sama persis dengan tagihan." };
   if (!tx.blockNumber) return { state: "wait" };
-  const rc = await bsc(env, "eth_getTransactionReceipt", [hash]);
+  const rc = await evmRpc(env, coin, "eth_getTransactionReceipt", [hash]);
   if (!rc) return { state: "wait" };
   if (rc.status !== "0x1") return { state: "bad", reason: "Transaksi gagal di jaringan." };
-  const head = Number(BigInt(await bsc(env, "eth_blockNumber", [])));
+  const head = Number(BigInt(await evmRpc(env, coin, "eth_blockNumber", [])));
   const bn = Number(BigInt(rc.blockNumber));
-  if (head - bn + 1 < COINS.BNB.conf) return { state: "wait" };
-  const blk = await bsc(env, "eth_getBlockByNumber", [rc.blockNumber, false]);
+  if (head - bn + 1 < coin.conf) return { state: "wait" };
+  const blk = await evmRpc(env, coin, "eth_getBlockByNumber", [rc.blockNumber, false]);
   const t = Number(BigInt(blk.timestamp)) * 1000;
   const exp = Date.parse(row.crypto_expires_at);
-  if (t < exp - COINS.BNB.quoteMin * 60000 - 120000) return { state: "bad", reason: "TX ini dibuat sebelum tagihan dibuat." };
-  if (t > exp + COINS.BNB.graceMin * 60000) return { state: "bad", reason: "TX masuk setelah waktu bayar habis. Hubungi CS dengan TX hash ini." };
+  if (t < exp - coin.quoteMin * 60000 - 120000) return { state: "bad", reason: "TX ini dibuat sebelum tagihan dibuat." };
+  if (t > exp + coin.graceMin * 60000) return { state: "bad", reason: "TX masuk setelah waktu bayar habis. Hubungi CS dengan TX hash ini." };
   return { state: "ok", signature: hash.toLowerCase() };
 }
 
@@ -176,7 +185,7 @@ export async function settle(env, coin, addr, table, row, clientTx) {
   const exp = Date.parse(row.crypto_expires_at), deadline = exp + coin.graceMin * 60000;
   const one = table + "?id=eq." + enc(row.id) + "&paid_at=is.null&status=eq.pending";
 
-  if (coin.code === "BNB") {
+  if (coin.code !== "BTC") {
     let hash = row.crypto_tx_hint;
     if (isEvmHash(clientTx) && clientTx.toLowerCase() !== hash) {
       hash = clientTx.toLowerCase();
@@ -184,7 +193,7 @@ export async function settle(env, coin, addr, table, row, clientTx) {
     }
     if (!hash) return Date.now() > deadline ? await expire(env, table, row) : { status: "pending", need_tx: true };
     let r;
-    try { r = await checkBnbTx(env, addr, row, hash); } catch (e) { console.error("bnb rpc", e && e.message); return { status: "pending", rpc_error: true, tx: hash }; }
+    try { r = await checkEvmTx(env, coin, addr, row, hash); } catch (e) { console.error(coin.code + " rpc", e && e.message); return { status: "pending", rpc_error: true, tx: hash }; }
     if (r.state === "ok") return await markPaid(env, table, row, r.signature);
     if (r.state === "bad") {
       await sbPatch(env, one, { crypto_tx_hint: null }).catch(() => {});
