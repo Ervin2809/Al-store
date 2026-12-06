@@ -132,7 +132,7 @@
         '• Dari exchange, tambahkan biaya penarikan agar jumlah yang <b>diterima</b> tepat sama.<br>' +
         (coin === "BTC" ? '• Biaya jaringan (fee) dibayar pengirim. Pembayaran dianggap lunas setelah 1 konfirmasi.<br>' : '') +
         '• Selesaikan sebelum waktu habis. Salah jumlah / terlambat: hubungi CS dengan bukti transfer.</p>' +
-        (coin === "BNB" ? '<label class="lb" for="' + pre + 'Tx" style="margin-top:10px">Sudah transfer manual? Tempel TX hash</label>' +
+        (coin !== "BTC" ? '<label class="lb" for="' + pre + 'Tx" style="margin-top:10px">Sudah transfer manual? Tempel TX hash</label>' +
           '<input class="in" id="' + pre + 'Tx" autocomplete="off" spellcheck="false" placeholder="0x…">' +
           '<button type="button" class="ghost out" data-cry="sendtx" style="margin-top:8px">Kirim TX hash</button>' : '') +
         '</div></details></div>';
