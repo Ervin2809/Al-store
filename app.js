@@ -2134,7 +2134,7 @@ function lbCfg(){
     top: Array.isArray(c.top) ? c.top : LEADERBOARD.top, last: Array.isArray(c.last) ? c.last : LEADERBOARD.last};
 }
 const lbTot = v => typeof v === "number" ? cp(v) : esc(v);
-const lbPrize = v => { const s = String(v == null ? "" : v).trim(); return /^\\d+(?:[.,]\\d+)?$/.test(s) ? cp(Number(s.replace(",", "."))) : esc(s); };
+const lbPrize = v => { const s = String(v == null ? "" : v).trim(); return /^\d+(?:[.,]\d+)?$/.test(s) ? cp(Number(s.replace(",", "."))) : esc(s); };
 function lbNext(c){
   const off = c.tz * 3600e3, hm = c.time.split(":").map(Number), sh = new Date(Date.now() + off), y = sh.getUTCFullYear(), m = sh.getUTCMonth();
   let nx = Date.UTC(y, m, c.day, hm[0], hm[1]) - off;
