@@ -191,7 +191,7 @@ function dripOff(p){
 }
 /* urutan produk di beranda: FF PROXY dulu, lalu NON ROOT, IOS, ROOT, PC; produk yang tidak bisa dibeli di paling bawah tiap kategori */
 const ALL_ORDER = ["FF PROXY", "NON ROOT", "IOS PANEL", "ROOT PANEL", "PC PANEL"];
-function gridRank(p){ const i = ALL_ORDER.indexOf(p.cat); return (i < 0 ? ALL_ORDER.length : i) * 2 + (dripOff(p) ? 1 : 0); }
+function gridRank(p){ const i = ALL_ORDER.indexOf(p.cat), cat = i < 0 ? ALL_ORDER.length : i; return (dripOff(p) ? 100 : 0) + cat; }
 const minPrice = p => Math.min(...p.packages.map(x => x[1]));
 function card(p, rank){
   return `<article class="card">${rank ? `<span class="rank">#${rank}</span>` : ""}${tile(p)}
