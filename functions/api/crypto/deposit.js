@@ -1,5 +1,5 @@
-// POST /api/crypto/deposit  {coin: "BNB"|"BTC", action: "create" | "current" | "status" | "cancel", usd?, id?, tx?}  (wajib login)
-// Isi saldo lewat BNB/BTC. Nominal USD, saldo masuk = USD x kurs tetap toko (default Rp20.000), dikreditkan lewat credit_payment().
+// POST /api/crypto/deposit  {coin: "BNB"|"ETH"|"POL"|"BTC", action: "create" | "current" | "status" | "cancel", usd?, id?, tx?}  (wajib login)
+// Isi saldo lewat BNB/ETH/POL/BTC. Nominal USD, saldo masuk = USD x kurs tetap toko (default Rp20.000), dikreditkan lewat credit_payment().
 // Disimpan di tabel payments (purpose='deposit', method='bnb'|'btc'). Satu setoran aktif per user per koin.
 import { json, authUserId, sbGet, sbPatch, sbInsert, usdIdr } from "../../_lib/solana.js";
 import { coinOf, merchants, usdRate, unitsToStr, payUri, randOffset, settle } from "../../_lib/crypto.js";
@@ -45,7 +45,7 @@ export async function onRequestPost({ request, env }) {
         if (r.status === "pending") return json({ ...view(coin, addr, cur), existing: true });
       }
       const since = new Date(Date.now() - 3600000).toISOString();
-      const recent = await sbGet(env, "payments?user_id=eq." + uid + "&purpose=eq.deposit&method=in.(bnb,btc)&created_at=gte." + since + "&select=id&limit=" + (PER_HOUR + 1));
+      const recent = await sbGet(env, "payments?user_id=eq." + uid + "&purpose=eq.deposit&method=in.(bnb,eth,pol,btc)&created_at=gte." + since + "&select=id&limit=" + (PER_HOUR + 1));
       if (recent.length >= PER_HOUR) return json({ error: "Terlalu banyak permintaan. Coba lagi beberapa menit lagi." }, 429);
       let q;
       try { q = await usdRate(coin); } catch (_) { return json({ error: "Kurs " + coin.code + " belum bisa diambil. Coba lagi sebentar." }, 503); }
