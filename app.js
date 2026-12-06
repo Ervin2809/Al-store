@@ -1902,6 +1902,7 @@ function captureBase(){ DB.products.forEach(p => { p.base = p.packages.map(k => 
 function markupOf(p){ return 0; }
 function applyMarkup(){ DB.products.forEach(p => { if(p.drip || p.reseller || p.manualPrice) return; p.packages.forEach((k,i)=>{ k[1]=Number(p.base&&p.base[i]!=null?p.base[i]:k[1])||0; }); }); }
 function resellerMarkupOf(p){ const m=lsGet(RM_KEY,{g:0,p:{}}), v=m.p&&m.p[p.id]; return Math.max(0,Math.round(+(v!=null&&typeof v!=="object"?v:m.g)||0)); }
+var DMEMBER = {map:null};
 function resellerCostOf(p,i){
   const pkg=p.packages[i], base=Number(p.base&&p.base[i]!=null?p.base[i]:pkg&&pkg[1])||0;
   if(p.drip){
@@ -1909,6 +1910,16 @@ function resellerCostOf(p,i){
     if(supplierCost!=null && Number(supplierCost)>0) return Math.ceil(Number(supplierCost));
   }
   return base;
+}
+function resellerMemberPriceOf(p,i){
+  const pkg=p.packages[i], base=Number(p.base&&p.base[i]!=null?p.base[i]:pkg&&pkg[1])||0;
+  if(p.drip){
+    const sku=pkg&&pkg[2], value=sku && DMEMBER && DMEMBER.map ? DMEMBER.map[sku] : null;
+    return value!=null && Number(value)>0 ? Math.ceil(Number(value)) : base;
+  }
+  const m=lsGet(MK_KEY,{g:0,p:{}}), own=m.p&&m.p[p.id];
+  const markup=Math.max(0,Math.round(+(own!=null&&own!==""?own:m.g)||0));
+  return base+markup;
 }
 function resellerPriceOf(p,i,base){
   const m=lsGet(RM_KEY,{g:0,p:{}}), row=m.p&&m.p[p.id];
@@ -2207,6 +2218,7 @@ function renderRM(){
         return `<div class="hist" style="margin-top:10px;padding:10px">
           <b>${esc(pkg[0])}</b>
           <div class="mut" style="margin-top:5px">Modal: <b>${rp(cost)}</b></div>
+          <div class="mut" style="margin-top:5px">Harga member: <b>${rp(resellerMemberPriceOf(p,i))}</b></div>
           <label class="lb" style="display:block;margin-top:8px">Harga jual reseller (Rp)</label>
           <input class="in" data-rm-price data-id="${esc(p.id)}" data-i="${i}" inputmode="numeric" value="${sell}" style="margin-bottom:6px">
           <div class="mut" data-rm-profit="${esc(p.id)}-${i}">Untung: <b style="color:${profit>=0?'#16a34a':'#dc2626'}">${rp(profit)}</b></div>
@@ -2579,8 +2591,12 @@ async function dripCostLoad(){
     const r = await fetch(DRIP.url + "/admin/catalog", {method: "POST", headers: {"Content-Type": "application/json", Authorization: "Bearer " + s.session.access_token}, body: "{}"});
     const j = await r.json().catch(() => ({}));
     if(!r.ok || !Array.isArray(j.products)) return;
-    const m = {}; j.products.forEach(p => (p.items || []).forEach(i => { const c = Math.ceil(+i.cost); if(c > 0) m[i.sku] = c; }));
-    DCOST.map = m; applyAdminCost(); applyResellerMarkup(); refreshAll(); if(PG.name==="rm") renderRM();
+    const m = {}, member = {};
+    j.products.forEach(p => (p.items || []).forEach(i => {
+      const c = Math.ceil(+i.cost); if(c > 0) m[i.sku] = c;
+      const mp = Math.ceil(+(i.manual || i.auto || i.price) || 0); if(mp > 0) member[i.sku] = mp;
+    }));
+    DCOST.map = m; DMEMBER.map = member; applyAdminCost(); applyResellerMarkup(); refreshAll(); if(PG.name==="rm") renderRM();
   }catch(_){}
   finally{ DCOST.busy = false; }
 }
