@@ -89,8 +89,6 @@ async function evmRpc(env, coin, method, params) {
   throw new Error(coin.code + "_RPC " + (last && last.message));
 }
 export const isEvmHash = h => typeof h === "string" && /^0x[0-9a-fA-F]{64}$/.test(h);
-const unitsToWei = u => BigInt(u) * 10000000000n;
-
 // Periksa native coin EVM: tujuan, nilai persis, status sukses, konfirmasi dan waktu blok.
 export async function checkEvmTx(env, coin, addr, row, hash) {
   const tx = await evmRpc(env, coin, "eth_getTransactionByHash", [hash]);
