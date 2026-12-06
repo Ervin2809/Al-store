@@ -498,9 +498,7 @@ function renderAdminPage(body){
   body.innerHTML = `<p class="mut" style="margin:0 0 12px">${esc(USER.email)} · data dari perangkat ini</p>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">${stat("Produk", DB.products.length)}${stat("Pesanan", orders.length)}${stat("Menunggu", pending)}${stat("Total order", rp(sum))}</div>
     <button type="button" class="cta" data-gonav="admindrip" style="margin-top:0">Produk Drip &amp; Harga</button>
-    <button type="button" class="cta" data-gonav="adminreseller" style="margin-top:10px">Produk Reseller (Produk Sendiri)</button>
-    <button type="button" class="cta" data-gonav="adminmarkup" style="margin-top:10px">Markup Harga Member</button>
-     <button type="button" class="cta" data-gonav="adminresellerprice" style="margin-top:10px">Harga Produk Reseller</button>
+    <button type="button" class="cta" data-gonav="adminresellerprice" style="margin-top:10px">Harga Produk Reseller</button>
     <button type="button" class="cta" data-gonav="adminbanner" style="margin-top:10px">Kelola Banner Beranda</button>
     <button type="button" class="cta" data-gonav="adminlb" style="margin-top:10px">Edit Leaderboard</button>
     <button type="button" class="cta" data-gonav="adminguide" style="margin-top:10px">Kelola Link Panduan</button>
@@ -1394,10 +1392,8 @@ function renderPage(){
     renderAS();
   } else if(n === "admindrip"){
     renderDRP();
-  } else if(n === "adminreseller"){
-    renderResellerAdmin();
-  } else if(n === "adminresellerprice"){ renderRM(); } else if(n === "adminmarkup"){
-    renderMK();
+  } else if(n === "adminresellerprice"){
+    renderRM();
   } else if(n === "adminbanner"){
     renderBN();
   } else if(n === "adminticker"){
@@ -1903,8 +1899,8 @@ let MK = null, BN = null;
 /* harga dasar = harga asli produk (atau dari API supplier). Harga jual = dasar + markup.
    Kalau nanti DB diganti dari API: panggil captureBase(); applyMarkup(); refreshAll(); */
 function captureBase(){ DB.products.forEach(p => { p.base = p.packages.map(k => k[1]); }); }
-function markupOf(p){ const m = lsGet(MK_KEY, {g: 0, p: {}}), v = m.p && m.p[p.id]; return Math.max(0, Math.round(+(v != null && v !== "" ? v : m.g) || 0)); }
-function applyMarkup(){ DB.products.forEach(p => { if(p.drip || p.reseller || p.manualPrice) return; const mk = markupOf(p); p.packages.forEach((k, i) => { k[1] = (p.base[i] != null ? p.base[i] : k[1]) + mk; }); }); }
+function markupOf(p){ return 0; }
+function applyMarkup(){ DB.products.forEach(p => { if(p.drip || p.reseller || p.manualPrice) return; p.packages.forEach((k,i)=>{ k[1]=Number(p.base&&p.base[i]!=null?p.base[i]:k[1])||0; }); }); }
 function resellerMarkupOf(p){ const m=lsGet(RM_KEY,{g:0,p:{}}), v=m.p&&m.p[p.id]; return Math.max(0,Math.round(+(v!=null&&typeof v!=="object"?v:m.g)||0)); }
 function resellerCostOf(p,i){
   const pkg=p.packages[i], base=Number(p.base&&p.base[i]!=null?p.base[i]:pkg&&pkg[1])||0;
