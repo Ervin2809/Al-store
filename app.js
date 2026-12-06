@@ -2211,24 +2211,32 @@ function renderRM(){
     const saved=RM.p[p.id], legacy=typeof saved==="number"?saved:null;
     return `<div class="pgcard"><b>${esc(p.name)}</b> <small class="mut">${esc(p.platform)}${p.drip?" · DRIP":""}</small>
       ${p.packages.map((pkg,i)=>{
-        const cost=num(resellerCostOf(p,i));
+        const sku=pkg&&pkg[2];
+        const dripCost=p.drip?(sku&&DCOST&&DCOST.map?DCOST.map[sku]:null):resellerCostOf(p,i);
+        const dripMember=p.drip?(sku&&DMEMBER&&DMEMBER.map?DMEMBER.map[sku]:null):resellerMemberPriceOf(p,i);
+        const costKnown=dripCost!=null&&Number(dripCost)>0;
+        const memberKnown=dripMember!=null&&Number(dripMember)>0;
+        const cost=costKnown?num(dripCost):num(resellerCostOf(p,i));
         const row=saved&&typeof saved==="object"?saved:{};
         const sell=row[i]!=null?num(row[i]):cost+num(legacy!=null?legacy:RM.g);
         const profit=sell-cost;
+        const costText=p.drip?(costKnown?rp(cost):"Belum termuat dari Drip"):rp(cost);
+        const memberText=p.drip?(memberKnown?rp(dripMember):"Belum termuat dari Drip"):rp(dripMember);
+        const profitText=p.drip&&!costKnown?"Menunggu harga modal Drip":rp(profit);
         return `<div class="hist" style="margin-top:10px;padding:10px">
           <b>${esc(pkg[0])}</b>
-          <div class="mut" style="margin-top:5px">Modal: <b>${rp(cost)}</b></div>
-          <div class="mut" style="margin-top:5px">Harga member: <b>${rp(resellerMemberPriceOf(p,i))}</b></div>
+          <div class="mut" style="margin-top:5px">Harga modal asli Drip: <b>${costText}</b></div>
+          <div class="mut" style="margin-top:5px">Harga jual member: <b>${memberText}</b></div>
           <label class="lb" style="display:block;margin-top:8px">Harga jual reseller (Rp)</label>
           <input class="in" data-rm-price data-id="${esc(p.id)}" data-i="${i}" inputmode="numeric" value="${sell}" style="margin-bottom:6px">
-          <div class="mut" data-rm-profit="${esc(p.id)}-${i}">Untung: <b style="color:${profit>=0?'#16a34a':'#dc2626'}">${rp(profit)}</b></div>
+          <div class="mut" data-rm-profit="${esc(p.id)}-${i}">Untung: <b style="color:${profit>=0?'#16a34a':'#dc2626'}">${profitText}</b></div>
         </div>`;
       }).join("")}
     </div>`;
   }).join("");
   const y=window.scrollY;
   const empty=DRIP.url&&DRIP.pending?'<p class="mut">Memuat katalog produk Drip…</p>':'<p class="mut">Belum ada produk yang bisa diatur. Pastikan katalog Drip berhasil dimuat.</p>';
-  $("pgBody").innerHTML=`<p class="mut" style="margin:0 0 12px">Atur harga jual reseller untuk setiap varian produk, termasuk produk Drip. Modal diambil dari harga dasar produk; untuk Drip, modal supplier digunakan jika tersedia. Keuntungan dihitung otomatis. Harga member tidak berubah.</p>
+  $("pgBody").innerHTML=`<p class="mut" style="margin:0 0 12px">Atur harga jual reseller untuk setiap varian produk. Harga modal asli Drip diambil dari data biaya supplier (cost), sedangkan harga jual member diambil terpisah dari harga manual/otomatis Drip. Jika data belum berhasil dimuat, akan ditampilkan "Belum termuat" agar tidak tertukar dengan harga lain. Keuntungan dihitung dari harga modal. Harga member tidak berubah.</p>
     ${rows||empty}
     <button type="button" class="cta" data-rm-save style="margin-top:0">Simpan harga reseller</button>`;
   window.scrollTo(0,y);
