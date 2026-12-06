@@ -215,6 +215,8 @@ html[data-theme="light"] .pgbar i{background:linear-gradient(90deg,#777,#111);bo
         <button class="pay" data-m="Solana" aria-pressed="false"><span class="r"></span><span><b>Solana (SOL)</b><small>Bayar dari wallet Phantom · tanpa biaya toko</small></span></button>
         <button class="pay" data-m="BNB" aria-pressed="false" hidden style="display:none"><span class="r"></span><span><b>BNB (BNB Smart Chain)</b><small>Bayar dari wallet Phantom · tanpa biaya toko</small></span></button>
         <button class="pay" data-m="BTC" aria-pressed="false" hidden style="display:none"><span class="r"></span><span><b>Bitcoin (BTC)</b><small>Dari Phantom / dompet BTC · lunas setelah 1 konfirmasi</small></span></button>
+        <button class="pay" data-m="ETH" aria-pressed="false" hidden style="display:none"><span class="r"></span><span><b>Ethereum (ETH)</b><small>Ethereum Mainnet · bayar dari wallet EVM</small></span></button>
+        <button class="pay" data-m="POL" aria-pressed="false" hidden style="display:none"><span class="r"></span><span><b>Polygon (POL)</b><small>Polygon PoS · bayar dari wallet EVM</small></span></button>
         <div class="err" id="err" role="alert"></div>
         <p class="legal">Dengan membeli, kamu menyetujui <a href="?halaman=syarat" data-help="syarat">Syarat &amp; Ketentuan</a> dan <a href="?halaman=garansi" data-help="garansi">Kebijakan Garansi</a>. Ada pertanyaan? Cek <a href="?halaman=faq" data-help="faq">FAQ</a>.</p>
       </div>
@@ -255,7 +257,7 @@ html[data-theme="light"] .pgbar i{background:linear-gradient(90deg,#777,#111);bo
 <section class="modal" id="modal" hidden role="dialog" aria-modal="true"></section>
 <div class="flash" id="flash" role="status" hidden></div>
 
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 <script src="solana.js?v=3"></script>
 <script>
 /* ganti logo header & halaman produk dengan AL-STORE OFFICIAL, hapus logo lama (ikon + footer) */
@@ -273,7 +275,7 @@ html[data-theme="light"] .pgbar i{background:linear-gradient(90deg,#777,#111);bo
   ["brand","brandP","brand2"].forEach(function(id){ var el=document.getElementById(id); if(el) mo.observe(el,{childList:true}); });
 })();
 </script>
-<script src="crypto.js?v=1"></script>
+<script src="crypto.js?v=2"></script>
 <!-- Refresh halaman produk: tetap di produk dan stok ikut segar -->
 <script>
 /* Refresh di halaman produk: tetap di produk (tidak mampir ke beranda dulu) dan stok ikut segar.
