@@ -76,15 +76,23 @@ async function usdIdrRate() {
 export async function idrRate(coin) {
   const sane = n => Number.isFinite(n) && n > coin.usd[0] * 10000 && n < coin.usd[1] * 25000;
   try { const n = Number((await jget("https://api.coingecko.com/api/v3/simple/price?ids=" + coin.cg + "&vs_currencies=idr"))?.[coin.cg]?.idr); if (sane(n)) return { rate: n, source: "coingecko" }; } catch (_) {}
-  // CoinPaprika menjadi sumber alternatif langsung dalam IDR untuk Polygon.
-  if (coin.code === "POL") {
+  // Sumber langsung IDR independen. CoinPaprika mendukung BNB dan POL.
+  const paprikaId = coin.code === "BNB" ? "bnb-binance-coin" : coin.code === "POL" ? "pol-polygon-ecosystem-token" : null;
+  if (paprikaId) {
     try {
-      const p = await jget("https://api.coinpaprika.com/v1/tickers/pol-polygon-ecosystem-token?quotes=IDR");
+      const p = await jget("https://api.coinpaprika.com/v1/tickers/" + paprikaId + "?quotes=IDR", 10000);
       const n = Number(p?.quotes?.IDR?.price);
       if (sane(n)) return { rate: n, source: "coinpaprika" };
     } catch (_) {}
   }
-  // Jangan bergantung pada satu API kurs USD/IDR: jika provider pertama down, coba provider berikutnya.
+  // CryptoCompare sebagai fallback langsung IDR, tidak perlu menggabungkan dua API.
+  try {
+    const symbol = coin.code === "POL" ? "POL" : coin.code;
+    const p = await jget("https://min-api.cryptocompare.com/data/price?fsym=" + symbol + "&tsyms=IDR", 10000);
+    const n = Number(p?.IDR);
+    if (sane(n)) return { rate: n, source: "cryptocompare" };
+  } catch (_) {}
+  // Fallback terakhir: harga USD dikalikan kurs USD/IDR dari beberapa penyedia.
   const u = await usdRate(coin);
   const n = u.rate * await usdIdrRate();
   if (sane(n)) return { rate: n, source: u.source + "-usd-idr" };
