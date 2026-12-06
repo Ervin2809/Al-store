@@ -58,13 +58,47 @@ const RECENT_ORDERS = []; // contoh: [{who:"ab***", item:"Produk Contoh 01", ago
 
 const $ = id => document.getElementById(id);
 const rp = n => "Rp" + Number(n).toLocaleString("id-ID");
-/* ---------- mata uang tampilan: IDR (default) atau USD untuk pembeli luar negeri. Kurs tetap, ubah USD_RATE kalau perlu.
-   Pesanan tetap dicatat dalam Rupiah; USD hanya tampilan + bayar lewat Solana. ---------- */
-const USD_RATE = 16000;   /* 1 USD = Rp16.000 */
-let CUR = "IDR"; try{ if(localStorage.getItem("alstore_cur") === "USD") CUR = "USD"; }catch(_){}
-const cp = n => CUR === "USD" ? "$" + (Number(n) / USD_RATE).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2}) : rp(n);
-async function setCur(c){ CUR = c === "USD" ? "USD" : "IDR"; try{ localStorage.setItem("alstore_cur", CUR); }catch(_){} try{ const s = await ppSession(); if(s) await s.sb.auth.updateUser({data:{currency:CUR}}); }catch(e){ console.warn("Simpan mata uang akun:", e && e.message || e); } location.reload(); }
-(function(){ const b = document.getElementById("curBtn"); if(!b) return; b.textContent = CUR; b.title = CUR === "USD" ? "Prices in USD. Tap for Rupiah" : "Harga dalam Rupiah. Ketuk untuk USD"; b.addEventListener("click", () => setCur(CUR === "USD" ? "IDR" : "USD")); })();
+/* ---------- Bahasa & mata uang tampilan. Harga produk tetap bersumber dari Rupiah. ---------- */
+const USD_RATE = 16000;
+const LOCALES = {
+  id:{name:"Indonesia",flag:"🇮🇩",locale:"id-ID",currency:"IDR",rate:1},
+  en:{name:"English",flag:"🇬🇧",locale:"en-US",currency:"USD",rate:16000},
+  zh_tw:{name:"Taiwan",flag:"🇹🇼",locale:"zh-TW",currency:"TWD",rate:500},
+  zh_cn:{name:"China",flag:"🇨🇳",locale:"zh-CN",currency:"CNY",rate:2200},
+  bn:{name:"Bangladesh",flag:"🇧🇩",locale:"bn-BD",currency:"BDT",rate:122},
+  hi:{name:"India",flag:"🇮🇳",locale:"hi-IN",currency:"INR",rate:190},
+  vi:{name:"Vietnam",flag:"🇻🇳",locale:"vi-VN",currency:"VND",rate:26000},
+  th:{name:"Thailand",flag:"🇹🇭",locale:"th-TH",currency:"THB",rate:35.5}
+};
+let LANG="id"; try{ LANG=localStorage.getItem("alstore_lang") || "id"; }catch(_){}
+if(!LOCALES[LANG]) LANG="id";
+let CUR=LOCALES[LANG].currency;
+try{ const saved=localStorage.getItem("alstore_cur"); if(saved && LANG==="id" && saved==="USD") { LANG="en"; CUR="USD"; } }catch(_){}
+const cp = n => {
+  const cfg=LOCALES[LANG], amount=Number(n||0)/cfg.rate;
+  try{return new Intl.NumberFormat(cfg.locale,{style:"currency",currency:cfg.currency,maximumFractionDigits:cfg.currency==="IDR"||cfg.currency==="VND"?0:2,minimumFractionDigits:cfg.currency==="IDR"||cfg.currency==="VND"?0:2}).format(amount);}
+  catch(_){return cfg.currency+" "+amount.toFixed(2);}
+};
+async function setCur(c){
+  const next=c==="IDR"?"id":"en";
+  setLang(next);
+}
+async function setLang(code){
+  if(!LOCALES[code]) return;
+  LANG=code; CUR=LOCALES[code].currency;
+  try{localStorage.setItem("alstore_lang",LANG);localStorage.setItem("alstore_cur",CUR);}catch(_){}
+  try{const s=await ppSession();if(s)await s.sb.auth.updateUser({data:{currency:CUR,language:LANG}});}catch(e){console.warn("Simpan bahasa/mata uang akun:",e&&e.message||e);}
+  location.reload();
+}
+(function(){
+ const b=document.getElementById("curBtn"), l=document.getElementById("langBtn");
+ if(b){b.textContent=CUR;b.title="Currency: "+CUR;b.addEventListener("click",()=>setLang(LANG==="id"?"en":"id"));}
+ if(l){l.textContent=LOCALES[LANG].flag;l.title="Change language";l.addEventListener("click",()=>{
+   const opts=Object.keys(LOCALES).map(k=>'<button type="button" class="lang-option" data-lang="'+k+'" style="display:flex;align-items:center;gap:12px;width:100%;padding:13px 15px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--text);text-align:left;font:inherit"><span style="font-size:22px">'+LOCALES[k].flag+'</span><span style="flex:1;font-weight:700">'+LOCALES[k].name+'</span><small>'+LOCALES[k].currency+'</small>'+(LANG===k?'<b>✓</b>':'')+'</button>').join("");
+   openModal('<div class="hd"><h5>🌐 Language / Bahasa</h5><button class="x" data-close aria-label="Close">×</button></div><div>'+opts+'</div>');
+   $("modal").querySelectorAll("[data-lang]").forEach(x=>x.addEventListener("click",()=>setLang(x.dataset.lang)));
+ });}
+})();
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
 const CHAT_URL = "chat.html";   /* admin dihubungi lewat halaman chat, bukan WhatsApp */
@@ -332,7 +366,7 @@ function renderDrawer(){
   const nm = (USER && USER.name) || S.guest || "Tamu";
   $("drawerUser").innerHTML = `<div class="row"><div class="av">${esc(nm[0].toUpperCase())}</div>
     <div><div class="nm">@${esc(nm)}</div><span class="role">${isAdmin() ? "Admin" : "Member"}</span></div></div>
-    <div class="sal-box"><div><small>${dripSaldoOn() ? "SALDO DRIP" + (DBAL.usd && CUR !== "USD" ? " · $" + esc(DBAL.usd) : "") : "SALDO KAMU"}</small><b>${dripSaldoOn() && DBAL.idr == null ? (CUR === "USD" ? "$ —" : "Rp —") : saldoTxt(getSaldo())}</b>${dripSaldoOn() && DBAL.idr == null ? `<small style="display:block;font-size:11px;letter-spacing:0;opacity:.85">${esc(DBAL.err || "Menghubungkan ke Drip…")}</small>` : ""}</div><button type="button" class="topup" data-dm="topup"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Isi Saldo</button></div>
+    <div class="sal-box"><div><small>${dripSaldoOn() ? "SALDO DRIP" + (DBAL.usd && CUR === "IDR" ? " · $" + esc(DBAL.usd) : "") : "SALDO KAMU"}</small><b>${dripSaldoOn() && DBAL.idr == null ? (CUR !== "IDR" ? "$ —" : "Rp —") : saldoTxt(getSaldo())}</b>${dripSaldoOn() && DBAL.idr == null ? `<small style="display:block;font-size:11px;letter-spacing:0;opacity:.85">${esc(DBAL.err || "Menghubungkan ke Drip…")}</small>` : ""}</div><button type="button" class="topup" data-dm="topup"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Isi Saldo</button></div>
     <div class="ubtns"><button type="button" class="ghost" data-dm="hist">Riwayat Order</button><button type="button" class="ghost out" data-dm="logout">Logout</button></div>`;
   $("adminSlot").innerHTML = isAdmin() ? `<a href="#" data-dm="admin" role="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z" fill="currentColor"/><path d="M9 12l2 2 4-4" stroke="#07040f"/></svg><span>Panel Admin</span></a><a href="#" data-dm="adminguide" role="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg><span>Kelola Link Panduan</span></a>` : "";
   try{ if(dripSaldoOn()){ const t = $("drawerUser").querySelector(".topup"); if(t) t.style.setProperty("display", "none", "important"); } syncPpobMenu(); }catch(_){}
@@ -648,7 +682,7 @@ function setTab(t){
 const PPX = {saldo: null, orders: [], loaded: false, loading: false, busy: false, t: 0, timer: null, chs: null, deb: 0};
 var DBAL = {idr: null, usd: null, err: "", t: 0, busy: false};   /* saldo wallet Drip (khusus admin) */
 const dripSaldoOn = () => isAdmin();   /* admin selalu pakai saldo Drip (bukan saldo internal) */
-const saldoTxt = n => (CUR === "USD" && dripSaldoOn() && DBAL.usd != null && Number.isFinite(Number(DBAL.usd))) ? "$" + Number(DBAL.usd).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2}) : cp(n);   /* admin: USD asli dari Drip; member: Rupiah / kurs toko */
+const saldoTxt = n => (CUR !== "IDR" && dripSaldoOn() && DBAL.usd != null && Number.isFinite(Number(DBAL.usd))) ? "$" + Number(DBAL.usd).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2}) : cp(n);   /* admin: USD asli dari Drip; member: Rupiah / kurs toko */
 const getSaldo = () => dripSaldoOn() ? Math.max(0, Number(DBAL.idr) || 0) : Math.max(0, Number(PPX.saldo) || 0);   /* member: profiles.saldo; admin: saldo Drip */
 async function dripBalLoad(force){
   const url = String(CONFIG.dripUrl || "").replace(/\/$/, "");
@@ -674,7 +708,7 @@ function usdOnly(){   /* mode USD: QRIS & Solana langsung disembunyikan, beli ha
   document.querySelectorAll(".pay").forEach(x => x.setAttribute("aria-pressed", x.dataset.m === "Saldo"));
 }
 function refreshPay(total){
-  const usd = CUR === "USD";
+  const usd = CUR !== "IDR";
   const b = document.querySelector('.pay[data-m="Saldo"]'); if(!b) return;
   const pd = (() => { try{ return prod(); }catch(_){ return null; } })();
   const sm = b.querySelector("small");
@@ -711,7 +745,7 @@ function updTotal(){
     else { b.style.filter = ""; if(b.dataset.m === "QRIS") b.disabled = false; }
   });
   if(!offAll){ const q = document.querySelector('.pay[data-m="QRIS"]'); if(q && S.pay === "QRIS") q.setAttribute("aria-pressed", "true"); }
-  if(CUR === "USD") usdOnly();
+  if(CUR !== "IDR") usdOnly();
   const bar = document.querySelector(".bar"); if(bar) bar.style.display = offAll ? "none" : "";
   const mw = document.querySelector("#productView main.wrap"); if(mw) mw.style.paddingBottom = offAll ? "24px" : "110px";
   return total;
@@ -744,7 +778,7 @@ $("q").addEventListener("input", e => { S.q = e.target.value; renderGrid(); });
 $("back").onclick = () => goBack(showHome);
 $("pk").addEventListener("click", e => { const b = e.target.closest(".pkg"); if(!b) return; S.pkg = +b.dataset.i; renderPkgs(); updTotal(); });
 document.querySelectorAll(".pay").forEach(b => b.onclick = () => {
-  if(b.classList.contains("nsf")){ flash(CUR === "USD" && !USER ? "Masuk dulu untuk bayar pakai saldo." : CUR === "USD" ? "Saldo tidak cukup. Isi saldo dulu lewat menu." : "Saldo tidak cukup."); return; }
+  if(b.classList.contains("nsf")){ flash(CUR !== "IDR" && !USER ? "Masuk dulu untuk bayar pakai saldo." : CUR !== "IDR" ? "Saldo tidak cukup. Isi saldo dulu lewat menu." : "Saldo tidak cukup."); return; }
   S.pay = b.dataset.m;
   document.querySelectorAll(".pay").forEach(x => x.setAttribute("aria-pressed", x === b));
 });
@@ -757,7 +791,7 @@ function orderMsg(o){
 $("buy").onclick = () => {
   if(dripOff(prod())) return;
   { const p0 = prod(), k0 = p0.packages[S.pkg]; if(p0.drip){ if(!k0 || k0[3] !== "ready"){ flash("Paket ini sedang tidak tersedia."); return; } if(!CONFIG.dripBuy){ flash("Pembelian produk ini segera dibuka."); return; } } }
-  if(CUR === "USD"){   /* mode USD: hanya Saldo, wajib login dan saldo cukup */
+  if(CUR !== "IDR"){   /* mode USD: hanya Saldo, wajib login dan saldo cukup */
     if(!USER){ flash("Masuk dulu untuk bayar pakai saldo."); openLogin(); return; }
     if(getSaldo() < prod().packages[S.pkg][1] * S.qty){ flash("Saldo tidak cukup. Isi saldo dulu lewat menu."); return; }
   }
@@ -844,7 +878,7 @@ async function syncAccountCurrency(){
     const cur = s.session.user && s.session.user.user_metadata && s.session.user.user_metadata.currency;
     if(cur === "USD" || cur === "IDR"){
       CUR = cur; try{ localStorage.setItem("alstore_cur", CUR); }catch(_){}
-      const b = $("curBtn"); if(b){ b.textContent = CUR; b.title = CUR === "USD" ? "Prices in USD. Tap for Rupiah" : "Harga dalam Rupiah. Ketuk untuk USD"; }
+      const b = $("curBtn"); if(b){ b.textContent = CUR; b.title = CUR !== "IDR" ? "Prices in USD. Tap for Rupiah" : "Harga dalam Rupiah. Ketuk untuk USD"; }
       if(PG.name === "lb") renderPage();
     }else if(USER){ await s.sb.auth.updateUser({data:{currency:CUR}}); }
   }catch(e){ console.warn("Muat mata uang akun:", e && e.message || e); }
@@ -1288,8 +1322,8 @@ function renderPage(){
     if(sec && !ROUTING && PG.tab !== "faq") setTimeout(() => helpGo(PG.tab, false), 250);
   } else if(n === "deposit"){
     $("pgTitle").textContent = "Isi Saldo";
-    if(!DEP.method) DEP.method = CUR === "USD" ? "solana" : "qris";   /* mode USD: langsung Solana; selain itu QRIS */
-    if((DEP.method === "bnb" || DEP.method === "btc") && !(window.CRY_ON && window.CRY_ON[DEP.method.toUpperCase()])) DEP.method = CUR === "USD" ? "solana" : "qris";
+    if(!DEP.method) DEP.method = CUR !== "IDR" ? "solana" : "qris";   /* mode USD: langsung Solana; selain itu QRIS */
+    if((DEP.method === "bnb" || DEP.method === "btc") && !(window.CRY_ON && window.CRY_ON[DEP.method.toUpperCase()])) DEP.method = CUR !== "IDR" ? "solana" : "qris";
     const solM = DEP.method === "solana", cryM = DEP.method === "bnb" || DEP.method === "btc", qrM = !solM && !cryM;
     const cryBtn = (m, ic, t) => window.CRY_ON && window.CRY_ON[m.toUpperCase()] ? `<button type="button" data-act="depm" data-m="${m}" aria-pressed="${DEP.method === m}">${ic}<span>${t}</span></button>` : "";
     body.innerHTML = `<div class="pgcard row2"><div><small>${dripSaldoOn() ? "Saldo Drip" : "Saldo kamu"}</small><div class="big" id="depSaldo">${saldoTxt(getSaldo())}</div></div><span class="wic">${IC.wallet}</span></div>
@@ -2842,3 +2876,27 @@ document.addEventListener("click", async e => {
 { let last = 0; const warn = () => { const n = Date.now(); if(n - last < 15000) return; last = n; try{ flash("Ada kendala di halaman. Muat ulang jika ada yang tidak berfungsi."); }catch(_){} };
   window.addEventListener("error", e => { if(e && e.error) warn(); });
   window.addEventListener("unhandledrejection", () => warn()); }
+
+
+/* Lightweight interface translations for common storefront labels. */
+const UI_TRANSLATIONS={
+ en:{"CARA PEMBELIAN":"HOW TO BUY","Produk Populer":"Popular Products","Paling banyak terjual minggu ini":"Best sellers this week","Produk Tersedia":"Available Products","Pilih produk, pesan dalam beberapa langkah":"Choose a product and order in a few steps","Cari nama produk pilihanmu...":"Search products...","Kata Pembeli":"Customer Reviews","Ulasan dari pembeli sungguhan":"Reviews from real customers","Informasi":"Information","Layanan":"Services","Cara Beli":"How to Buy","Bantuan / FAQ":"Help / FAQ","Syarat Ketentuan":"Terms & Conditions","Kebijakan Garansi":"Warranty Policy","Kebijakan Privasi":"Privacy Policy","Produk Populer":"Popular Products","Toko online · sistem aktif":"Online store · system active","Lacak Pesanan":"Track Order","Pasang Aplikasi":"Install App","Chat Admin":"Chat Admin","Riwayat Key":"Key History","Panduan Pasang":"Installation Guide","Isi Saldo":"Top Up Balance","Riwayat Order":"Order History","Panel Admin":"Admin Panel","Kembali":"Back","Pilih paket layanan":"Choose a package","Jumlah":"Quantity","Metode pembayaran":"Payment Method","Beli Sekarang":"Buy Now","Total bayar":"Total"},
+ zh_tw:{"CARA PEMBELIAN":"購買方式","Produk Populer":"熱門商品","Produk Tersedia":"現有商品","Cari nama produk pilihanmu...":"搜尋商品...","Kata Pembeli":"買家評價","Informasi":"資訊","Layanan":"服務","Cara Beli":"購買方式","Bantuan / FAQ":"幫助 / 常見問題","Syarat Ketentuan":"使用條款","Kebijakan Garansi":"保固政策","Kebijakan Privasi":"隱私政策","Lacak Pesanan":"追蹤訂單","Pasang Aplikasi":"安裝應用程式","Chat Admin":"聯絡客服","Riwayat Key":"金鑰紀錄","Panduan Pasang":"安裝指南","Isi Saldo":"儲值","Riwayat Order":"訂單紀錄","Panel Admin":"管理面板","Jumlah":"數量","Metode pembayaran":"付款方式","Beli Sekarang":"立即購買","Total bayar":"總計"},
+ zh_cn:{"CARA PEMBELIAN":"购买方式","Produk Populer":"热门商品","Produk Tersedia":"现有商品","Cari nama produk pilihanmu...":"搜索商品...","Kata Pembeli":"买家评价","Informasi":"信息","Layanan":"服务","Cara Beli":"购买方式","Bantuan / FAQ":"帮助 / 常见问题","Syarat Ketentuan":"条款和条件","Kebijakan Garansi":"保修政策","Kebijakan Privasi":"隐私政策","Lacak Pesanan":"追踪订单","Pasang Aplikasi":"安装应用","Chat Admin":"联系管理员","Riwayat Key":"密钥记录","Panduan Pasang":"安装指南","Isi Saldo":"充值","Riwayat Order":"订单记录","Panel Admin":"管理面板","Jumlah":"数量","Metode pembayaran":"付款方式","Beli Sekarang":"立即购买","Total bayar":"总计"},
+ bn:{"CARA PEMBELIAN":"কীভাবে কিনবেন","Produk Populer":"জনপ্রিয় পণ্য","Produk Tersedia":"উপলব্ধ পণ্য","Cari nama produk pilihanmu...":"পণ্য খুঁজুন...","Kata Pembeli":"ক্রেতাদের মতামত","Informasi":"তথ্য","Layanan":"সেবা","Cara Beli":"কেনার নিয়ম","Bantuan / FAQ":"সাহায্য / FAQ","Syarat Ketentuan":"শর্তাবলী","Kebijakan Garansi":"ওয়ারেন্টি নীতি","Kebijakan Privasi":"গোপনীয়তা নীতি","Lacak Pesanan":"অর্ডার ট্র্যাক করুন","Pasang Aplikasi":"অ্যাপ ইনস্টল করুন","Chat Admin":"অ্যাডমিনের সাথে চ্যাট","Riwayat Key":"কী ইতিহাস","Panduan Pasang":"ইনস্টলেশন নির্দেশিকা","Isi Saldo":"ব্যালেন্স যোগ করুন","Riwayat Order":"অর্ডার ইতিহাস","Panel Admin":"অ্যাডমিন প্যানেল","Jumlah":"পরিমাণ","Metode pembayaran":"পেমেন্ট পদ্ধতি","Beli Sekarang":"এখনই কিনুন","Total bayar":"মোট"},
+ hi:{"CARA PEMBELIAN":"खरीदने का तरीका","Produk Populer":"लोकप्रिय उत्पाद","Produk Tersedia":"उपलब्ध उत्पाद","Cari nama produk pilihanmu...":"उत्पाद खोजें...","Kata Pembeli":"ग्राहक समीक्षाएँ","Informasi":"जानकारी","Layanan":"सेवाएँ","Cara Beli":"खरीदने का तरीका","Bantuan / FAQ":"सहायता / FAQ","Syarat Ketentuan":"नियम और शर्तें","Kebijakan Garansi":"वारंटी नीति","Kebijakan Privasi":"गोपनीयता नीति","Lacak Pesanan":"ऑर्डर ट्रैक करें","Pasang Aplikasi":"ऐप इंस्टॉल करें","Chat Admin":"एडमिन से चैट करें","Riwayat Key":"की इतिहास","Panduan Pasang":"इंस्टॉलेशन गाइड","Isi Saldo":"बैलेंस जोड़ें","Riwayat Order":"ऑर्डर इतिहास","Panel Admin":"एडमिन पैनल","Jumlah":"मात्रा","Metode pembayaran":"भुगतान का तरीका","Beli Sekarang":"अभी खरीदें","Total bayar":"कुल"},
+ vi:{"CARA PEMBELIAN":"CÁCH MUA HÀNG","Produk Populer":"Sản phẩm phổ biến","Produk Tersedia":"Sản phẩm có sẵn","Cari nama produk pilihanmu...":"Tìm sản phẩm...","Kata Pembeli":"Đánh giá khách hàng","Informasi":"Thông tin","Layanan":"Dịch vụ","Cara Beli":"Cách mua hàng","Bantuan / FAQ":"Trợ giúp / FAQ","Syarat Ketentuan":"Điều khoản","Kebijakan Garansi":"Chính sách bảo hành","Kebijakan Privasi":"Chính sách quyền riêng tư","Lacak Pesanan":"Theo dõi đơn hàng","Pasang Aplikasi":"Cài đặt ứng dụng","Chat Admin":"Chat quản trị viên","Riwayat Key":"Lịch sử key","Panduan Pasang":"Hướng dẫn cài đặt","Isi Saldo":"Nạp số dư","Riwayat Order":"Lịch sử đơn hàng","Panel Admin":"Bảng quản trị","Jumlah":"Số lượng","Metode pembayaran":"Phương thức thanh toán","Beli Sekarang":"Mua ngay","Total bayar":"Tổng thanh toán"},
+ th:{"CARA PEMBELIAN":"วิธีการซื้อ","Produk Populer":"สินค้ายอดนิยม","Produk Tersedia":"สินค้าที่มี","Cari nama produk pilihanmu...":"ค้นหาสินค้า...","Kata Pembeli":"รีวิวจากลูกค้า","Informasi":"ข้อมูล","Layanan":"บริการ","Cara Beli":"วิธีซื้อ","Bantuan / FAQ":"ช่วยเหลือ / FAQ","Syarat Ketentuan":"ข้อกำหนดและเงื่อนไข","Kebijakan Garansi":"นโยบายการรับประกัน","Kebijakan Privasi":"นโยบายความเป็นส่วนตัว","Lacak Pesanan":"ติดตามคำสั่งซื้อ","Pasang Aplikasi":"ติดตั้งแอป","Chat Admin":"แชทผู้ดูแล","Riwayat Key":"ประวัติคีย์","Panduan Pasang":"คู่มือการติดตั้ง","Isi Saldo":"เติมเงิน","Riwayat Order":"ประวัติคำสั่งซื้อ","Panel Admin":"แผงผู้ดูแล","Jumlah":"จำนวน","Metode pembayaran":"วิธีชำระเงิน","Beli Sekarang":"ซื้อเลย","Total bayar":"ยอดชำระ"}
+};
+function applyUiLanguage(){
+ const dict=UI_TRANSLATIONS[LANG]||{};
+ if(!Object.keys(dict).length) return;
+ const walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ let node; while((node=walk.nextNode())){const raw=node.nodeValue.trim();if(dict[raw])node.nodeValue=node.nodeValue.replace(raw,dict[raw]);}
+ document.documentElement.lang=LOCALES[LANG].locale;
+}
+let uiLangQueued=false;
+const uiLangObserver=new MutationObserver(()=>{if(uiLangQueued)return;uiLangQueued=true;requestAnimationFrame(()=>{uiLangQueued=false;applyUiLanguage();});});
+uiLangObserver.observe(document.body,{childList:true,subtree:true});
+document.addEventListener("DOMContentLoaded",applyUiLanguage);
+applyUiLanguage();
