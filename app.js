@@ -1829,31 +1829,35 @@ $("pgBody").addEventListener("click", e => {
 const MK_KEY = "alstore_markup", BN_KEY = "alstore_banners";
 const RS_KEY = "alstore_reseller";
 let RSE = null;
-function resellerPrices(){ const v=lsGet(RS_KEY, {}); return {basic:Math.max(0,Math.round(+v.basic||0)), distributor:Math.max(0,Math.round(+v.distributor||0))}; }
+function resellerPrices(){
+  const v=lsGet(RS_KEY, {});
+  return {basic:Math.max(0,Math.round(+v.basic||0))};
+}
 function applyResellerProducts(){
-  const prices=resellerPrices(), packages=[];
-  if(prices.basic>0) packages.push(["Reseller Basic",prices.basic]);
-  if(prices.distributor>0) packages.push(["Distributor Reseller",prices.distributor]);
-  DB.products=DB.products.filter(p=>!p.reseller);
-  if(packages.length) DB.products.push({id:"al-reseller",name:"Reseller",short:"RESELLER",cat:"RESELLER",platform:"DIGITAL",hue:278,img:"assets/reseller-product.svg",sold:0,popular:0,desc:"Pilih paket Reseller Basic atau Distributor Reseller.",how:["Pilih varian reseller yang diinginkan.","Selesaikan pesanan dan ikuti instruksi admin."],packages,reseller:1,manualPrice:1,drip:0});
+  const price=resellerPrices().basic;
+  DB.products=DB.products.filter(p=>!p.reseller && p.id!=="al-reseller-basic");
+  if(price>0) DB.products.push({
+    id:"al-reseller-basic",name:"Reseller Basic",short:"RESELLER BASIC",cat:"RESELLER",platform:"DIGITAL",
+    hue:278,img:"",sold:0,popular:0,desc:"Aktifkan akun AlSTORE menjadi reseller. Status reseller tetap aktif meskipun harga produk berubah.",
+    how:["Masuk ke akun AlSTORE.","Pilih Reseller Basic dan selesaikan pembayaran.","Setelah pembayaran terverifikasi, akun otomatis diaktifkan sebagai reseller."],
+    packages:[["Aktivasi Reseller",price]],reseller:1,manualPrice:1,drip:0
+  });
 }
 function renderResellerAdmin(){
   $("pgTitle").textContent="Produk Reseller";
   const p=resellerPrices();
-  $("pgBody").innerHTML=`<p class="mut" style="margin:0 0 12px">Produk milik AL-STORE sendiri. Tidak memakai katalog atau API Drip. Harga disimpan dalam Rupiah dan otomatis mengikuti mata uang pembeli.</p>
+  $("pgBody").innerHTML=`<p class="mut" style="margin:0 0 12px">Produk Reseller Basic milik AL-STORE. Harga dapat diubah kapan saja. Perubahan harga hanya berlaku untuk pembelian baru; reseller yang sudah aktif tetap aktif.</p>
     <div class="pgcard"><b>Reseller Basic</b><label class="lb" style="display:block;margin-top:8px">Harga jual (Rp)</label><input class="in" id="rsBasic" inputmode="numeric" placeholder="Masukkan harga Reseller Basic" value="${p.basic||""}"></div>
-    <div class="pgcard"><b>Distributor Reseller</b><label class="lb" style="display:block;margin-top:8px">Harga jual (Rp)</label><input class="in" id="rsDistributor" inputmode="numeric" placeholder="Masukkan harga Distributor Reseller" value="${p.distributor||""}"></div>
     <p class="mut" id="rsErr" style="color:#ff6b6b"></p><button type="button" class="cta" id="rsSave">Simpan harga &amp; tampilkan produk</button>
-    <p class="mut" style="margin-top:10px">Varian yang harganya masih kosong atau 0 belum ditampilkan di toko.</p>`;
+    <p class="mut" style="margin-top:10px">Harga Rp0 akan menyembunyikan produk dari beranda.</p>`;
   $("rsSave").onclick=async()=>{
     const basic=Math.max(0,Math.round(+$("rsBasic").value.replace(/[^0-9]/g,"")||0));
-    const distributor=Math.max(0,Math.round(+$("rsDistributor").value.replace(/[^0-9]/g,"")||0));
-    if(!basic&&!distributor){$("rsErr").textContent="Isi minimal satu harga di atas Rp0.";return;}
-    const value={basic,distributor};
+    if(!basic){$("rsErr").textContent="Harga Reseller Basic harus lebih dari Rp0.";return;}
+    const value={basic};
     lsSet(RS_KEY,value);
     await cloudPush(RS_KEY,value);
     applyResellerProducts(); captureBase(); refreshAll();
-    flash("Harga produk Reseller disimpan.");
+    flash("Harga Reseller Basic disimpan.");
     renderResellerAdmin();
   };
 }
