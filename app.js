@@ -1375,7 +1375,8 @@ function renderPage(){
       <button type="button" class="cta" data-act="like">${PG.tab==="a" ? "Cek ID lewat admin" : "Cek status lewat admin"}</button></div>`;
   } else if(n === "lb"){
     $("pgTitle").textContent = "Leaderboard";
-    const cfg = lbCfg(), t = cfg.top, last = cfg.last, now = new Date();
+    const cfg = lbCfg(), t = Array.isArray(LB_LIVE) ? LB_LIVE : cfg.top, last = cfg.last, now = new Date();
+    lbRefresh();
     const mon = now.toLocaleString("id-ID", {month:"long", year:"numeric"});
     const pm = new Date(now.getFullYear(), now.getMonth() - 1, 1).toLocaleString("id-ID", {month:"long", year:"numeric"});
     const row = (u, i, bar) => `<div class="lbrow"><span class="rk">${i}</span><span class="av">${esc((u.name || "?")[0].toUpperCase())}</span><div class="who2"><b>@${esc(u.name)}</b><small>${esc(u.orders)} order</small></div><b class="tot">${lbTot(u.total)}</b></div>`;
@@ -2127,6 +2128,25 @@ function lbNext(c){
   return nx;
 }
 const digits = v => String(v == null ? "" : v).replace(/\D/g, "");
+var LB_LIVE = null, LB_LIVE_KEY = "", LB_FETCH = {busy: false, at: 0};
+async function lbRefresh(force){
+  const cfg = lbCfg(), off = cfg.tz * 3600000, shifted = new Date(Date.now() + off);
+  const y = shifted.getUTCFullYear(), m = shifted.getUTCMonth();
+  const from = Date.UTC(y, m, 1) - off, to = Date.UTC(y, m + 1, 1) - off;
+  const key = y + "-" + m + "-" + cfg.tz;
+  if(key !== LB_LIVE_KEY){ LB_LIVE_KEY = key; LB_LIVE = null; LB_FETCH.at = 0; }
+  if(LB_FETCH.busy || (!force && Date.now() - LB_FETCH.at < 15000)) return;
+  LB_FETCH.busy = true;
+  try{
+    const sb = await cloudClient(); if(!sb) return;
+    const r = await sb.rpc("store_leaderboard", {p_from: new Date(from).toISOString(), p_to: new Date(to).toISOString()});
+    if(r.error || !Array.isArray(r.data)) return;
+    LB_LIVE = r.data.map(u => ({name: String(u.name || "Pembeli"), orders: Number(u.orders) || 0, total: Number(u.total) || 0}));
+    if(PG.name === "lb") renderPage();
+  }catch(e){ console.warn("Leaderboard:", e && e.message || e); }
+  finally{ LB_FETCH.busy = false; LB_FETCH.at = Date.now(); }
+}
+
 function lbeLoad(){
   const c = lbCfg(), cv = u => ({name: String(u.name || ""), orders: digits(u.orders), total: digits(u.total)});
   LBE = {tz: c.tz, day: String(c.day), time: c.time, prizes: c.prizes.slice(), top: c.top.map(cv), last: c.last.map(cv)};
