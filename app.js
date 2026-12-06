@@ -1538,6 +1538,7 @@ async function coCall(body){
 function doApply(id, v){
   const l = lsGet("alstore_orders", []), o = l.find(x => x.id === id); if(!o || !v) return null;
   o.srv = {id: v.id, token: v.token};
+  o.reseller = !!v.reseller || v.pid === "al-reseller-basic";
   o.sv = {paid: !!v.paid, qr_image: v.qr_image || "", checkout_url: v.checkout_url || "", exp: v.expires ? Date.parse(v.expires) || 0 : 0, waitBalance: !!v.waitBalance, needAdmin: !!v.needAdmin, refunded: !!v.refunded};
   if(v.status === "done"){ o.status = "done"; o.keys = (v.keys || []).filter(k => typeof k === "string" && k); o.key = o.keys[0] || ""; }
   else if(v.status === "fail") o.status = "fail";
