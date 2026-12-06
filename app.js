@@ -703,7 +703,7 @@ async function dripBalLoad(force){
 const PPOB_MIN = 10000;   /* menu PPOB baru muncul kalau saldo >= Rp10.000 */
 function syncPpobMenu(){ const ok = getSaldo() >= PPOB_MIN; document.querySelectorAll('[data-dm="ppob"]').forEach(a => { if(ok) a.style.removeProperty("display"); else a.style.setProperty("display", "none", "important"); }); }
 function usdOnly(){   /* mode USD: QRIS & Solana langsung disembunyikan, beli hanya pakai Saldo (isi saldo lewat Solana di menu Isi Saldo) */
-  ["QRIS", "Solana", "BNB", "BTC"].forEach(m => { const x = document.querySelector('.pay[data-m="' + m + '"]'); if(x){ x.hidden = true; x.style.display = "none"; } });
+  ["QRIS", "Solana", "BNB", "ETH", "POL", "BTC"].forEach(m => { const x = document.querySelector('.pay[data-m="' + m + '"]'); if(x){ x.hidden = true; x.style.display = "none"; } });
   S.pay = "Saldo";
   document.querySelectorAll(".pay").forEach(x => x.setAttribute("aria-pressed", x.dataset.m === "Saldo"));
 }
@@ -1158,6 +1158,8 @@ function saveOrder(p, pk, qty, total, method){
 /* logo kecil BNB & BTC (inline, tanpa file gambar) */
 const CRY_IC = {
   BNB: '<svg width="24" height="24" viewBox="0 0 32 32" aria-label="BNB" role="img"><circle cx="16" cy="16" r="16" fill="#F3BA2F"/><path fill="#fff" d="M12.1 14.2 16 10.3l3.9 3.9 2.3-2.3L16 5.7l-6.2 6.2zM5.7 16l2.3-2.3 2.3 2.3-2.3 2.3zm6.4 1.8L16 21.7l3.9-3.9 2.3 2.3L16 26.3l-6.2-6.2zm9.6-1.8 2.3-2.3 2.3 2.3-2.3 2.3zM18.3 16 16 13.7 14.3 15.4l-.2.2-.4.4L16 18.3z"/></svg>',
+  ETH: '<svg width="24" height="24" viewBox="0 0 32 32" aria-label="ETH" role="img"><circle cx="16" cy="16" r="16" fill="#627EEA"/><path fill="#fff" d="M16 4 8.5 16.2 16 20.6l7.5-4.4zM16 28l-7.5-10.1 7.5 4.4 7.5-4.4z"/></svg>',
+  POL: '<svg width="24" height="24" viewBox="0 0 32 32" aria-label="POL" role="img"><circle cx="16" cy="16" r="16" fill="#8247E5"/><path fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="m10 12 5-3 5 3v5l-5 3-5-3zm10 0 3-2 3 2v5l-3 2-3-2"/></svg>',
   BTC: '<svg width="24" height="24" viewBox="0 0 32 32" aria-label="BTC" role="img"><circle cx="16" cy="16" r="16" fill="#F7931A"/><path fill="#fff" d="M22.2 14c.3-2-1.2-3.1-3.3-3.8l.7-2.7-1.6-.4-.7 2.6-1.3-.3.7-2.7-1.6-.4-.7 2.7-1-.3-2.3-.6-.4 1.8 1.2.3c.7.2.8.6.8 1l-.8 3.1.2.1-.2-.1-1.1 4.4c-.1.2-.3.5-.8.4l-1.2-.3-.8 1.9 2.2.5 1.2.3-.7 2.8 1.6.4.7-2.7 1.3.3-.7 2.7 1.6.4.7-2.8c2.8.5 4.9.3 5.8-2.2.7-2-.1-3.2-1.5-3.9 1.1-.3 1.9-1 2.1-2.5zm-3.8 5.3c-.5 2-3.9.9-5 .6l.9-3.6c1.1.3 4.6.8 4.1 3zm.5-5.4c-.5 1.8-3.3.9-4.2.7l.8-3.2c.9.2 3.9.6 3.4 2.5z"/></svg>'
 };
 const DEP = {cur: null, list: null, timer: 0, busy: false, method: ""};   /* method: "qris" (Rupiah) | "solana" (USD, ditangani solana.js) */
@@ -1166,7 +1168,7 @@ function depHistHTML(){
   if(!USER) return `<p class="empty" style="text-align:center">Masuk dengan Google untuk isi saldo.</p>`;
   if(!DEP.list) return `<p class="empty" style="text-align:center">Memuat…</p>`;
   if(!DEP.list.length) return `<p class="empty" style="text-align:center">Belum ada deposit.</p>`;
-  return DEP.list.map(d => `<div class="hist"><b>${rp(d.amount)}</b><small>${["solana", "bnb", "btc"].includes(d.method) ? ({solana: "Solana", bnb: "BNB", btc: "BTC"})[d.method] + (d.usd_amount != null ? " · $" + Number(d.usd_amount).toFixed(2) : "") + " · " : ""}${esc(fmtDate(d.created_at))} · ${esc(DEP_LAB[d.status] || d.status)}</small></div>`).join("");
+  return DEP.list.map(d => `<div class="hist"><b>${rp(d.amount)}</b><small>${["solana", "bnb", "eth", "pol", "btc"].includes(d.method) ? ({solana: "Solana", bnb: "BNB", eth: "Ethereum", pol: "Polygon", btc: "BTC"})[d.method] + (d.usd_amount != null ? " · $" + Number(d.usd_amount).toFixed(2) : "") + " · " : ""}${esc(fmtDate(d.created_at))} · ${esc(DEP_LAB[d.status] || d.status)}</small></div>`).join("");
 }
 async function depLoad(){
   const s = await ppSession(); if(!s){ DEP.list = []; const h0 = $("depHist"); if(h0) h0.innerHTML = depHistHTML(); return; }
@@ -1342,12 +1344,12 @@ function renderPage(){
   } else if(n === "deposit"){
     $("pgTitle").textContent = "Isi Saldo";
     if(!DEP.method) DEP.method = CUR !== "IDR" ? "solana" : "qris";   /* mode USD: langsung Solana; selain itu QRIS */
-    if((DEP.method === "bnb" || DEP.method === "btc") && !(window.CRY_ON && window.CRY_ON[DEP.method.toUpperCase()])) DEP.method = CUR !== "IDR" ? "solana" : "qris";
-    const solM = DEP.method === "solana", cryM = DEP.method === "bnb" || DEP.method === "btc", qrM = !solM && !cryM;
+    if(["bnb","eth","pol","btc"].includes(DEP.method) && !(window.CRY_ON && window.CRY_ON[DEP.method.toUpperCase()])) DEP.method = CUR !== "IDR" ? "solana" : "qris";
+    const solM = DEP.method === "solana", cryM = ["bnb","eth","pol","btc"].includes(DEP.method), qrM = !solM && !cryM;
     const cryBtn = (m, ic, t) => window.CRY_ON && window.CRY_ON[m.toUpperCase()] ? `<button type="button" data-act="depm" data-m="${m}" aria-pressed="${DEP.method === m}">${ic}<span>${t}</span></button>` : "";
     body.innerHTML = `<div class="pgcard row2"><div><small>${dripSaldoOn() ? "Saldo Drip" : "Saldo kamu"}</small><div class="big" id="depSaldo">${saldoTxt(getSaldo())}</div></div><span class="wic">${IC.wallet}</span></div>
       <div class="pgcard"><small class="mut">Pilih metode isi saldo</small>
-        <div class="seg2" role="group" style="margin-top:8px"><button type="button" data-act="depm" data-m="qris" aria-pressed="${qrM}"><img src="assets/image-6e3ce645.png" alt="QRIS" height="20" style="height:20px;width:auto"><span>Rupiah</span></button><button type="button" data-act="depm" data-m="solana" aria-pressed="${solM}"><img src="assets/solana-logo.png" alt="Solana" width="24" height="24" style="width:24px;height:24px;border-radius:50%"><span>Solana · USD</span></button>${cryBtn("bnb", CRY_IC.BNB, "BNB · USD")}${cryBtn("btc", CRY_IC.BTC, "BTC · USD")}</div></div>
+        <div class="seg2" role="group" style="margin-top:8px"><button type="button" data-act="depm" data-m="qris" aria-pressed="${qrM}"><img src="assets/image-6e3ce645.png" alt="QRIS" height="20" style="height:20px;width:auto"><span>Rupiah</span></button><button type="button" data-act="depm" data-m="solana" aria-pressed="${solM}"><img src="assets/solana-logo.png" alt="Solana" width="24" height="24" style="width:24px;height:24px;border-radius:50%"><span>Solana · USD</span></button>${cryBtn("bnb", CRY_IC.BNB, "BNB · USD")}${cryBtn("eth", CRY_IC.ETH, "ETH · USD")}${cryBtn("pol", CRY_IC.POL, "POL · USD")}${cryBtn("btc", CRY_IC.BTC, "BTC · USD")}</div></div>
       ${solM ? `<div id="solDep"></div>` : cryM ? `<div id="cryDep"></div>` : `<div class="pgcard"><label class="lb" for="depIn">Nominal deposit (Rupiah)</label>
         <input class="in" id="depIn" inputmode="numeric" autocomplete="off" placeholder="Rp 0" value="${PG.dep ? rp(PG.dep) : ""}">
         <div class="qgrid">${DEPOSIT.quick.map(v => `<button type="button" data-act="quick" data-v="${v}">${v.toLocaleString("id-ID")}</button>`).join("")}</div>
