@@ -63,7 +63,7 @@ const rp = n => "Rp" + Number(n).toLocaleString("id-ID");
 const USD_RATE = 20000;   /* 1 USD = Rp20.000 */
 let CUR = "IDR"; try{ if(localStorage.getItem("alstore_cur") === "USD") CUR = "USD"; }catch(_){}
 const cp = n => CUR === "USD" ? "$" + (Number(n) / USD_RATE).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2}) : rp(n);
-function setCur(c){ try{ localStorage.setItem("alstore_cur", c === "USD" ? "USD" : "IDR"); }catch(_){} location.reload(); }
+async function setCur(c){ CUR = c === "USD" ? "USD" : "IDR"; try{ localStorage.setItem("alstore_cur", CUR); }catch(_){} try{ const s = await ppSession(); if(s) await s.sb.auth.updateUser({data:{currency:CUR}}); }catch(e){ console.warn("Simpan mata uang akun:", e && e.message || e); } location.reload(); }
 (function(){ const b = document.getElementById("curBtn"); if(!b) return; b.textContent = CUR; b.title = CUR === "USD" ? "Prices in USD. Tap for Rupiah" : "Harga dalam Rupiah. Ketuk untuk USD"; b.addEventListener("click", () => setCur(CUR === "USD" ? "IDR" : "USD")); })();
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -379,7 +379,7 @@ function onGoogle(resp){
     if(!d.email || d.email_verified === false) throw new Error("email");
     USER = {name: d.name || d.email.split("@")[0], email: String(d.email).toLowerCase(), pic: d.picture || "", via: "google"};
     runLoad(() => {
-    lsSet("alstore_user", USER); S.guest = USER.name; fillBuyer(); try{ cloudSignIn(resp.credential); }catch(_){}
+    lsSet("alstore_user", USER); S.guest = USER.name; fillBuyer(); try{ cloudSignIn(resp.credential).then(syncAccountCurrency); }catch(_){}
     closeAll(); syncPay(); dripBalLoad(true); flash("Login berhasil. Halo, " + USER.name + "!");
     if(PENDING_SLUG){ const h = PENDING_SLUG; PENDING_SLUG = ""; openBySlug(h); } else openDrawer();
     });
@@ -418,7 +418,7 @@ function syncPay(){ try{ if(!$("productView").hidden) updTotal(); }catch(_){} }
 function loginOk(acc){ runLoad(() => {
   USER = {name: acc.name, email: acc.email};
   lsSet("alstore_user", USER); S.guest = USER.name; fillBuyer();
-  closeAll(); syncPay(); dripBalLoad(true); flash("Login berhasil. Halo, " + USER.name + "!");
+  syncAccountCurrency(); closeAll(); syncPay(); dripBalLoad(true); flash("Login berhasil. Halo, " + USER.name + "!");
   if(PENDING_SLUG){ const h = PENDING_SLUG; PENDING_SLUG = ""; openBySlug(h); } else openDrawer();
 }); }
 function cloudMail(m){ return String(m).toLowerCase().replace("@", "_at_") + "@member.alstore.chat"; }
@@ -837,6 +837,17 @@ async function ppSession(){
   const sb = await cloudClient(); if(!sb) return null;
   const r = await sb.auth.getSession();
   return r && r.data && r.data.session ? {sb, session: r.data.session} : null;
+}
+async function syncAccountCurrency(){
+  try{
+    const s = await ppSession(); if(!s) return;
+    const cur = s.session.user && s.session.user.user_metadata && s.session.user.user_metadata.currency;
+    if(cur === "USD" || cur === "IDR"){
+      CUR = cur; try{ localStorage.setItem("alstore_cur", CUR); }catch(_){}
+      const b = $("curBtn"); if(b){ b.textContent = CUR; b.title = CUR === "USD" ? "Prices in USD. Tap for Rupiah" : "Harga dalam Rupiah. Ketuk untuk USD"; }
+      if(PG.name === "lb") renderPage();
+    }else if(USER){ await s.sb.auth.updateUser({data:{currency:CUR}}); }
+  }catch(e){ console.warn("Muat mata uang akun:", e && e.message || e); }
 }
 async function ppCall(body){
   const s = await ppSession(); if(!s){ const e = new Error("LOGIN"); e.status = 401; throw e; }
@@ -1385,7 +1396,7 @@ function renderPage(){
       ${cfg.prizes.some(Boolean) ? "" : `<div class="bonusb">${IC.gift}<span>Top 1 – 3 mendapat bonus saldo dari toko</span></div>`}
       <small class="mut" style="display:block;text-align:center;margin-top:14px">Leaderboard reset dalam</small>
       <div class="cd"><div><b id="cdD">00</b><small>Hari</small></div><div><b id="cdH">00</b><small>Jam</small></div><div><b id="cdM">00</b><small>Menit</small></div><div><b id="cdS">00</b><small>Detik</small></div></div></div>
-      ${cfg.prizes.some(Boolean) ? `<div class="pgcard" style="margin-top:14px"><h4 class="ph">${IC.gift}Hadiah Juara</h4>${cfg.prizes.map((z, i) => z ? `<div class="lbrow"><span class="rk">${i + 1}</span><div class="who2"><b>Juara ${i + 1}</b><small>${esc(z)}</small></div></div>` : "").join("")}</div>` : ""}
+      ${cfg.prizes.some(Boolean) ? `<div class="pgcard" style="margin-top:14px"><h4 class="ph">${IC.gift}Hadiah Juara</h4>${cfg.prizes.map((z, i) => z ? `<div class="lbrow"><span class="rk">${i + 1}</span><div class="who2"><b>Juara ${i + 1}</b><small>${lbPrize(z)}</small></div></div>` : "").join("")}</div>` : ""}
       ${t.length ? `<div class="podium">${pod(1)}${pod(0)}${pod(2)}</div>
         ${t.length > 3 ? `<div class="pgcard"><h4 class="ph">Di luar zona bonus</h4>${t.slice(3).map((u,i) => row(u, i + 4)).join("")}</div>` : ""}` : `<div class="pgcard"><p class="empty" style="text-align:center">Belum ada data peringkat bulan ini.</p></div>`}
       <button type="button" class="cta" data-act="home">${IC.bolt}Belanja Sekarang &amp; Naik Peringkat</button>
@@ -2121,7 +2132,8 @@ function lbCfg(){
     prizes: [0, 1, 2].map(i => String((c.prizes || [])[i] || "")),
     top: Array.isArray(c.top) ? c.top : LEADERBOARD.top, last: Array.isArray(c.last) ? c.last : LEADERBOARD.last};
 }
-const lbTot = v => typeof v === "number" ? rp(v) : esc(v);
+const lbTot = v => typeof v === "number" ? cp(v) : esc(v);
+const lbPrize = v => { const s = String(v == null ? "" : v).trim(); return /^\\d+(?:[.,]\\d+)?$/.test(s) ? cp(Number(s.replace(",", "."))) : esc(s); };
 function lbNext(c){
   const off = c.tz * 3600e3, hm = c.time.split(":").map(Number), sh = new Date(Date.now() + off), y = sh.getUTCFullYear(), m = sh.getUTCMonth();
   let nx = Date.UTC(y, m, c.day, hm[0], hm[1]) - off;
