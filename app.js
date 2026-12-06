@@ -224,7 +224,7 @@ function dripOff(p){
   return p.packages.some(k => k[3] === "maintenance") ? "maintenance" : "empty";
 }
 /* urutan produk di beranda: FF PROXY dulu, lalu NON ROOT, IOS, ROOT, PC; produk yang tidak bisa dibeli di paling bawah tiap kategori */
-const ALL_ORDER = ["FF PROXY", "NON ROOT", "IOS PANEL", "ROOT PANEL", "PC PANEL"];
+const ALL_ORDER = ["FF PROXY", "NON ROOT", "IOS PANEL", "ROOT PANEL", "PC PANEL", "RESELLER"];
 function gridRank(p){ const i = ALL_ORDER.indexOf(p.cat), cat = i < 0 ? ALL_ORDER.length : i; return (dripOff(p) ? 100 : 0) + cat; }
 const minPrice = p => Math.min(...p.packages.map(x => x[1]));
 function card(p, rank){
@@ -498,6 +498,7 @@ function renderAdminPage(body){
   body.innerHTML = `<p class="mut" style="margin:0 0 12px">${esc(USER.email)} · data dari perangkat ini</p>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">${stat("Produk", DB.products.length)}${stat("Pesanan", orders.length)}${stat("Menunggu", pending)}${stat("Total order", rp(sum))}</div>
     <button type="button" class="cta" data-gonav="admindrip" style="margin-top:0">Produk Drip &amp; Harga</button>
+    <button type="button" class="cta" data-gonav="adminreseller" style="margin-top:10px">Produk Reseller (Produk Sendiri)</button>
     <button type="button" class="cta" data-gonav="adminmarkup" style="margin-top:10px">Markup Harga</button>
     <button type="button" class="cta" data-gonav="adminbanner" style="margin-top:10px">Kelola Banner Beranda</button>
     <button type="button" class="cta" data-gonav="adminlb" style="margin-top:10px">Edit Leaderboard</button>
@@ -573,7 +574,7 @@ const PRODUCT_PATHS = false;   // true: /produk/nama-produk (butuh route Worker)
 let ROUTING = false;
 function brandName(){ return [CONFIG.brandA, CONFIG.brandB].filter(Boolean).join(""); }
 /* link per halaman: ?produk=slug | ?halaman=deposit|riwayat|lacak|leaderboard|cek-id|status-like|cara-beli|faq|syarat|privasi */
-const PAGE_SLUGS = {"admin-leaderboard":["adminlb","a",1], "admin-markup":["adminmarkup","a",1], "admin-drip":["admindrip","a",1], "admin-teks-berjalan":["adminticker","a",1], "admin-platform":["adminplat","a",1], "admin-banner":["adminbanner","a",1], "admin-saldo":["adminsaldo","a",1], "admin-ulasan":["admintesti","a",1], "admin-produk-ppob":["adminppc","a",1], admin:["admin","a",1], "admin-panduan":["adminguide","a",1], panduan:["guide","a",1], "riwayat-key":["keys","a",1], pesanan:["order","a",0], deposit:["deposit","a",1], riwayat:["orders","a",1], lacak:["orders","b",1], leaderboard:["lb","a",0], "cek-id":["like","a",1], "status-like":["like","b",1], ppob:["ppob","a",1], "riwayat-ppob":["ppob","b",1], faq:["help","faq",0], syarat:["help","syarat",0], garansi:["help","garansi",0], privasi:["help","privasi",0]};
+const PAGE_SLUGS = {"admin-leaderboard":["adminlb","a",1], "admin-reseller":["adminreseller","a",1], "admin-markup":["adminmarkup","a",1], "admin-drip":["admindrip","a",1], "admin-teks-berjalan":["adminticker","a",1], "admin-platform":["adminplat","a",1], "admin-banner":["adminbanner","a",1], "admin-saldo":["adminsaldo","a",1], "admin-ulasan":["admintesti","a",1], "admin-produk-ppob":["adminppc","a",1], admin:["admin","a",1], "admin-panduan":["adminguide","a",1], panduan:["guide","a",1], "riwayat-key":["keys","a",1], pesanan:["order","a",0], deposit:["deposit","a",1], riwayat:["orders","a",1], lacak:["orders","b",1], leaderboard:["lb","a",0], "cek-id":["like","a",1], "status-like":["like","b",1], ppob:["ppob","a",1], "riwayat-ppob":["ppob","b",1], faq:["help","faq",0], syarat:["help","syarat",0], garansi:["help","garansi",0], privasi:["help","privasi",0]};
 const INFO_SLUGS = {"cara-beli":"how"};
 const slugOfPage = (n, t) => Object.keys(PAGE_SLUGS).find(k => PAGE_SLUGS[k][0] === n && PAGE_SLUGS[k][1] === (t || "a")) || "";
 const slugOfInfo = k => Object.keys(INFO_SLUGS).find(x => INFO_SLUGS[x] === k) || "";
@@ -1227,7 +1228,7 @@ const pgExtra = () => (PG.name === "guide" && PG.oid) ? {item: (DB.products.find
 function showPage(name, tab, extra){
   { const lk = guestLock(); if(lk && name !== "guide"){ name = "order"; tab = "a"; extra = lk; } }
   if(/^admin/.test(name) && !isAdmin()){ flash("Akses khusus admin."); return; }
-  closeAll(); clearInterval(cdTimer); PG.proc = null; if(name === "adminguide") GA = null; if(name === "adminmarkup") MK = null; if(name !== "admindrip") DRA = null; if(name === "adminbanner") BN = null; if(name === "adminlb") LBE = null; if(name === "adminticker") TKE = null; if(name === "adminplat") PLE = null; if(name === "adminppc") PPCE = null;
+  closeAll(); clearInterval(cdTimer); PG.proc = null; if(name === "adminguide") GA = null; if(name === "adminreseller") RSE = null; if(name === "adminmarkup") MK = null; if(name !== "admindrip") DRA = null; if(name === "adminbanner") BN = null; if(name === "adminlb") LBE = null; if(name === "adminticker") TKE = null; if(name === "adminplat") PLE = null; if(name === "adminppc") PPCE = null;
   PG = {name, tab: tab || "a", filter:"all", dep: PG.dep || 0, oid: extra || ""};
   $("homeView").hidden = true; $("productView").hidden = true; $("pageView").hidden = false;
   renderPage(); restoreScroll(); pushUrl(null, slugOfPage(name, PG.tab), pgExtra());
@@ -1390,6 +1391,8 @@ function renderPage(){
     renderAS();
   } else if(n === "admindrip"){
     renderDRP();
+  } else if(n === "adminreseller"){
+    renderResellerAdmin();
   } else if(n === "adminmarkup"){
     renderMK();
   } else if(n === "adminbanner"){
@@ -1824,12 +1827,42 @@ $("pgBody").addEventListener("click", e => {
 
 /* ---------- markup harga & banner beranda (edit dari panel admin) ---------- */
 const MK_KEY = "alstore_markup", BN_KEY = "alstore_banners";
+const RS_KEY = "alstore_reseller";
+let RSE = null;
+function resellerPrices(){ const v=lsGet(RS_KEY, {}); return {basic:Math.max(0,Math.round(+v.basic||0)), distributor:Math.max(0,Math.round(+v.distributor||0))}; }
+function applyResellerProducts(){
+  const prices=resellerPrices(), packages=[];
+  if(prices.basic>0) packages.push(["Reseller Basic",prices.basic]);
+  if(prices.distributor>0) packages.push(["Distributor Reseller",prices.distributor]);
+  DB.products=DB.products.filter(p=>!p.reseller);
+  if(packages.length) DB.products.push({id:"al-reseller",name:"Reseller",short:"RESELLER",cat:"RESELLER",platform:"DIGITAL",hue:278,img:"assets/reseller-product.svg",sold:0,popular:0,desc:"Pilih paket Reseller Basic atau Distributor Reseller.",how:["Pilih varian reseller yang diinginkan.","Selesaikan pesanan dan ikuti instruksi admin."],packages,reseller:1,manualPrice:1,drip:0});
+}
+function renderResellerAdmin(){
+  $("pgTitle").textContent="Produk Reseller";
+  const p=resellerPrices();
+  $("pgBody").innerHTML=`<p class="mut" style="margin:0 0 12px">Produk milik AL-STORE sendiri. Tidak memakai katalog atau API Drip. Harga disimpan dalam Rupiah dan otomatis mengikuti mata uang pembeli.</p>
+    <div class="pgcard"><b>Reseller Basic</b><label class="lb" style="display:block;margin-top:8px">Harga jual (Rp)</label><input class="in" id="rsBasic" inputmode="numeric" placeholder="Masukkan harga Reseller Basic" value="${p.basic||""}"></div>
+    <div class="pgcard"><b>Distributor Reseller</b><label class="lb" style="display:block;margin-top:8px">Harga jual (Rp)</label><input class="in" id="rsDistributor" inputmode="numeric" placeholder="Masukkan harga Distributor Reseller" value="${p.distributor||""}"></div>
+    <p class="mut" id="rsErr" style="color:#ff6b6b"></p><button type="button" class="cta" id="rsSave">Simpan harga &amp; tampilkan produk</button>
+    <p class="mut" style="margin-top:10px">Varian yang harganya masih kosong atau 0 belum ditampilkan di toko.</p>`;
+  $("rsSave").onclick=async()=>{
+    const basic=Math.max(0,Math.round(+$("rsBasic").value.replace(/[^0-9]/g,"")||0));
+    const distributor=Math.max(0,Math.round(+$("rsDistributor").value.replace(/[^0-9]/g,"")||0));
+    if(!basic&&!distributor){$("rsErr").textContent="Isi minimal satu harga di atas Rp0.";return;}
+    const value={basic,distributor};
+    lsSet(RS_KEY,value);
+    await cloudPush(RS_KEY,value);
+    applyResellerProducts(); captureBase(); refreshAll();
+    flash("Harga produk Reseller disimpan.");
+    renderResellerAdmin();
+  };
+}
 let MK = null, BN = null;
 /* harga dasar = harga asli produk (atau dari API supplier). Harga jual = dasar + markup.
    Kalau nanti DB diganti dari API: panggil captureBase(); applyMarkup(); refreshAll(); */
 function captureBase(){ DB.products.forEach(p => { p.base = p.packages.map(k => k[1]); }); }
 function markupOf(p){ const m = lsGet(MK_KEY, {g: 0, p: {}}), v = m.p && m.p[p.id]; return Math.max(0, Math.round(+(v != null && v !== "" ? v : m.g) || 0)); }
-function applyMarkup(){ DB.products.forEach(p => { if(p.drip) return; const mk = markupOf(p); p.packages.forEach((k, i) => { k[1] = (p.base[i] != null ? p.base[i] : k[1]) + mk; }); }); }
+function applyMarkup(){ DB.products.forEach(p => { if(p.drip || p.reseller || p.manualPrice) return; const mk = markupOf(p); p.packages.forEach((k, i) => { k[1] = (p.base[i] != null ? p.base[i] : k[1]) + mk; }); }); }
 function applyBannerOverride(){ const bo = lsGet(BN_KEY, null); if(Array.isArray(bo)) DB.banners = normDB({banners: bo}).banners; }
 /* ---------- teks berjalan & label platform (edit dari panel admin) ---------- */
 const TK_KEY = "alstore_ticker", PL_KEY = "alstore_plat";
@@ -2013,7 +2046,7 @@ captureBase(); applyMarkup(); applyBannerOverride(); applyTickerOverride(); appl
 /* ================= SINKRON SUPABASE (data admin dipakai bersama semua HP) =================
    Yang disinkronkan: markup, banner, teks berjalan, label platform, leaderboard, link panduan.
    Baca: semua pengunjung. Tulis: hanya admin (login Google) -> dijaga RLS di Supabase. */
-var CLOUD_KEYS = ["alstore_markup", "alstore_banners", "alstore_ticker", "alstore_plat", "alstore_lb", "alstore_guides"];
+var CLOUD_KEYS = ["alstore_markup", "alstore_banners", "alstore_ticker", "alstore_plat", "alstore_lb", "alstore_guides", "alstore_reseller"];
 var CLOUD = {sb: null, ready: null, subbed: false};
 function cloudOn(){ return !!(CONFIG.supabaseUrl && CONFIG.supabaseKey); }
 function cloudLib(){
@@ -2035,7 +2068,7 @@ function cloudClient(){
 function cloudApplyAll(){
   const d = normDB(clone(DEFAULT_DB));
   DB.banners = d.banners; DB.ticker = d.ticker;
-  applyMarkup(); applyBannerOverride(); applyTickerOverride(); applyPlatOverride();
+  applyResellerProducts(); captureBase(); applyMarkup(); applyBannerOverride(); applyTickerOverride(); applyPlatOverride();
   refreshAll();
   try{
     const ae = document.activeElement, typing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
@@ -2412,7 +2445,7 @@ function dripApply(j){
   const list = normDB({products: j.products.map(dripMap)}).products;
   if(!list.length) throw new Error("kosong");
   DB.products = list; DRIP.failed = false;
-  captureBase(); applyMarkup(); applyAdminCost(); applyPlatOverride(); refreshAll();
+  applyResellerProducts(); captureBase(); applyMarkup(); applyAdminCost(); applyPlatOverride(); refreshAll();
   if(isAdmin() && !(DCOST && DCOST.map)) dripCostLoad();
   return list;
 }
