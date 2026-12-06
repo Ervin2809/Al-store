@@ -875,19 +875,31 @@ async function ppSession(){
 async function syncAccountCurrency(){
   try{
     const s = await ppSession(); if(!s) return;
-    const cur = s.session.user && s.session.user.user_metadata && s.session.user.user_metadata.currency;
-    const lang = s.session.user && s.session.user.user_metadata && s.session.user.user_metadata.language;
-    if(lang && LOCALES[lang]){
-      LANG=lang; CUR=LOCALES[lang].currency;
+    const meta = s.session.user && s.session.user.user_metadata || {};
+    let localLang = null;
+    try { localLang = localStorage.getItem("alstore_lang"); } catch(_){}
+    // A language explicitly selected on this device wins over stale account metadata.
+    if(localLang && LOCALES[localLang]){
+      LANG=localLang; CUR=LOCALES[LANG].currency;
+      try{localStorage.setItem("alstore_cur",CUR);}catch(_){}
+      if(meta.language!==LANG || meta.currency!==CUR){
+        await s.sb.auth.updateUser({data:{currency:CUR,language:LANG}});
+      }
+    }else if(meta.language && LOCALES[meta.language]){
+      LANG=meta.language; CUR=LOCALES[LANG].currency;
       try{localStorage.setItem("alstore_lang",LANG);localStorage.setItem("alstore_cur",CUR);}catch(_){}
-      const lb=$("langBtn"), cb=$("curBtn"); if(lb)lb.textContent=LOCALES[LANG].flag; if(cb)cb.textContent=CUR;
-      applyUiLanguage();
-      if(PG.name === "lb") renderPage();
-    }else if(cur && Object.keys(LOCALES).some(k=>LOCALES[k].currency===cur)){
-      const found=Object.keys(LOCALES).find(k=>LOCALES[k].currency===cur);
-      LANG=found;CUR=cur;try{localStorage.setItem("alstore_lang",LANG);localStorage.setItem("alstore_cur",CUR);}catch(_){}
-      const lb=$("langBtn"),cb=$("curBtn");if(lb)lb.textContent=LOCALES[LANG].flag;if(cb)cb.textContent=CUR;
-    }else if(USER){ await s.sb.auth.updateUser({data:{currency:CUR,language:LANG}}); }
+    }else if(meta.currency && Object.keys(LOCALES).some(k=>LOCALES[k].currency===meta.currency)){
+      LANG=Object.keys(LOCALES).find(k=>LOCALES[k].currency===meta.currency);
+      CUR=LOCALES[LANG].currency;
+      try{localStorage.setItem("alstore_lang",LANG);localStorage.setItem("alstore_cur",CUR);}catch(_){}
+    }else{
+      await s.sb.auth.updateUser({data:{currency:CUR,language:LANG}});
+    }
+    const lb=$("langBtn"), cb=$("curBtn");
+    if(lb)lb.textContent=LOCALES[LANG].flag;
+    if(cb)cb.textContent=CUR;
+    applyUiLanguage();
+    if(PG.name === "lb") renderPage();
   }catch(e){ console.warn("Muat mata uang akun:", e && e.message || e); }
 }
 if(USER) setTimeout(syncAccountCurrency, 1200);
