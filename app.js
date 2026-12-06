@@ -713,7 +713,7 @@ function refreshPay(total){
   const b = document.querySelector('.pay[data-m="Saldo"]'); if(!b) return;
   const pd = (() => { try{ return prod(); }catch(_){ return null; } })();
   const sm = b.querySelector("small");
-  if(!USER || (dripSaldoOn() && !(pd && pd.drip))){   /* admin: saldo Drip hanya untuk produk Drip */
+  if(!USER || (dripSaldoOn() && !(pd && (pd.drip || pd.reseller)))){   /* admin: saldo Drip hanya untuk produk Drip */
     if(usd){   /* mode USD: Saldo satu-satunya metode, tampil abu-abu dengan alasannya */
       b.hidden = false; b.style.display = ""; b.classList.add("nsf"); b.disabled = true; b.setAttribute("aria-disabled", "true");
       sm.textContent = !USER ? "Masuk dulu untuk bayar pakai saldo" : "Saldo Drip hanya untuk produk Drip";
@@ -726,7 +726,7 @@ function refreshPay(total){
   b.hidden = false; b.style.display = ""; b.disabled = false; b.removeAttribute("aria-disabled");
   const sal = getSaldo(), ok = sal >= total;
   b.classList.toggle("nsf", !ok); b.disabled = !ok; b.setAttribute("aria-disabled", String(!ok));   /* saldo kurang: abu-abu & tidak bisa ditekan */
-  const sn = dripSaldoOn() ? "Saldo Drip" : "Saldo kamu";
+  const sn = dripSaldoOn() && !!(pd && pd.drip) ? "Saldo Drip" : "Saldo kamu";
   sm.textContent = ok ? "Bayar pakai saldo · " + sn + " " + saldoTxt(sal) : "Saldo tidak cukup · " + sn + " " + saldoTxt(sal) + (usd && !dripSaldoOn() ? " · isi saldo dulu" : "");
   if(!ok && S.pay === "Saldo" && !usd){
     S.pay = "QRIS";
