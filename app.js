@@ -1906,6 +1906,11 @@ function captureBase(){ DB.products.forEach(p => { p.base = p.packages.map(k => 
 function markupOf(p){ const m = lsGet(MK_KEY, {g: 0, p: {}}), v = m.p && m.p[p.id]; return Math.max(0, Math.round(+(v != null && v !== "" ? v : m.g) || 0)); }
 function applyMarkup(){ DB.products.forEach(p => { if(p.drip || p.reseller || p.manualPrice) return; const mk = markupOf(p); p.packages.forEach((k, i) => { k[1] = (p.base[i] != null ? p.base[i] : k[1]) + mk; }); }); }
 function resellerMarkupOf(p){ const m=lsGet(RM_KEY,{g:0,p:{}}), v=m.p&&m.p[p.id]; return Math.max(0,Math.round(+(v!=null&&typeof v!=="object"?v:m.g)||0)); }
+function resellerCostOf(p,i){
+  const pkg=p.packages[i], base=Number(p.base&&p.base[i]!=null?p.base[i]:pkg&&pkg[1])||0;
+  if(p.drip && DCOST && DCOST.map && pkg && pkg[2] && DCOST.map[pkg[2]]!=null) return Number(DCOST.map[pkg[2]])||base;
+  return base;
+}
 function resellerPriceOf(p,i,base){
   const m=lsGet(RM_KEY,{g:0,p:{}}), row=m.p&&m.p[p.id];
   const v=row&&typeof row==="object"?row[i]:null;
@@ -1913,10 +1918,10 @@ function resellerPriceOf(p,i,base){
 }
 function applyResellerMarkup(){
   DB.products.forEach(p=>{
-    if(p.drip||p.reseller||p.manualPrice) return;
+    if(p.reseller||p.manualPrice) return;
     p.packages.forEach((k,i)=>{
-      const base=Number(p.base[i]!=null?p.base[i]:k[1])||0;
-      k[1]=PPX.isReseller?resellerPriceOf(p,i,base):base+markupOf(p);
+      const base=resellerCostOf(p,i);
+      k[1]=PPX.isReseller?resellerPriceOf(p,i,base):(p.drip?Number(p.base&&p.base[i]!=null?p.base[i]:k[1])||0:base+markupOf(p));
     });
   });
 }
@@ -2189,11 +2194,12 @@ function rmLoad(){ const m=lsGet(RM_KEY,{g:0,p:{}}); RM={g:m.g||0,p:Object.assig
 function renderRM(){
   $("pgTitle").textContent="Harga Produk Reseller"; if(!RM) rmLoad();
   const num=v=>Math.max(0,Math.round(+v||0));
-  const rows=DB.products.filter(p=>!p.drip&&!p.reseller&&!p.manualPrice).map(p=>{
+  const products=DB.products.filter(p=>!p.reseller&&!p.manualPrice);
+  const rows=products.map(p=>{
     const saved=RM.p[p.id], legacy=typeof saved==="number"?saved:null;
-    return `<div class="pgcard"><b>${esc(p.name)}</b> <small class="mut">${esc(p.platform)}</small>
+    return `<div class="pgcard"><b>${esc(p.name)}</b> <small class="mut">${esc(p.platform)}${p.drip?" · DRIP":""}</small>
       ${p.packages.map((pkg,i)=>{
-        const cost=num(p.base[i]!=null?p.base[i]:pkg[1]);
+        const cost=num(resellerCostOf(p,i));
         const row=saved&&typeof saved==="object"?saved:{};
         const sell=row[i]!=null?num(row[i]):cost+num(legacy!=null?legacy:RM.g);
         const profit=sell-cost;
@@ -2208,16 +2214,18 @@ function renderRM(){
     </div>`;
   }).join("");
   const y=window.scrollY;
-  $("pgBody").innerHTML=`<p class="mut" style="margin:0 0 12px">Atur harga jual reseller untuk setiap varian produk. Modal diambil dari harga dasar produk. Keuntungan dihitung otomatis: harga jual reseller dikurangi modal. Harga member tidak berubah.</p>
-    ${rows||'<p class="mut">Belum ada produk yang bisa diatur.</p>'}
+  const empty=DRIP.url&&DRIP.pending?'<p class="mut">Memuat katalog produk Drip…</p>':'<p class="mut">Belum ada produk yang bisa diatur. Pastikan katalog Drip berhasil dimuat.</p>';
+  $("pgBody").innerHTML=`<p class="mut" style="margin:0 0 12px">Atur harga jual reseller untuk setiap varian produk, termasuk produk Drip. Modal diambil dari harga dasar produk; untuk Drip, modal supplier digunakan jika tersedia. Keuntungan dihitung otomatis. Harga member tidak berubah.</p>
+    ${rows||empty}
     <button type="button" class="cta" data-rm-save style="margin-top:0">Simpan harga reseller</button>`;
   window.scrollTo(0,y);
+  if(DRIP.url&&!products.some(p=>p.drip)&&!DRIP.loading) dripLoad();
 }
 $("pgBody").addEventListener("input",e=>{
   if(!e.target.matches("[data-rm-price]"))return;
   const raw=e.target.value.replace(/[^0-9]/g,"");if(raw!==e.target.value)e.target.value=raw;
   const id=e.target.dataset.id,i=+e.target.dataset.i,p=DB.products.find(x=>x.id===id);
-  const cost=p?Number(p.base[i]!=null?p.base[i]:p.packages[i][1])||0:0;
+  const cost=p?resellerCostOf(p,i):0;
   const profit=(+raw||0)-cost, el=$("pgBody").querySelector('[data-rm-profit="'+id+'-'+i+'"]');
   if(el)el.innerHTML='Untung: <b style="color:'+(profit>=0?'#16a34a':'#dc2626')+'">'+rp(profit)+'</b>';
 });
@@ -2549,7 +2557,8 @@ function dripApply(j){
   const list = normDB({products: j.products.map(dripMap)}).products;
   if(!list.length) throw new Error("kosong");
   DB.products = list; DRIP.failed = false;
-  applyResellerProducts(); captureBase(); applyMarkup(); applyAdminCost(); applyPlatOverride(); refreshAll();
+  applyResellerProducts(); captureBase(); applyMarkup(); applyAdminCost(); applyResellerMarkup(); applyPlatOverride(); refreshAll();
+  if(PG.name==="rm") renderRM();
   if(isAdmin() && !(DCOST && DCOST.map)) dripCostLoad();
   return list;
 }
@@ -2570,7 +2579,7 @@ async function dripCostLoad(){
     const j = await r.json().catch(() => ({}));
     if(!r.ok || !Array.isArray(j.products)) return;
     const m = {}; j.products.forEach(p => (p.items || []).forEach(i => { const c = Math.ceil(+i.cost); if(c > 0) m[i.sku] = c; }));
-    DCOST.map = m; applyAdminCost(); refreshAll();
+    DCOST.map = m; applyAdminCost(); applyResellerMarkup(); refreshAll(); if(PG.name==="rm") renderRM();
   }catch(_){}
   finally{ DCOST.busy = false; }
 }
