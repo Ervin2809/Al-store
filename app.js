@@ -1846,7 +1846,7 @@ function applyResellerProducts(){
   DB.products=DB.products.filter(p=>!p.reseller && p.id!=="al-reseller-basic");
   if(price>0 && !cfg.hidden) DB.products.push({
     id:"al-reseller-basic",slug:"reseller-basic",name:"Reseller Basic",short:"RESELLER BASIC",cat:"RESELLER",platform:"DIGITAL",
-    hue:278,img:"",sold:0,popular:0,desc:"Aktifkan akun AlSTORE menjadi reseller. Status reseller tetap aktif meskipun harga produk berubah.",
+    hue:278,img:"assets/reseller-alstore.webp",sold:0,popular:0,desc:"Aktifkan akun AlSTORE menjadi reseller. Status reseller tetap aktif meskipun harga produk berubah.",
     how:["Masuk ke akun AlSTORE.","Pilih Reseller Basic dan selesaikan pembayaran.","Setelah pembayaran terverifikasi, akun otomatis diaktifkan sebagai reseller."],
     packages:[["Aktivasi Reseller",price]],reseller:1,manualPrice:1,drip:0
   });
