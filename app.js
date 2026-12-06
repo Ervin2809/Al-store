@@ -1873,14 +1873,18 @@ let MK = null, BN = null;
 function captureBase(){ DB.products.forEach(p => { p.base = p.packages.map(k => k[1]); }); }
 function markupOf(p){ const m = lsGet(MK_KEY, {g: 0, p: {}}), v = m.p && m.p[p.id]; return Math.max(0, Math.round(+(v != null && v !== "" ? v : m.g) || 0)); }
 function applyMarkup(){ DB.products.forEach(p => { if(p.drip || p.reseller || p.manualPrice) return; const mk = markupOf(p); p.packages.forEach((k, i) => { k[1] = (p.base[i] != null ? p.base[i] : k[1]) + mk; }); }); }
-function resellerMarkupOf(p){ const m=lsGet(RM_KEY,{g:0,p:{}}), v=m.p&&m.p[p.id]; return Math.max(0,Math.round(+(v!=null&&v!==""?v:m.g)||0)); }
+function resellerMarkupOf(p){ const m=lsGet(RM_KEY,{g:0,p:{}}), v=m.p&&m.p[p.id]; return Math.max(0,Math.round(+(v!=null&&typeof v!=="object"?v:m.g)||0)); }
+function resellerPriceOf(p,i,base){
+  const m=lsGet(RM_KEY,{g:0,p:{}}), row=m.p&&m.p[p.id];
+  const v=row&&typeof row==="object"?row[i]:null;
+  return v!=null&&v!==""&&Number.isFinite(+v)?Math.max(0,Math.round(+v)):base+resellerMarkupOf(p);
+}
 function applyResellerMarkup(){
   DB.products.forEach(p=>{
     if(p.drip||p.reseller||p.manualPrice) return;
-    const member=markupOf(p), reseller=resellerMarkupOf(p);
     p.packages.forEach((k,i)=>{
       const base=Number(p.base[i]!=null?p.base[i]:k[1])||0;
-      k[1]=base+(PPX.isReseller?reseller:member);
+      k[1]=PPX.isReseller?resellerPriceOf(p,i,base):base+markupOf(p);
     });
   });
 }
@@ -2154,33 +2158,46 @@ function renderRM(){
   $("pgTitle").textContent="Harga Produk Reseller"; if(!RM) rmLoad();
   const num=v=>Math.max(0,Math.round(+v||0));
   const rows=DB.products.filter(p=>!p.drip&&!p.reseller&&!p.manualPrice).map(p=>{
-    const own=RM.p[p.id], mk=num(own!=null&&own!==""?own:RM.g);
+    const saved=RM.p[p.id], legacy=typeof saved==="number"?saved:null;
     return `<div class="pgcard"><b>${esc(p.name)}</b> <small class="mut">${esc(p.platform)}</small>
-      <label class="lb" style="display:block;margin-top:8px">Markup reseller produk ini (Rp) — kosong = pakai markup umum</label>
-      <input class="in" data-rm="p" data-id="${esc(p.id)}" inputmode="numeric" placeholder="${num(RM.g)}" value="${own!=null&&own!==""?num(own):""}">
-      ${p.base.map((b,i)=>`<div class="hist" style="margin-top:6px"><small>${esc(p.packages[i][0])}: harga dasar ${rp(b)} + ${rp(mk)} = <b>${rp(b+mk)}</b></small></div>`).join("")}</div>`;
+      ${p.packages.map((pkg,i)=>{
+        const cost=num(p.base[i]!=null?p.base[i]:pkg[1]);
+        const row=saved&&typeof saved==="object"?saved:{};
+        const sell=row[i]!=null?num(row[i]):cost+num(legacy!=null?legacy:RM.g);
+        const profit=sell-cost;
+        return `<div class="hist" style="margin-top:10px;padding:10px">
+          <b>${esc(pkg[0])}</b>
+          <div class="mut" style="margin-top:5px">Modal: <b>${rp(cost)}</b></div>
+          <label class="lb" style="display:block;margin-top:8px">Harga jual reseller (Rp)</label>
+          <input class="in" data-rm-price data-id="${esc(p.id)}" data-i="${i}" inputmode="numeric" value="${sell}" style="margin-bottom:6px">
+          <div class="mut" data-rm-profit="${esc(p.id)}-${i}">Untung: <b style="color:${profit>=0?'#16a34a':'#dc2626'}">${rp(profit)}</b></div>
+        </div>`;
+      }).join("")}
+    </div>`;
   }).join("");
   const y=window.scrollY;
-  $("pgBody").innerHTML=`<p class="mut" style="margin:0 0 10px">Atur markup khusus akun reseller. Harga reseller = harga dasar + markup reseller. Harga member tetap memakai pengaturan Markup Harga Member. Perubahan hanya berlaku untuk pembelian baru.</p>
-    <div class="pgcard"><label class="lb" style="display:block">Markup umum semua produk reseller (Rp)</label><input class="in" data-rm="g" inputmode="numeric" placeholder="0" value="${num(RM.g)||""}"></div>
-    ${rows}<button type="button" class="cta" data-rm-save style="margin-top:0">Simpan &amp; terapkan</button>
-    <button type="button" class="sm" data-rm-reset style="margin:10px auto 0">Hapus semua markup reseller</button>`;
+  $("pgBody").innerHTML=`<p class="mut" style="margin:0 0 12px">Atur harga jual reseller untuk setiap varian produk. Modal diambil dari harga dasar produk. Keuntungan dihitung otomatis: harga jual reseller dikurangi modal. Harga member tidak berubah.</p>
+    ${rows||'<p class="mut">Belum ada produk yang bisa diatur.</p>'}
+    <button type="button" class="cta" data-rm-save style="margin-top:0">Simpan harga reseller</button>`;
   window.scrollTo(0,y);
 }
 $("pgBody").addEventListener("input",e=>{
-  const k=e.target.dataset&&e.target.dataset.rm;if(!k||!RM)return;
-  const v=e.target.value.replace(/[^0-9]/g,"");if(v!==e.target.value)e.target.value=v;
-  if(k==="g")RM.g=v;else if(v==="")delete RM.p[e.target.dataset.id];else RM.p[e.target.dataset.id]=v;
+  if(!e.target.matches("[data-rm-price]"))return;
+  const raw=e.target.value.replace(/[^0-9]/g,"");if(raw!==e.target.value)e.target.value=raw;
+  const id=e.target.dataset.id,i=+e.target.dataset.i,p=DB.products.find(x=>x.id===id);
+  const cost=p?Number(p.base[i]!=null?p.base[i]:p.packages[i][1])||0:0;
+  const profit=(+raw||0)-cost, el=$("pgBody").querySelector('[data-rm-profit="'+id+'-'+i+'"]');
+  if(el)el.innerHTML='Untung: <b style="color:'+(profit>=0?'#16a34a':'#dc2626')+'">'+rp(profit)+'</b>';
 });
 $("pgBody").addEventListener("click",e=>{
-  if(!RM||!e.target.closest)return;
-  if(e.target.closest("[data-rm-save]")){
-    const out={g:Math.max(0,Math.round(+RM.g||0)),p:{}};
-    Object.keys(RM.p).forEach(id=>{out.p[id]=Math.max(0,Math.round(+RM.p[id]||0));});
-    lsSet(RM_KEY,out);cloudPush(RM_KEY,out);applyResellerMarkup();refreshAll();rmLoad();renderRM();flash("Markup harga reseller disimpan.");
-  }else if(e.target.closest("[data-rm-reset]")){
-    lsSet(RM_KEY,{g:0,p:{}});cloudPush(RM_KEY,{g:0,p:{}});applyResellerMarkup();refreshAll();rmLoad();renderRM();flash("Markup reseller dihapus.");
-  }
+  if(!e.target.closest||!e.target.closest("[data-rm-save]"))return;
+  const out={g:0,p:{}};
+  $("pgBody").querySelectorAll("[data-rm-price]").forEach(input=>{
+    const id=input.dataset.id,i=input.dataset.i;
+    if(!out.p[id])out.p[id]={};
+    out.p[id][i]=Math.max(0,Math.round(+input.value||0));
+  });
+  lsSet(RM_KEY,out);cloudPush(RM_KEY,out);applyResellerMarkup();refreshAll();rmLoad();renderRM();flash("Harga jual reseller disimpan.");
 });
 function mkLoad(){ const m = lsGet(MK_KEY, {g: 0, p: {}}); MK = {g: m.g || 0, p: Object.assign({}, m.p || {})}; }
 function renderMK(){
