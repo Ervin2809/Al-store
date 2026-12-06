@@ -60,7 +60,7 @@ const $ = id => document.getElementById(id);
 const rp = n => "Rp" + Number(n).toLocaleString("id-ID");
 /* ---------- mata uang tampilan: IDR (default) atau USD untuk pembeli luar negeri. Kurs tetap, ubah USD_RATE kalau perlu.
    Pesanan tetap dicatat dalam Rupiah; USD hanya tampilan + bayar lewat Solana. ---------- */
-const USD_RATE = 20000;   /* 1 USD = Rp20.000 */
+const USD_RATE = 16000;   /* 1 USD = Rp16.000 */
 let CUR = "IDR"; try{ if(localStorage.getItem("alstore_cur") === "USD") CUR = "USD"; }catch(_){}
 const cp = n => CUR === "USD" ? "$" + (Number(n) / USD_RATE).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2}) : rp(n);
 async function setCur(c){ CUR = c === "USD" ? "USD" : "IDR"; try{ localStorage.setItem("alstore_cur", CUR); }catch(_){} try{ const s = await ppSession(); if(s) await s.sb.auth.updateUser({data:{currency:CUR}}); }catch(e){ console.warn("Simpan mata uang akun:", e && e.message || e); } location.reload(); }
