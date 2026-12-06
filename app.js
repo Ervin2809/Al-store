@@ -1331,6 +1331,7 @@ async function ordSync(force){
     const l = lsGet("alstore_orders", []), idx = {};
     l.forEach(o => { idx[o.id] = o; if(o.srv && o.srv.id) idx[o.srv.id] = o; });
     let changed = false;
+    const serverIds = new Set(r.data.map(v => v.id));
     r.data.forEach(v => {
       const st = v.status === "done" || v.status === "fail" ? v.status : "pending";
       const keys = (Array.isArray(v.keys) ? v.keys : []).filter(k => typeof k === "string" && k);
@@ -1348,6 +1349,13 @@ async function ordSync(force){
         if(!o.drip && isDrip){o.drip=true;changed=true;}
       }
     });
+    // Migrasikan pesanan pending lama dari localStorage perangkat ini ke akun, satu kali saat riwayat dibuka.
+    for(const old of l.slice(0,100)){
+      if(old.status==="pending" && !old.drip && !old.reseller && !serverIds.has(old.id)){
+        const ok = await ordPersist(old.id);
+        if(ok) serverIds.add(old.id);
+      }
+    }
     if(changed){
       l.sort((a,b)=>(b.ts||0)-(a.ts||0));
       lsSet("alstore_orders",l.slice(0,100));
