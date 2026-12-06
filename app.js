@@ -365,7 +365,7 @@ const isAdmin = () => !!(USER && String(USER.email).toLowerCase() === ADMIN_EMAI
 function renderDrawer(){
   const nm = (USER && USER.name) || S.guest || "Tamu";
   $("drawerUser").innerHTML = `<div class="row"><div class="av">${esc(nm[0].toUpperCase())}</div>
-    <div><div class="nm">@${esc(nm)}</div><span class="role">${isAdmin() ? "Admin" : "Member"}</span></div></div>
+    <div><div class="nm">@${esc(nm)}</div><span class="role">${isAdmin() ? "Admin" : PPX.isReseller ? "Reseller Basic" : "Member"}</span></div></div>
     <div class="sal-box"><div><small>${dripSaldoOn() ? "SALDO DRIP" + (DBAL.usd && CUR === "IDR" ? " · $" + esc(DBAL.usd) : "") : "SALDO KAMU"}</small><b>${dripSaldoOn() && DBAL.idr == null ? (CUR !== "IDR" ? LOCALES[LANG].currency+" —" : "Rp —") : saldoTxt(getSaldo())}</b>${dripSaldoOn() && DBAL.idr == null ? `<small style="display:block;font-size:11px;letter-spacing:0;opacity:.85">${esc(DBAL.err || "Menghubungkan ke Drip…")}</small>` : ""}</div><button type="button" class="topup" data-dm="topup"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Isi Saldo</button></div>
     <div class="ubtns"><button type="button" class="ghost" data-dm="hist">Riwayat Order</button><button type="button" class="ghost out" data-dm="logout">Logout</button></div>`;
   $("adminSlot").innerHTML = isAdmin() ? `<a href="#" data-dm="admin" role="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z" fill="currentColor"/><path d="M9 12l2 2 4-4" stroke="#07040f"/></svg><span>Panel Admin</span></a><a href="#" data-dm="adminguide" role="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg><span>Kelola Link Panduan</span></a>` : "";
@@ -680,7 +680,7 @@ function renderPkgs(){
 function setTab(t){
   S.tab = "buy"; $("tBuy").hidden = false;
 }
-const PPX = {saldo: null, orders: [], loaded: false, loading: false, busy: false, t: 0, timer: null, chs: null, deb: 0};
+const PPX = {saldo: null, isReseller: false, orders: [], loaded: false, loading: false, busy: false, t: 0, timer: null, chs: null, deb: 0};
 var DBAL = {idr: null, usd: null, err: "", t: 0, busy: false};   /* saldo wallet Drip (khusus admin) */
 const dripSaldoOn = () => isAdmin();   /* admin selalu pakai saldo Drip (bukan saldo internal) */
 const saldoTxt = n => (CUR !== "IDR" && dripSaldoOn() && DBAL.usd != null && Number.isFinite(Number(DBAL.usd))) ? cp(Number(DBAL.usd)*USD_RATE) : cp(n);   /* admin: USD asli dari Drip; member: Rupiah / kurs toko */
@@ -955,7 +955,7 @@ function ppRerender(){
   try{ if(!$("drawer").hidden) renderDrawer(); }catch(_){}   /* menu titik tiga terbuka: saldo ikut diperbarui tanpa refresh */
 }
 function ppReset(){
-  PPX.saldo = null; PPX.orders = []; PPX.loaded = false; PPX.t = 0;
+  PPX.saldo = null; PPX.isReseller = false; PPX.orders = []; PPX.loaded = false; PPX.t = 0;
   if(PPX.timer){ clearInterval(PPX.timer); PPX.timer = null; }
   if(PPX.chs){ try{ PPX.chs.forEach(c => c.unsubscribe()); }catch(_){} PPX.chs = null; }
   ppRerender();
@@ -981,10 +981,10 @@ async function ppLoadMine(){
     if(!s){ PPX.saldo = null; PPX.orders = []; }
     else{
       const [p, o] = await Promise.all([
-        s.sb.from("profiles").select("saldo").eq("id", s.session.user.id).maybeSingle(),
+        s.sb.from("profiles").select("saldo,is_reseller").eq("id", s.session.user.id).maybeSingle(),
         s.sb.from("ppob_orders").select("id,product_name,brand,target,zone,price,status,serial_number,error,created_at").order("created_at", {ascending: false}).limit(30)
       ]);
-      PPX.saldo = p.data ? +p.data.saldo : 0; PPX.orders = o.data || [];
+      PPX.saldo = p.data ? +p.data.saldo : 0; PPX.isReseller = !!p.data?.is_reseller; PPX.orders = o.data || [];
       ppWatch(s);
     }
   }catch(_){}
@@ -1553,7 +1553,7 @@ async function doCreate(id){
     const j = await coCall({action: o.reseller ? "reseller_create" : "create", sku: o.sku, qty: o.qty, method: o.method, ref: o.ref, expect: o.total, buyer: o.buyer || ""});
     const o2 = doApply(id, j.order);
     if(o.method === "Saldo") saldoReload();
-    if(o2 && o2.status === "done"){ clearGuestLock(); flash(o2.reseller ? "Reseller Basic aktif. Akun kamu sudah menjadi reseller." : "Pembelian berhasil. Key sudah siap."); }
+    if(o2 && o2.status === "done"){ clearGuestLock(); if(o2.reseller) ppLoadMine(); flash(o2.reseller ? "Reseller Basic aktif. Akun kamu sudah menjadi reseller." : "Pembelian berhasil. Key sudah siap."); }
   }catch(e){
     DO.err[id] = (e && e.message) || "Gagal membuat pesanan.";
     /* error pasti (input/harga/stok/saldo): pesanan ditutup. Error jaringan: boleh dicoba lagi dengan ref yang sama (aman, tidak dobel). */
@@ -1567,7 +1567,7 @@ async function doCheck(id, manual){
   try{
     const before = JSON.stringify([o.status, o.sv]);
     const o2 = doApply(id, (await coCall({action: "status", id: o.srv.id, token: o.srv.token})).order);
-    if(o2 && o2.status === "done"){ clearGuestLock(); if(o2.method === "Saldo") saldoReload(); flash(o2.reseller ? "Reseller Basic aktif." : "Key sudah siap."); }
+    if(o2 && o2.status === "done"){ clearGuestLock(); if(o2.method === "Saldo") saldoReload(); if(o2.reseller) ppLoadMine(); flash(o2.reseller ? "Reseller Basic aktif." : "Key sudah siap."); }
     if(o2 && o2.status === "fail" && o2.method === "Saldo") saldoReload();
     if(o2 && JSON.stringify([o2.status, o2.sv]) !== before){ DO.busy[id] = 0; doRerender(id); return; }
     if(manual) flash(o2 && o2.sv && o2.sv.paid ? "Pembayaran diterima, key sedang diambil." : "Belum ada pembayaran masuk.");
