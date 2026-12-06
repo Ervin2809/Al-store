@@ -813,6 +813,7 @@ $("buy").onclick = () => {
     const list = lsGet("alstore_orders", []); if(list[0] && list[0].id === oid){ list[0].buyer = name; list[0].phone = phone;
       if(p.drip || p.reseller){ list[0].drip = 1; list[0].reseller = !!p.reseller; list[0].sku = pk[2] || ""; list[0].ref = (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16))); }   /* Drip / Reseller diproses server */
       lsSet("alstore_orders", list); }
+    if(USER && !(p.drip || p.reseller)) await ordPersist(oid);
     closeAll(); showPage("order", "a", oid);
   };
 };
@@ -1308,12 +1309,24 @@ function helpHTML(){
 /* ---------- riwayat pesanan dari server (tabel store_orders, dibatasi RLS ke pemilik akun).
    Digabung dengan catatan lokal supaya pesanan dari bot Telegram / perangkat lain ikut tampil di web. ---------- */
 const ORS = {t: 0, busy: false};
+async function ordPersist(id){
+  if(!USER) return false;
+  const o = lsGet("alstore_orders", []).find(x => x.id === id);
+  if(!o || o.drip || o.reseller) return false;
+  try{
+    const s = await ppSession(); if(!s) return false;
+    const r = await fetch(CONFIG.supabaseUrl + "/functions/v1/order-sync", {method:"POST",headers:{"Content-Type":"application/json",apikey:CONFIG.supabaseKey,Authorization:"Bearer "+s.session.access_token},body:JSON.stringify({action:"save",order:{id:o.id,pid:o.pid||"",name:o.name,pkg:o.pkg,qty:o.qty,total:o.total,method:o.method,buyer:o.buyer||"",phone:o.phone||"",ts:o.ts}})});
+    const j = await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(j.error || "Riwayat gagal disimpan ke akun.");
+    ORS.t = 0; return true;
+  }catch(e){ console.warn("Simpan riwayat akun:",e&&e.message||e); return false; }
+}
 async function ordSync(force){
   if(!USER || ORS.busy || (!force && Date.now() - ORS.t < 15000)) return;
   ORS.busy = true;
   try{
     const s = await ppSession(); if(!s) return;
-    const r = await s.sb.from("store_orders").select("id,product_name,package_label,qty,total,method,status,keys,created_at").eq("user_id", s.session.user.id).order("created_at", {ascending: false}).limit(100);
+    const r = await s.sb.from("store_orders").select("id,product_id,product_name,package_label,qty,unit_price,total,method,status,keys,created_at,drip_sku,payment_id,paid_at").eq("user_id", s.session.user.id).order("created_at", {ascending: false}).limit(100);
     if(r.error || !Array.isArray(r.data)) return;
     const l = lsGet("alstore_orders", []), idx = {};
     l.forEach(o => { idx[o.id] = o; if(o.srv && o.srv.id) idx[o.srv.id] = o; });
@@ -1321,20 +1334,26 @@ async function ordSync(force){
     r.data.forEach(v => {
       const st = v.status === "done" || v.status === "fail" ? v.status : "pending";
       const keys = (Array.isArray(v.keys) ? v.keys : []).filter(k => typeof k === "string" && k);
+      const isDrip = !!v.drip_sku || String(v.product_id||"").startsWith("d-") || String(v.product_id||"").startsWith("al-reseller-");
       const o = idx[v.id];
       if(!o){
-        l.push({id: v.id, name: v.product_name, pkg: v.package_label, qty: v.qty, total: v.total, method: v.method, ts: Date.parse(v.created_at) || Date.now(), status: st, keys, key: keys[0] || "", drip: true, ext: true}); changed = true;
-      } else if(o.srv || o.ext){   /* status server = acuan; catatan lokal tanpa server dibiarkan */
-        if(o.status !== st){ o.status = st; changed = true; }
-        if(st === "done" && keys.length && keysOf(o).join("|") !== keys.join("|")){ o.keys = keys; o.key = keys[0]; changed = true; }
+        l.push({id:v.id,pid:v.product_id||"",name:v.product_name,pkg:v.package_label,qty:v.qty,total:v.total,method:v.method,ts:Date.parse(v.created_at)||Date.now(),status:st,keys,key:keys[0]||"",drip:isDrip,ext:true,remote:true});
+        changed = true;
+      } else {
+        if(o.remote || o.ext || o.srv || o.drip){
+          if(o.status !== st){o.status=st;changed=true;}
+          if(st==="done" && keys.length && keysOf(o).join("|")!==keys.join("|")){o.keys=keys;o.key=keys[0];changed=true;}
+        }
+        if(!o.remote){o.remote=true;changed=true;}
+        if(!o.drip && isDrip){o.drip=true;changed=true;}
       }
     });
     if(changed){
-      l.sort((a, b) => (b.ts || 0) - (a.ts || 0));
-      lsSet("alstore_orders", l.slice(0, 100));
-      if(PG.name === "orders"){ const a = document.activeElement; if(!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName))) renderPage(); }
+      l.sort((a,b)=>(b.ts||0)-(a.ts||0));
+      lsSet("alstore_orders",l.slice(0,100));
+      if(PG.name==="orders"){const a=document.activeElement;if(!(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)))renderPage();}
     }
-  }catch(_){} finally{ ORS.t = Date.now(); ORS.busy = false; }
+  }catch(e){console.warn("Sinkron riwayat:",e&&e.message||e);} finally{ORS.t=Date.now();ORS.busy=false;}
 }
 function renderPage(){
   const n = PG.name, body = $("pgBody");
@@ -2479,7 +2498,7 @@ function orderCard(o){
   return `<article class="ord ${esc(o.status)}"><div class="ordh"><span class="oic">${IC.bag}</span><div><b>${esc(o.name)}</b><small>${esc(o.pkg)} × ${esc(o.qty)}</small></div><span class="stt ${esc(o.status)}">${lab}</span></div>
     <div class="ordm"><b>${cp(o.total)}</b><small>${IC.clock} ${esc(fmtDate(o.ts))}</small></div>
     ${o.status === "done" ? keyBoxes(o, o.__opt) : ""}
-    <div class="ordid"><code>${esc(o.id)}</code><button type="button" class="sm" data-act="trk" data-id="${esc(o.id)}">${IC.track}Lacak</button><button type="button" class="sm" data-act="cp" data-id="${esc(o.id)}">${IC.copy}Salin</button></div>${o.status === "pending" && !o.ext && PG.name !== "order" ? `<button type="button" class="cta" data-act="payview" data-id="${esc(o.id)}" style="width:100%;margin-top:10px;padding:11px;font-size:14px">${o.method === "Saldo" ? "Lanjut bayar" : "Lihat QRIS"}</button>` : ""}</article>`;
+    <div class="ordid"><code>${esc(o.id)}</code><button type="button" class="sm" data-act="trk" data-id="${esc(o.id)}">${IC.track}Lacak</button><button type="button" class="sm" data-act="cp" data-id="${esc(o.id)}">${IC.copy}Salin</button></div>${o.status === "pending" && PG.name !== "order" ? `<button type="button" class="cta" data-act="payview" data-id="${esc(o.id)}" style="width:100%;margin-top:10px;padding:11px;font-size:14px">${o.method === "Saldo" ? "Lanjut bayar" : "Lihat QRIS"}</button>` : ""}</article>`;
 }
 function trackOrder(id){
   id = String(id || "").trim().toUpperCase(); const out = $("trkOut"); if(!out) return;
