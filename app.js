@@ -67,8 +67,8 @@ const LOCALES = {
   zh_cn:{name:"China",flag:"🇨🇳",locale:"zh-CN",currency:"CNY",rate:2200},
   bn:{name:"Bangladesh",flag:"🇧🇩",locale:"bn-BD",currency:"BDT",rate:122},
   hi:{name:"India",flag:"🇮🇳",locale:"hi-IN",currency:"INR",rate:190},
-  vi:{name:"Vietnam",flag:"🇻🇳",locale:"vi-VN",currency:"VND",rate:26000},
-  th:{name:"Thailand",flag:"🇹🇭",locale:"th-TH",currency:"THB",rate:35.5}
+  vi:{name:"Vietnam",flag:"🇻🇳",locale:"vi-VN",currency:"VND",rate:0.62},
+  th:{name:"Thailand",flag:"🇹🇭",locale:"th-TH",currency:"THB",rate:470}
 };
 let LANG="id"; try{ LANG=localStorage.getItem("alstore_lang") || "id"; }catch(_){}
 if(!LOCALES[LANG]) LANG="id";
@@ -366,7 +366,7 @@ function renderDrawer(){
   const nm = (USER && USER.name) || S.guest || "Tamu";
   $("drawerUser").innerHTML = `<div class="row"><div class="av">${esc(nm[0].toUpperCase())}</div>
     <div><div class="nm">@${esc(nm)}</div><span class="role">${isAdmin() ? "Admin" : "Member"}</span></div></div>
-    <div class="sal-box"><div><small>${dripSaldoOn() ? "SALDO DRIP" + (DBAL.usd && CUR === "IDR" ? " · $" + esc(DBAL.usd) : "") : "SALDO KAMU"}</small><b>${dripSaldoOn() && DBAL.idr == null ? (CUR !== "IDR" ? "$ —" : "Rp —") : saldoTxt(getSaldo())}</b>${dripSaldoOn() && DBAL.idr == null ? `<small style="display:block;font-size:11px;letter-spacing:0;opacity:.85">${esc(DBAL.err || "Menghubungkan ke Drip…")}</small>` : ""}</div><button type="button" class="topup" data-dm="topup"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Isi Saldo</button></div>
+    <div class="sal-box"><div><small>${dripSaldoOn() ? "SALDO DRIP" + (DBAL.usd && CUR === "IDR" ? " · $" + esc(DBAL.usd) : "") : "SALDO KAMU"}</small><b>${dripSaldoOn() && DBAL.idr == null ? (CUR !== "IDR" ? LOCALES[LANG].currency+" —" : "Rp —") : saldoTxt(getSaldo())}</b>${dripSaldoOn() && DBAL.idr == null ? `<small style="display:block;font-size:11px;letter-spacing:0;opacity:.85">${esc(DBAL.err || "Menghubungkan ke Drip…")}</small>` : ""}</div><button type="button" class="topup" data-dm="topup"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Isi Saldo</button></div>
     <div class="ubtns"><button type="button" class="ghost" data-dm="hist">Riwayat Order</button><button type="button" class="ghost out" data-dm="logout">Logout</button></div>`;
   $("adminSlot").innerHTML = isAdmin() ? `<a href="#" data-dm="admin" role="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z" fill="currentColor"/><path d="M9 12l2 2 4-4" stroke="#07040f"/></svg><span>Panel Admin</span></a><a href="#" data-dm="adminguide" role="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg><span>Kelola Link Panduan</span></a>` : "";
   try{ if(dripSaldoOn()){ const t = $("drawerUser").querySelector(".topup"); if(t) t.style.setProperty("display", "none", "important"); } syncPpobMenu(); }catch(_){}
@@ -682,7 +682,7 @@ function setTab(t){
 const PPX = {saldo: null, orders: [], loaded: false, loading: false, busy: false, t: 0, timer: null, chs: null, deb: 0};
 var DBAL = {idr: null, usd: null, err: "", t: 0, busy: false};   /* saldo wallet Drip (khusus admin) */
 const dripSaldoOn = () => isAdmin();   /* admin selalu pakai saldo Drip (bukan saldo internal) */
-const saldoTxt = n => (CUR !== "IDR" && dripSaldoOn() && DBAL.usd != null && Number.isFinite(Number(DBAL.usd))) ? "$" + Number(DBAL.usd).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2}) : cp(n);   /* admin: USD asli dari Drip; member: Rupiah / kurs toko */
+const saldoTxt = n => (CUR !== "IDR" && dripSaldoOn() && DBAL.usd != null && Number.isFinite(Number(DBAL.usd))) ? cp(Number(DBAL.usd)*USD_RATE) : cp(n);   /* admin: USD asli dari Drip; member: Rupiah / kurs toko */
 const getSaldo = () => dripSaldoOn() ? Math.max(0, Number(DBAL.idr) || 0) : Math.max(0, Number(PPX.saldo) || 0);   /* member: profiles.saldo; admin: saldo Drip */
 async function dripBalLoad(force){
   const url = String(CONFIG.dripUrl || "").replace(/\/$/, "");
@@ -876,11 +876,18 @@ async function syncAccountCurrency(){
   try{
     const s = await ppSession(); if(!s) return;
     const cur = s.session.user && s.session.user.user_metadata && s.session.user.user_metadata.currency;
-    if(cur === "USD" || cur === "IDR"){
-      CUR = cur; try{ localStorage.setItem("alstore_cur", CUR); }catch(_){}
-      const b = $("curBtn"); if(b){ b.textContent = CUR; b.title = CUR !== "IDR" ? "Prices in USD. Tap for Rupiah" : "Harga dalam Rupiah. Ketuk untuk USD"; }
+    const lang = s.session.user && s.session.user.user_metadata && s.session.user.user_metadata.language;
+    if(lang && LOCALES[lang]){
+      LANG=lang; CUR=LOCALES[lang].currency;
+      try{localStorage.setItem("alstore_lang",LANG);localStorage.setItem("alstore_cur",CUR);}catch(_){}
+      const lb=$("langBtn"), cb=$("curBtn"); if(lb)lb.textContent=LOCALES[LANG].flag; if(cb)cb.textContent=CUR;
+      applyUiLanguage();
       if(PG.name === "lb") renderPage();
-    }else if(USER){ await s.sb.auth.updateUser({data:{currency:CUR}}); }
+    }else if(cur && Object.keys(LOCALES).some(k=>LOCALES[k].currency===cur)){
+      const found=Object.keys(LOCALES).find(k=>LOCALES[k].currency===cur);
+      LANG=found;CUR=cur;try{localStorage.setItem("alstore_lang",LANG);localStorage.setItem("alstore_cur",CUR);}catch(_){}
+      const lb=$("langBtn"),cb=$("curBtn");if(lb)lb.textContent=LOCALES[LANG].flag;if(cb)cb.textContent=CUR;
+    }else if(USER){ await s.sb.auth.updateUser({data:{currency:CUR,language:LANG}}); }
   }catch(e){ console.warn("Muat mata uang akun:", e && e.message || e); }
 }
 if(USER) setTimeout(syncAccountCurrency, 1200);
