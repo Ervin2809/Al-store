@@ -63,7 +63,7 @@ const rp = n => "Rp" + Number(n).toLocaleString("id-ID");
 const USD_RATE = 20000;   /* 1 USD = Rp20.000 */
 let CUR = "IDR"; try{ if(localStorage.getItem("alstore_cur") === "USD") CUR = "USD"; }catch(_){}
 const cp = n => CUR === "USD" ? "$" + (Number(n) / USD_RATE).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2}) : rp(n);
-async function setCur(c){ CUR = c === "USD" ? "USD" : "IDR"; try{ localStorage.setItem("alstore_cur", CUR); }catch(_){} try{ const s = await ppSession(); if(s) await s.sb.auth.updateUser({data:{currency:CUR}}); }catch(e){ console.warn("Simpan mata uang akun:", e && e.message || e); } location.reload(); }
+async async function setCur(c){ CUR = c === "USD" ? "USD" : "IDR"; try{ localStorage.setItem("alstore_cur", CUR); }catch(_){} try{ const s = await ppSession(); if(s) await s.sb.auth.updateUser({data:{currency:CUR}}); }catch(e){ console.warn("Simpan mata uang akun:", e && e.message || e); } location.reload(); }
 (function(){ const b = document.getElementById("curBtn"); if(!b) return; b.textContent = CUR; b.title = CUR === "USD" ? "Prices in USD. Tap for Rupiah" : "Harga dalam Rupiah. Ketuk untuk USD"; b.addEventListener("click", () => setCur(CUR === "USD" ? "IDR" : "USD")); })();
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -849,6 +849,7 @@ async function syncAccountCurrency(){
     }else if(USER){ await s.sb.auth.updateUser({data:{currency:CUR}}); }
   }catch(e){ console.warn("Muat mata uang akun:", e && e.message || e); }
 }
+if(USER) setTimeout(syncAccountCurrency, 1200);
 async function ppCall(body){
   const s = await ppSession(); if(!s){ const e = new Error("LOGIN"); e.status = 401; throw e; }
   const r = await fetch(PP_API.url, {method: "POST", headers: {"Content-Type": "application/json", apikey: CONFIG.supabaseKey, Authorization: "Bearer " + s.session.access_token}, body: JSON.stringify(body)});
