@@ -575,7 +575,7 @@ const PRODUCT_PATHS = false;   // true: /produk/nama-produk (butuh route Worker)
 let ROUTING = false;
 function brandName(){ return [CONFIG.brandA, CONFIG.brandB].filter(Boolean).join(""); }
 /* link per halaman: ?produk=slug | ?halaman=deposit|riwayat|lacak|leaderboard|cek-id|status-like|cara-beli|faq|syarat|privasi */
-const PAGE_SLUGS = {"admin-leaderboard":["adminlb","a",1], "admin-reseller":["adminreseller","a",1], "admin-markup":["adminmarkup","a",1], "admin-drip":["admindrip","a",1], "admin-teks-berjalan":["adminticker","a",1], "admin-platform":["adminplat","a",1], "admin-banner":["adminbanner","a",1], "admin-saldo":["adminsaldo","a",1], "admin-ulasan":["admintesti","a",1], "admin-produk-ppob":["adminppc","a",1], admin:["admin","a",1], "admin-panduan":["adminguide","a",1], panduan:["guide","a",1], "riwayat-key":["keys","a",1], pesanan:["order","a",0], deposit:["deposit","a",1], riwayat:["orders","a",1], lacak:["orders","b",1], leaderboard:["lb","a",0], "cek-id":["like","a",1], "status-like":["like","b",1], ppob:["ppob","a",1], "riwayat-ppob":["ppob","b",1], faq:["help","faq",0], syarat:["help","syarat",0], garansi:["help","garansi",0], privasi:["help","privasi",0]};
+const PAGE_SLUGS = {"admin-harga-reseller":["adminresellerprice","a",1], "admin-leaderboard":["adminlb","a",1], "admin-reseller":["adminreseller","a",1], "admin-markup":["adminmarkup","a",1], "admin-drip":["admindrip","a",1], "admin-teks-berjalan":["adminticker","a",1], "admin-platform":["adminplat","a",1], "admin-banner":["adminbanner","a",1], "admin-saldo":["adminsaldo","a",1], "admin-ulasan":["admintesti","a",1], "admin-produk-ppob":["adminppc","a",1], admin:["admin","a",1], "admin-panduan":["adminguide","a",1], panduan:["guide","a",1], "riwayat-key":["keys","a",1], pesanan:["order","a",0], deposit:["deposit","a",1], riwayat:["orders","a",1], lacak:["orders","b",1], leaderboard:["lb","a",0], "cek-id":["like","a",1], "status-like":["like","b",1], ppob:["ppob","a",1], "riwayat-ppob":["ppob","b",1], faq:["help","faq",0], syarat:["help","syarat",0], garansi:["help","garansi",0], privasi:["help","privasi",0]};
 const INFO_SLUGS = {"cara-beli":"how"};
 const slugOfPage = (n, t) => Object.keys(PAGE_SLUGS).find(k => PAGE_SLUGS[k][0] === n && PAGE_SLUGS[k][1] === (t || "a")) || "";
 const slugOfInfo = k => Object.keys(INFO_SLUGS).find(x => INFO_SLUGS[x] === k) || "";
@@ -990,6 +990,7 @@ async function ppLoadMine(){
     }
   }catch(_){}
   PPX.loaded = true; PPX.loading = false;
+  applyResellerMarkup(); refreshAll();
   const pend = PPX.orders.some(o => o.status === "pending" || o.status === "processing");
   if(pend && !PPX.timer) PPX.timer = setInterval(ppTick, 20000);
   if(!pend && PPX.timer){ clearInterval(PPX.timer); PPX.timer = null; }
