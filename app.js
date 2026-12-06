@@ -1904,7 +1904,10 @@ function applyMarkup(){ DB.products.forEach(p => { if(p.drip || p.reseller || p.
 function resellerMarkupOf(p){ const m=lsGet(RM_KEY,{g:0,p:{}}), v=m.p&&m.p[p.id]; return Math.max(0,Math.round(+(v!=null&&typeof v!=="object"?v:m.g)||0)); }
 function resellerCostOf(p,i){
   const pkg=p.packages[i], base=Number(p.base&&p.base[i]!=null?p.base[i]:pkg&&pkg[1])||0;
-  if(p.drip && DCOST && DCOST.map && pkg && pkg[2] && DCOST.map[pkg[2]]!=null) return Number(DCOST.map[pkg[2]])||base;
+  if(p.drip){
+    const sku=pkg&&pkg[2], supplierCost=sku && DCOST && DCOST.map ? DCOST.map[sku] : null;
+    if(supplierCost!=null && Number(supplierCost)>0) return Math.ceil(Number(supplierCost));
+  }
   return base;
 }
 function resellerPriceOf(p,i,base){
@@ -2189,6 +2192,8 @@ if(cloudOn()){
 function rmLoad(){ const m=lsGet(RM_KEY,{g:0,p:{}}); RM={g:m.g||0,p:Object.assign({},m.p||{})}; }
 function renderRM(){
   $("pgTitle").textContent="Harga Produk Reseller"; if(!RM) rmLoad();
+  /* Ambil modal supplier dari endpoint katalog admin Drip yang sama dengan halaman Produk Drip & Harga. */
+  if(DRIP.url && isAdmin() && (!DCOST || !DCOST.map || !Object.keys(DCOST.map).length) && !DCOST.busy) dripCostLoad();
   const num=v=>Math.max(0,Math.round(+v||0));
   const products=DB.products.filter(p=>!p.reseller&&!p.manualPrice);
   const rows=products.map(p=>{
