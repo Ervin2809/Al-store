@@ -242,7 +242,7 @@
       var p = null; try{ p = prod(); }catch(_){}
       ["BNB", "ETH", "POL", "BTC"].forEach(function(m){
         var b = document.querySelector('.pay[data-m="' + m + '"]'); if(!b) return;
-        var ok = !!window.CRY_ON[m] && CUR !== "USD" && !!(p && p.drip && !dripOff(p));
+        var ok = !!window.CRY_ON[m] && CUR !== "USD" && !!(p && (p.drip || p.reseller) && !dripOff(p));
         b.hidden = !ok; b.style.display = ok ? "" : "none";
         if(!ok && S.pay === m){ var to = CUR === "USD" ? "Saldo" : "QRIS"; S.pay = to; document.querySelectorAll(".pay").forEach(function(x){ x.setAttribute("aria-pressed", x.dataset.m === to); }); }
       });
@@ -251,7 +251,7 @@
     updTotal = function(){ var t = _upd.apply(this, arguments); try{ syncBtns(); }catch(_){} return t; };
     var buy = $("buy"), _buy = buy.onclick;
     buy.onclick = function(){
-      if(isCry(S.pay)){ var p = prod(); if(!p || !p.drip){ flash("Bayar " + S.pay + " hanya untuk produk otomatis."); return; } }
+      if(isCry(S.pay)){ var p = prod(); if(!p || (!p.drip && !p.reseller)){ flash("Bayar " + S.pay + " hanya untuk produk otomatis."); return; } }
       return _buy.apply(this, arguments);
     };
     document.addEventListener("visibilitychange", function(){ if(!document.hidden && PG.name === "order" && C.poll) check(PG.oid, false); });
