@@ -65,6 +65,14 @@ export async function usdRate(coin) {
 export async function idrRate(coin) {
   const sane = n => Number.isFinite(n) && n > coin.usd[0] * 10000 && n < coin.usd[1] * 25000;
   try { const n = Number((await jget("https://api.coingecko.com/api/v3/simple/price?ids=" + coin.cg + "&vs_currencies=idr"))?.[coin.cg]?.idr); if (sane(n)) return { rate: n, source: "coingecko" }; } catch (_) {}
+  // POL: gunakan sumber harga cadangan independen jika CoinGecko gagal / membatasi permintaan.
+  if (coin.code === "POL") {
+    try {
+      const p = await jget("https://api.coinpaprika.com/v1/tickers/pol-polygon-ecosystem-token?quotes=IDR");
+      const n = Number(p?.quotes?.IDR?.price);
+      if (sane(n)) return { rate: n, source: "coinpaprika" };
+    } catch (_) {}
+  }
   const u = await usdRate(coin);
   const n = u.rate * Number((await jget("https://open.er-api.com/v6/latest/USD"))?.rates?.IDR);
   if (sane(n)) return { rate: n, source: "usd-cross" };
