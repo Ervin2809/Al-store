@@ -147,7 +147,7 @@ function normDB(d){
   return {products, banners, ticker: t, shop, strips: {games: mk("games", "Game Populer"), pay: mk("pay", "Galeri Lainnya")}};
 }
 let DB = normDB(clone(DEFAULT_DB));
-const S = {cat:"ALL", q:"", pid:null, pkg:0, qty:1, pay:"QRIS", tab:"buy", guest:"", slide:0};
+const S = {cat:"ALL", q:"", pid:null, pkg:0, qty:1, pay:"QRIS", tab:"buy", guest:"", slide:0, promoCode:"", promoDiscount:0, promoBase:0};
 const prod = () => DB.products.find(p => p.id === S.pid);
 
 let flashT = 0;
@@ -509,6 +509,7 @@ function renderAdminPage(body){
     <button type="button" class="cta" data-gonav="admindrip" style="margin-top:0">Produk Drip &amp; Harga</button>
     <button type="button" class="cta" data-gonav="adminresellerprice" style="margin-top:10px">Harga Produk Reseller</button>
     <button type="button" class="cta" data-gonav="adminreseller" style="margin-top:10px">Produk Reseller (Modal &amp; Harga)</button>
+    <button type="button" class="cta" data-gonav="adminpromo" style="margin-top:10px">Kelola Kode Promo</button>
     <button type="button" class="cta" data-gonav="adminbanner" style="margin-top:10px">Kelola Banner Beranda</button>
     <button type="button" class="cta" data-gonav="adminlb" style="margin-top:10px">Edit Leaderboard</button>
     <button type="button" class="cta" data-gonav="adminguide" style="margin-top:10px">Kelola Link Panduan</button>
@@ -583,7 +584,7 @@ const PRODUCT_PATHS = false;   // true: /produk/nama-produk (butuh route Worker)
 let ROUTING = false;
 function brandName(){ return [CONFIG.brandA, CONFIG.brandB].filter(Boolean).join(""); }
 /* link per halaman: ?produk=slug | ?halaman=deposit|riwayat|lacak|leaderboard|cek-id|status-like|cara-beli|faq|syarat|privasi */
-const PAGE_SLUGS = {"admin-harga-reseller":["adminresellerprice","a",1], "admin-leaderboard":["adminlb","a",1], "admin-reseller":["adminreseller","a",1], "admin-markup":["adminmarkup","a",1], "admin-drip":["admindrip","a",1], "admin-teks-berjalan":["adminticker","a",1], "admin-platform":["adminplat","a",1], "admin-banner":["adminbanner","a",1], "admin-saldo":["adminsaldo","a",1], "admin-ulasan":["admintesti","a",1], "admin-produk-ppob":["adminppc","a",1], admin:["admin","a",1], "admin-panduan":["adminguide","a",1], panduan:["guide","a",1], "riwayat-key":["keys","a",1], pesanan:["order","a",0], deposit:["deposit","a",1], riwayat:["orders","a",1], lacak:["orders","b",1], leaderboard:["lb","a",0], "cek-id":["like","a",1], "status-like":["like","b",1], ppob:["ppob","a",1], "riwayat-ppob":["ppob","b",1], faq:["help","faq",0], syarat:["help","syarat",0], garansi:["help","garansi",0], privasi:["help","privasi",0]};
+const PAGE_SLUGS = {"admin-harga-reseller":["adminresellerprice","a",1], "admin-promo":["adminpromo","a",1], "admin-leaderboard":["adminlb","a",1], "admin-reseller":["adminreseller","a",1], "admin-markup":["adminmarkup","a",1], "admin-drip":["admindrip","a",1], "admin-teks-berjalan":["adminticker","a",1], "admin-platform":["adminplat","a",1], "admin-banner":["adminbanner","a",1], "admin-saldo":["adminsaldo","a",1], "admin-ulasan":["admintesti","a",1], "admin-produk-ppob":["adminppc","a",1], admin:["admin","a",1], "admin-panduan":["adminguide","a",1], panduan:["guide","a",1], "riwayat-key":["keys","a",1], pesanan:["order","a",0], deposit:["deposit","a",1], riwayat:["orders","a",1], lacak:["orders","b",1], leaderboard:["lb","a",0], "cek-id":["like","a",1], "status-like":["like","b",1], ppob:["ppob","a",1], "riwayat-ppob":["ppob","b",1], faq:["help","faq",0], syarat:["help","syarat",0], garansi:["help","garansi",0], privasi:["help","privasi",0]};
 const INFO_SLUGS = {"cara-beli":"how"};
 const slugOfPage = (n, t) => Object.keys(PAGE_SLUGS).find(k => PAGE_SLUGS[k][0] === n && PAGE_SLUGS[k][1] === (t || "a")) || "";
 const slugOfInfo = k => Object.keys(INFO_SLUGS).find(x => INFO_SLUGS[x] === k) || "";
@@ -670,7 +671,7 @@ function showHome(){ { const lk = guestLock(); if(lk){ showPage("order", "a", lk
 function fillBuyer(){ $("who").textContent = S.guest ? "@" + S.guest : ""; }
 function openProduct(id){
   { const lk = guestLock(); if(lk){ showPage("order", "a", lk); flash("Selesaikan pesananmu dulu. Tekan Kembali ke Beranda kalau sudah selesai."); return; } }
-  DRAWER_RET = false; S.pid = id; S.pkg = 0; S.qty = 1; S.tab = "buy"; $("err").textContent = "";
+  DRAWER_RET = false; S.pid = id; S.pkg = 0; S.qty = 1; S.tab = "buy"; S.promoCode = ""; S.promoDiscount = 0; S.promoBase = 0; $("err").textContent = "";
   const p = prod();
   $("pcard").innerHTML = `${tile(p)}<div><h2>${esc(p.name)}</h2></div>`;
   clearInterval(cdTimer); $("pageView").hidden = true;
@@ -744,9 +745,12 @@ function refreshPay(total){
   }
 }
 function updTotal(){
-  const total = prod().packages[S.pkg][1] * S.qty;
+  const baseTotal = prod().packages[S.pkg][1] * S.qty;
+  if(S.promoCode && S.promoBase !== baseTotal){ S.promoCode = ""; S.promoDiscount = 0; S.promoBase = 0; const pi = $("promoInput"), pm = $("promoMsg"); if(pi) pi.value = ""; if(pm) pm.textContent = "Paket/jumlah berubah. Terapkan ulang kode promo."; }
+  const discount = S.promoCode && S.promoBase === baseTotal ? Math.min(S.promoDiscount, Math.max(0, baseTotal - 1)) : 0;
+  const total = Math.max(1, baseTotal - discount);
   $("qn").textContent = S.qty;
-  $("tl").textContent = `Total (${S.qty} item)`;
+  $("tl").textContent = discount ? `Total setelah promo (${S.qty} item)` : `Total (${S.qty} item)`;
   $("tt").textContent = cp(total);
   refreshPay(total);
   /* produk maintenance / stok habis: metode bayar abu-abu & tidak bisa ditekan, bar Beli Sekarang disembunyikan */
@@ -788,6 +792,20 @@ $("pills").addEventListener("click", e => { const b = e.target.closest(".pill");
 $("q").addEventListener("input", e => { S.q = e.target.value; renderGrid(); });
 $("back").onclick = () => goBack(showHome);
 $("pk").addEventListener("click", e => { const b = e.target.closest(".pkg"); if(!b) return; S.pkg = +b.dataset.i; renderPkgs(); updTotal(); });
+$("promoApply").onclick = async () => {
+  const p = prod(), input = $("promoInput"), msg = $("promoMsg"), btn = $("promoApply");
+  const code = String(input?.value || "").trim().toUpperCase();
+  if(!p?.drip || p.reseller){ msg.textContent = "Kode promo hanya berlaku untuk produk otomatis Drip."; return; }
+  if(!/^[A-Z0-9_-]{3,32}$/.test(code)){ msg.textContent = "Masukkan kode promo yang valid."; return; }
+  const base = p.packages[S.pkg][1] * S.qty; btn.disabled = true; msg.textContent = "Memeriksa kode promo…";
+  try{
+    const j = await coCall({action:"promo_check", code, base_total:base});
+    S.promoCode = j.code; S.promoDiscount = Number(j.discount) || 0; S.promoBase = base;
+    msg.textContent = "Promo berhasil diterapkan. Hemat " + rp(S.promoDiscount) + ".";
+    updTotal();
+  }catch(e){ S.promoCode=""; S.promoDiscount=0; S.promoBase=0; msg.textContent = (e && e.message) || "Kode promo tidak dapat digunakan."; updTotal(); }
+  finally{ btn.disabled = false; }
+};
 document.querySelectorAll(".pay").forEach(b => b.onclick = () => {
   if(b.classList.contains("nsf")){ flash(CUR !== "IDR" && !USER ? "Masuk dulu untuk bayar pakai saldo." : CUR !== "IDR" ? "Saldo tidak cukup. Isi saldo dulu lewat menu." : "Saldo tidak cukup."); return; }
   S.pay = b.dataset.m;
@@ -821,7 +839,7 @@ $("buy").onclick = () => {
     if(!USER && S.pay === "Saldo") S.pay = "QRIS";
     const oid = saveOrder(p, pk, S.qty, total, S.pay);
     if(!USER) lsSet("alstore_active", oid);
-    const list = lsGet("alstore_orders", []); if(list[0] && list[0].id === oid){ list[0].buyer = name; list[0].phone = phone;
+    const list = lsGet("alstore_orders", []); if(list[0] && list[0].id === oid){ list[0].baseTotal = pk[1] * S.qty; list[0].promoCode = S.promoCode || ""; list[0].promoDiscount = S.promoCode ? S.promoDiscount : 0; list[0].buyer = name; list[0].phone = phone;
       if(p.drip || p.reseller){ list[0].drip = 1; list[0].reseller = !!p.reseller; list[0].sku = pk[2] || ""; list[0].ref = (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16))); }   /* Drip / Reseller diproses server */
       lsSet("alstore_orders", list); }
     if(USER && !(p.drip || p.reseller)) await ordPersist(oid);
@@ -1432,6 +1450,8 @@ function renderPage(){
     renderDRP();
   } else if(n === "adminresellerprice"){
     renderRM();
+  } else if(n === "adminpromo"){
+    renderPromoAdmin();
   } else if(n === "adminbanner"){
     renderBN();
   } else if(n === "adminticker"){
@@ -1577,6 +1597,7 @@ function doApply(id, v){
   const l = lsGet("alstore_orders", []), o = l.find(x => x.id === id); if(!o || !v) return null;
   o.srv = {id: v.id, token: v.token};
   o.reseller = !!v.reseller || v.pid === "al-reseller-basic";
+  o.total = Number(v.total ?? o.total); o.promoCode = v.promo_code || o.promoCode || ""; o.promoDiscount = Number(v.discount_amount ?? o.promoDiscount ?? 0);
   o.sv = {paid: !!v.paid, qr_image: v.qr_image || "", checkout_url: v.checkout_url || "", exp: v.expires ? Date.parse(v.expires) || 0 : 0, waitBalance: !!v.waitBalance, needAdmin: !!v.needAdmin, refunded: !!v.refunded};
   if(v.status === "done"){ o.status = "done"; o.keys = (v.keys || []).filter(k => typeof k === "string" && k); o.key = o.keys[0] || ""; }
   else if(v.status === "fail") o.status = "fail";
@@ -1588,7 +1609,7 @@ async function doCreate(id){
   if(!o || o.srv || o.status !== "pending" || DO.busy[id]) return;
   DO.busy[id] = 1; DO.err[id] = "";
   try{
-    const j = await coCall({action: o.reseller ? "reseller_create" : "create", sku: o.sku, qty: o.qty, method: o.method, ref: o.ref, expect: o.total, buyer: o.buyer || ""});
+    const j = await coCall({action: o.reseller ? "reseller_create" : "create", sku: o.sku, qty: o.qty, method: o.method, ref: o.ref, expect: o.baseTotal || o.total, promo_code: o.promoCode || "", buyer: o.buyer || ""});
     const o2 = doApply(id, j.order);
     if(o.method === "Saldo") saldoReload();
     if(o2 && o2.status === "done"){ clearGuestLock(); if(o2.reseller) ppLoadMine(); flash(o2.reseller ? "Reseller Basic aktif. Akun kamu sudah menjadi reseller." : "Pembelian berhasil. Key sudah siap."); }
@@ -2260,6 +2281,65 @@ if(cloudOn()){
 
 
 function rmLoad(){ const m=lsGet(RM_KEY,{g:0,p:{}}); RM={g:m.g||0,p:Object.assign({},m.p||{})}; }
+
+let PROMO_ADMIN = {items:[], edit:null, loaded:false, busy:false};
+async function promoAdminLoad(){
+  PROMO_ADMIN.busy = true;
+  try{ const j = await coCall({action:"promo_admin_list"}); PROMO_ADMIN.items = Array.isArray(j.promos) ? j.promos : []; PROMO_ADMIN.loaded = true; }
+  catch(e){ flash((e && e.message) || "Gagal memuat promo."); }
+  PROMO_ADMIN.busy = false;
+  if(PG.name === "adminpromo") renderPromoAdmin();
+}
+function promoDateInput(v){
+  if(!v) return "";
+  const d = new Date(v); if(Number.isNaN(d.getTime())) return "";
+  const z = n => String(n).padStart(2,"0");
+  return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())+"T"+z(d.getHours())+":"+z(d.getMinutes());
+}
+function promoForm(p){
+  return {id:p?.id||"", code:p?.code||"", type:p?.discount_type||"percent", value:p?.discount_value||"", min:p?.min_order||0, max:p?.max_uses??"", starts:promoDateInput(p?.starts_at), expires:promoDateInput(p?.expires_at), active:p?.active!==false};
+}
+function renderPromoAdmin(){
+  $("pgTitle").textContent = "Kelola Kode Promo";
+  if(!PROMO_ADMIN.loaded && !PROMO_ADMIN.busy){ $("pgBody").innerHTML='<p class="mut">Memuat data promo…</p>'; promoAdminLoad(); return; }
+  const p = PROMO_ADMIN.edit || promoForm(null);
+  const list = PROMO_ADMIN.items.map(x=>'<div class="pgcard"><div class="row2"><div><b>'+esc(x.code)+'</b><small class="mut">'+(x.discount_type==="percent"?esc(x.discount_value)+"%":"Potongan "+rp(x.discount_value))+' · Min. '+rp(x.min_order||0)+'</small><small class="mut">Dipakai '+Number(x.used_count||0)+(x.max_uses==null?' / ∞':' / '+Number(x.max_uses))+' kali</small><small class="mut">'+(x.active?'Aktif':'Nonaktif')+(x.expires_at?' · Berakhir '+esc(fmtDate(x.expires_at)):'')+'</small></div><div><button class="sm" type="button" data-promo-edit="'+esc(x.id)+'">Edit</button><button class="sm" type="button" data-promo-del="'+esc(x.id)+'" style="margin-top:6px">Hapus</button></div></div></div>').join("");
+  $("pgBody").innerHTML='<p class="mut">Buat kode promo untuk produk otomatis Drip. Diskon diperiksa ulang oleh server saat pesanan dibuat. Promo tidak berlaku untuk pembelian admin atau produk non-Drip.</p>'+
+  '<div class="pgcard"><h4 class="ph">'+(p.id?'Edit promo':'Buat promo baru')+'</h4>'+
+  '<label class="lb" for="promoCodeAdmin">Kode promo</label><input class="in" id="promoCodeAdmin" maxlength="32" autocapitalize="characters" value="'+esc(p.code)+'" placeholder="CONTOHHEMAT">'+
+  '<label class="lb" for="promoTypeAdmin">Jenis diskon</label><select class="in" id="promoTypeAdmin"><option value="percent"'+(p.type==="percent"?' selected':'')+'>Persentase (%)</option><option value="fixed"'+(p.type==="fixed"?' selected':'')+'>Potongan nominal (Rp)</option></select>'+
+  '<label class="lb" for="promoValueAdmin">Besar diskon</label><input class="in" id="promoValueAdmin" inputmode="numeric" type="number" min="1" value="'+esc(p.value)+'" placeholder="Mis. 10">'+
+  '<label class="lb" for="promoMinAdmin">Minimal pembelian (Rp)</label><input class="in" id="promoMinAdmin" inputmode="numeric" type="number" min="0" value="'+esc(p.min)+'">'+
+  '<label class="lb" for="promoMaxAdmin">Batas penggunaan (kosong = tanpa batas)</label><input class="in" id="promoMaxAdmin" inputmode="numeric" type="number" min="1" value="'+esc(p.max)+'" placeholder="Tanpa batas">'+
+  '<label class="lb" for="promoStartAdmin">Mulai berlaku (opsional)</label><input class="in" id="promoStartAdmin" type="datetime-local" value="'+esc(p.starts)+'">'+
+  '<label class="lb" for="promoEndAdmin">Berakhir (opsional)</label><input class="in" id="promoEndAdmin" type="datetime-local" value="'+esc(p.expires)+'">'+
+  '<label style="display:flex;gap:8px;align-items:center;margin:12px 0"><input id="promoActiveAdmin" type="checkbox"'+(p.active?' checked':'')+'> Promo aktif</label>'+
+  '<div class="err" id="promoAdminErr" role="alert"></div><button class="cta" type="button" data-promo-save>'+(p.id?'Simpan perubahan':'Buat kode promo')+'</button>'+
+  (p.id?'<button class="ghost" type="button" data-promo-new style="margin-top:8px">Batal edit</button>':'')+'</div>'+
+  '<h4 class="ph">Daftar promo ('+PROMO_ADMIN.items.length+')</h4>'+(list||'<p class="empty">Belum ada kode promo.</p>');
+}
+$("pgBody").addEventListener("click", async e=>{
+  const t=e.target;
+  if(t.closest("[data-promo-new]")){ PROMO_ADMIN.edit=null; renderPromoAdmin(); return; }
+  const ed=t.closest("[data-promo-edit]");
+  if(ed){ const x=PROMO_ADMIN.items.find(z=>z.id===ed.dataset.promoEdit); if(x){ PROMO_ADMIN.edit=promoForm(x); renderPromoAdmin(); } return; }
+  const del=t.closest("[data-promo-del]");
+  if(del){ if(!confirm("Hapus kode promo ini?")) return; try{ await coCall({action:"promo_admin_delete",id:del.dataset.promoDel}); PROMO_ADMIN.items=PROMO_ADMIN.items.filter(x=>x.id!==del.dataset.promoDel); PROMO_ADMIN.edit=null; renderPromoAdmin(); flash("Kode promo dihapus."); }catch(err){ flash(err.message||"Gagal menghapus promo."); } return; }
+  if(!t.closest("[data-promo-save]")) return;
+  const err=$("promoAdminErr"), code=$("promoCodeAdmin").value.trim().toUpperCase(), type=$("promoTypeAdmin").value;
+  const value=Number($("promoValueAdmin").value), min=Number($("promoMinAdmin").value||0), max=$("promoMaxAdmin").value.trim();
+  if(!/^[A-Z0-9_-]{3,32}$/.test(code)){err.textContent="Kode 3–32 karakter: huruf, angka, _ atau -.";return;}
+  if(!Number.isSafeInteger(value)||value<1||(type==="percent"&&value>90)){err.textContent="Nilai diskon tidak valid. Persentase maksimal 90%.";return;}
+  if(!Number.isSafeInteger(min)||min<0||(max&&(!Number.isSafeInteger(Number(max))||Number(max)<1))){err.textContent="Minimal pembelian atau kuota tidak valid.";return;}
+  const starts=$("promoStartAdmin").value, expires=$("promoEndAdmin").value;
+  if(starts&&expires&&new Date(starts)>=new Date(expires)){err.textContent="Tanggal berakhir harus setelah tanggal mulai.";return;}
+  const btn=t.closest("[data-promo-save]"); btn.disabled=true;
+  try{
+    const j=await coCall({action:"promo_admin_save",id:PROMO_ADMIN.edit?.id||null,code,discount_type:type,discount_value:value,min_order:min,max_uses:max||null,starts_at:starts?new Date(starts).toISOString():null,expires_at:expires?new Date(expires).toISOString():null,active:$("promoActiveAdmin").checked});
+    const idx=PROMO_ADMIN.items.findIndex(x=>x.id===j.promo.id); if(idx>=0) PROMO_ADMIN.items[idx]=j.promo; else PROMO_ADMIN.items.unshift(j.promo);
+    PROMO_ADMIN.edit=null; renderPromoAdmin(); flash("Kode promo berhasil disimpan.");
+  }catch(ex){err.textContent=ex.message||"Gagal menyimpan promo.";}finally{btn.disabled=false;}
+});
 function renderRM(){
   $("pgTitle").textContent="Harga Produk Reseller"; if(!RM) rmLoad();
   /* Ambil modal supplier dari endpoint katalog admin Drip yang sama dengan halaman Produk Drip & Harga. */
