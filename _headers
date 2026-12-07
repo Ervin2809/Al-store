@@ -6,3 +6,9 @@
 
 /app.js
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+
+/crypto.js
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+
+/solana.js
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
