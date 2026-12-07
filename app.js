@@ -824,7 +824,7 @@ function orderMsg(o){
 $("buy").onclick = () => {
   if(dripOff(prod())) return;
   { const p0 = prod(), k0 = p0.packages[S.pkg]; if(p0.drip){ if(!k0 || k0[3] !== "ready"){ flash("Paket ini sedang tidak tersedia."); return; } if(!CONFIG.dripBuy){ flash("Pembelian produk ini segera dibuka."); return; } } }
-  if(CUR !== "IDR" && !["BNB","ETH","POL","BTC"].includes(S.pay)){   /* pembayaran saldo dalam mata uang tampilan asing tetap wajib login; crypto tidak memakai saldo internal */
+  if(S.pay === "Saldo"){   /* hanya metode Saldo yang memeriksa login dan saldo; QRIS/semua crypto tidak boleh dialihkan ke saldo karena kurs tampilan */
     if(!USER){ flash("Masuk dulu untuk bayar pakai saldo."); openLogin(); return; }
     if(getSaldo() < prod().packages[S.pkg][1] * S.qty){ flash("Saldo tidak cukup. Isi saldo dulu lewat menu."); return; }
   }
