@@ -193,7 +193,7 @@
         doStart(o.id); return;
       }
       var inf = ordInfo(o.id);
-      h += payCardHTML(q, "cryO", "≈ " + rp(o.total), inf) + orderCard(o) +
+      h += payCardHTML(q, "cryO", "≈ " + cp(o.total), inf) + orderCard(o) +
         '<button type="button" class="cta" id="cryChk" style="width:100%;margin-top:12px">Cek status pembayaran</button>' +
         (inf.seen || inf.confirming ? "" : '<button type="button" class="ghost out" data-act="cancel" style="margin-top:8px">Batalkan pesanan</button>');
       body.innerHTML = h;
