@@ -242,7 +242,7 @@
       var p = null; try{ p = prod(); }catch(_){}
       ["BNB", "ETH", "POL", "BTC"].forEach(function(m){
         var b = document.querySelector('.pay[data-m="' + m + '"]'); if(!b) return;
-        var ok = !!window.CRY_ON[m] && CUR !== "USD" && !!(p && (p.drip || p.reseller) && !dripOff(p));
+        var ok = !!window.CRY_ON[m] && !!(p && (p.drip || p.reseller) && !dripOff(p));
         b.hidden = !ok; b.style.display = ok ? "" : "none";
         if(!ok && S.pay === m){ var to = CUR === "USD" ? "Saldo" : "QRIS"; S.pay = to; document.querySelectorAll(".pay").forEach(function(x){ x.setAttribute("aria-pressed", x.dataset.m === to); }); }
       });
