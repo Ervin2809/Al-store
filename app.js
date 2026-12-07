@@ -500,6 +500,7 @@ function renderAdminPage(body){
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">${stat("Produk", DB.products.length)}${stat("Pesanan", orders.length)}${stat("Menunggu", pending)}${stat("Total order", rp(sum))}</div>
     <button type="button" class="cta" data-gonav="admindrip" style="margin-top:0">Produk Drip &amp; Harga</button>
     <button type="button" class="cta" data-gonav="adminresellerprice" style="margin-top:10px">Harga Produk Reseller</button>
+    <button type="button" class="cta" data-gonav="adminreseller" style="margin-top:10px">Produk Reseller (Modal &amp; Harga)</button>
     <button type="button" class="cta" data-gonav="adminbanner" style="margin-top:10px">Kelola Banner Beranda</button>
     <button type="button" class="cta" data-gonav="adminlb" style="margin-top:10px">Edit Leaderboard</button>
     <button type="button" class="cta" data-gonav="adminguide" style="margin-top:10px">Kelola Link Panduan</button>
