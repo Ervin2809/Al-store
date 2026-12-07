@@ -714,10 +714,12 @@ async function dripBalLoad(force){
 }
 const PPOB_MIN = 10000;   /* menu PPOB baru muncul kalau saldo >= Rp10.000 */
 function syncPpobMenu(){ const ok = getSaldo() >= PPOB_MIN; document.querySelectorAll('[data-dm="ppob"]').forEach(a => { if(ok) a.style.removeProperty("display"); else a.style.setProperty("display", "none", "important"); }); }
-function usdOnly(){   /* mode USD: QRIS & Solana langsung disembunyikan, beli hanya pakai Saldo (isi saldo lewat Solana di menu Isi Saldo) */
-  ["QRIS", "Solana", "BNB", "ETH", "POL", "BTC"].forEach(m => { const x = document.querySelector('.pay[data-m="' + m + '"]'); if(x){ x.hidden = true; x.style.display = "none"; } });
-  S.pay = "Saldo";
-  document.querySelectorAll(".pay").forEach(x => x.setAttribute("aria-pressed", x.dataset.m === "Saldo"));
+function usdOnly(){   /* mata uang tampilan asing: QRIS/Solana disembunyikan, crypto tetap boleh dipilih */
+  ["QRIS", "Solana"].forEach(m => { const x = document.querySelector('.pay[data-m="' + m + '"]'); if(x){ x.hidden = true; x.style.display = "none"; } });
+  if(S.pay === "QRIS" || S.pay === "Solana"){
+    S.pay = "Saldo";
+    document.querySelectorAll(".pay").forEach(x => x.setAttribute("aria-pressed", x.dataset.m === "Saldo"));
+  }
 }
 function refreshPay(total){
   const usd = CUR !== "IDR";
@@ -820,7 +822,7 @@ function orderMsg(o){
 $("buy").onclick = () => {
   if(dripOff(prod())) return;
   { const p0 = prod(), k0 = p0.packages[S.pkg]; if(p0.drip){ if(!k0 || k0[3] !== "ready"){ flash("Paket ini sedang tidak tersedia."); return; } if(!CONFIG.dripBuy){ flash("Pembelian produk ini segera dibuka."); return; } } }
-  if(CUR !== "IDR"){   /* mode USD: hanya Saldo, wajib login dan saldo cukup */
+  if(CUR !== "IDR" && !["BNB","ETH","POL","BTC"].includes(S.pay)){   /* pembayaran saldo dalam mata uang tampilan asing tetap wajib login; crypto tidak memakai saldo internal */
     if(!USER){ flash("Masuk dulu untuk bayar pakai saldo."); openLogin(); return; }
     if(getSaldo() < prod().packages[S.pkg][1] * S.qty){ flash("Saldo tidak cukup. Isi saldo dulu lewat menu."); return; }
   }
