@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <style>
 /* splash dalam aplikasi: logo muncul pelan dari redup, 1-2 detik lalu langsung masuk */
 #splash{position:fixed;inset:0;z-index:99999;background:#07040f;display:grid;place-items:center;animation:spOut .45s ease 1.3s forwards}
@@ -262,8 +262,8 @@ html[data-theme="light"] .pgbar i{background:linear-gradient(90deg,#777,#111);bo
 <section class="modal" id="modal" hidden role="dialog" aria-modal="true"></section>
 <div class="flash" id="flash" role="status" hidden></div>
 
-<script src="app.js?v=46"></script>
-<script src="solana.js?v=5"></script>
+<script src="app.js?v=47"></script>
+<script src="solana.js?v=6"></script>
 <script>
 /* ganti logo header & halaman produk dengan AL-STORE OFFICIAL, hapus logo lama (ikon + footer) */
 (function(){
@@ -280,7 +280,7 @@ html[data-theme="light"] .pgbar i{background:linear-gradient(90deg,#777,#111);bo
   ["brand","brandP","brand2"].forEach(function(id){ var el=document.getElementById(id); if(el) mo.observe(el,{childList:true}); });
 })();
 </script>
-<script src="crypto.js?v=4"></script>
+<script src="crypto.js?v=5"></script>
 <!-- Refresh halaman produk: tetap di produk dan stok ikut segar -->
 <script>
 /* Refresh di halaman produk: tetap di produk (tidak mampir ke beranda dulu) dan stok ikut segar.
