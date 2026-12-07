@@ -680,6 +680,7 @@ function setTab(t){
   S.tab = "buy"; $("tBuy").hidden = false;
 }
 const PPX = {saldo: null, isReseller: false, orders: [], loaded: false, loading: false, busy: false, t: 0, timer: null, chs: null, deb: 0};
+const ADMIN_DRIP_IDR_RATE = 20000;   /* khusus tampilan/perhitungan saldo Drip akun admin: $1 = Rp20.000 */
 var DBAL = {idr: null, usd: null, err: "", t: 0, busy: false};   /* saldo wallet Drip (khusus admin) */
 const dripSaldoOn = () => isAdmin();   /* admin selalu pakai saldo Drip (bukan saldo internal) */
 const saldoTxt = n => (CUR !== "IDR" && dripSaldoOn() && DBAL.usd != null && Number.isFinite(Number(DBAL.usd))) ? cp(Number(DBAL.usd)*USD_RATE) : cp(n);   /* admin: USD asli dari Drip; member: Rupiah / kurs toko */
@@ -694,7 +695,7 @@ async function dripBalLoad(force){
     if(!s){ DBAL.err = "Sesi login belum siap. Coba buka menu lagi."; return; }
     const r = await fetch(url + "/admin/balance", {method: "POST", headers: {"Content-Type": "application/json", Authorization: "Bearer " + s.session.access_token}, body: "{}"});
     const j = await r.json().catch(() => ({}));
-    if(r.ok && Number.isFinite(j.idr)){ DBAL.idr = j.idr; DBAL.usd = j.usd; DBAL.err = ""; }
+    if(r.ok && Number.isFinite(Number(j.usd))){ DBAL.usd = Number(j.usd); DBAL.idr = Math.round(DBAL.usd * ADMIN_DRIP_IDR_RATE); DBAL.err = ""; }
     else DBAL.err = j.error || "Gagal memuat saldo Drip.";
   }catch(_){ DBAL.err = "Worker Drip tidak bisa dihubungi."; }
   finally{ DBAL.t = Date.now(); DBAL.busy = false; }
