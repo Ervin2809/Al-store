@@ -79,6 +79,14 @@ const cp = n => {
   try{return new Intl.NumberFormat(cfg.locale,{style:"currency",currency:cfg.currency,maximumFractionDigits:cfg.currency==="IDR"||cfg.currency==="VND"?0:2,minimumFractionDigits:cfg.currency==="IDR"||cfg.currency==="VND"?0:2}).format(amount);}
   catch(_){return cfg.currency+" "+amount.toFixed(2);}
 };
+/* Harga katalog Drip admin memakai patokan asli $1 = Rp20.000; akun member tetap memakai kurs toko. */
+const productPriceText = (n,p) => {
+  if(isAdmin() && p && p.drip && CUR === "USD") {
+    const amount = Number(n||0) / ADMIN_DRIP_IDR_RATE;
+    return new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:2,maximumFractionDigits:2}).format(amount);
+  }
+  return cp(n);
+};
 async function setCur(c){
   const next=c==="IDR"?"id":"en";
   setLang(next);
@@ -230,7 +238,7 @@ const minPrice = p => Math.min(...p.packages.map(x => x[1]));
 function card(p, rank){
   return `<article class="card">${rank ? `<span class="rank">#${rank}</span>` : ""}${tile(p)}
     <div class="name">${esc(p.name)}</div>
-    <div><small>Mulai dari</small><div class="price">${cp(minPrice(p))}</div></div>
+    <div><small>Mulai dari</small><div class="price">${productPriceText(minPrice(p),p)}</div></div>
     ${p.sold ? `<div class="sold">${p.sold.toLocaleString("id-ID")} terjual</div>` : ""}
     <button class="go" data-id="${esc(p.id)}">${dripOff(p) ? "Detail" : "Beli"}</button></article>`;
 }
@@ -675,7 +683,7 @@ function renderPkgs(){
   if(off(p.packages[S.pkg] || [])){ const f = p.packages.findIndex(k => !off(k)); S.pkg = f < 0 ? 0 : f; }
   $("pk").innerHTML = p.packages.map((k,i) => {
     const lab = !p.drip || !off(k) ? "Stok tersedia" : (k[3] === "maintenance" ? "Maintenance" : "Stok habis");
-    return `<button class="pkg" data-i="${i}" aria-pressed="${S.pkg===i}"${off(k) ? ' disabled style="opacity:.45"' : ""}><small>${esc(k[0])}</small><b>${cp(k[1])}</b><br><i>${lab}</i></button>`;
+    return `<button class="pkg" data-i="${i}" aria-pressed="${S.pkg===i}"${off(k) ? ' disabled style="opacity:.45"' : ""}><small>${esc(k[0])}</small><b>${productPriceText(k[1],p)}</b><br><i>${lab}</i></button>`;
   }).join("");
 }
 function setTab(t){
