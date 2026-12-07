@@ -610,3 +610,35 @@ html[data-theme="light"] .kbox code{color:#15803d}
   #productView .pkg,#productView .pay{transition:border-color .15s ease,background .15s ease,transform .15s ease}
   #productView .pkg:active,#productView .pay:active{transform:scale(.99)}
 }
+
+
+/* Payment groups and inline promo, marketplace-style */
+#productView .payment-group{
+  margin:16px 0 0;padding:14px;border:1px solid #e2e2e5;border-radius:17px;
+  background:#fff;
+}
+#productView .payment-group h5,
+#productView .promo-inline h5{
+  display:flex;align-items:center;gap:9px;margin:0 0 12px;
+  color:#77777f;font-size:13px;font-weight:850;letter-spacing:.045em;
+}
+#productView .payment-group .pay{margin-bottom:9px}
+#productView .payment-group .pay:last-child{margin-bottom:0}
+#productView .international-group{margin-top:13px}
+#productView .promo-inline{
+  margin-top:15px;padding:15px;border:1px solid #e2e2e5;border-radius:17px;
+  background:#fafafa;
+}
+#productView .promo-inline h5 small{
+  padding:3px 9px;border:1px solid #dedee2;border-radius:20px;
+  color:#999;font-size:11px;font-weight:650;letter-spacing:0;
+}
+#productView .promo-inline .inrow{display:flex;gap:9px}
+#productView .promo-inline #promoApply{min-height:48px}
+#productView .promo-inline #promoMsg{font-size:12px;line-height:1.45}
+#productView .mall-payment-step .legal{margin-top:16px}
+@media(max-width:420px){
+  #productView .payment-group{padding:11px}
+  #productView .promo-inline{padding:12px}
+  #productView .promo-inline #promoApply{min-width:92px;padding:0 12px}
+}
