@@ -361,7 +361,8 @@ function closeAll(){ if(INFO_OPEN){ INFO_OPEN = false; if(!OV_HIST && !ROUTING &
 $("modal").addEventListener("click", e => { if(e.target.closest("[data-close]")) dismiss(); });
 const ADMIN_EMAIL = "alpintandjung@gmail.com";
 let USER = null; try{ USER = JSON.parse(localStorage.getItem("alstore_user")); }catch(_){ USER = null; }
-const isAdmin = () => !!(USER && String(USER.email).toLowerCase() === ADMIN_EMAIL);
+let AUTH_ADMIN_VERIFIED = false, AUTH_CHECK_SEQ = 0;
+const isAdmin = () => !!(AUTH_ADMIN_VERIFIED && USER && String(USER.email).toLowerCase() === ADMIN_EMAIL);
 function renderDrawer(){
   const nm = (USER && USER.name) || S.guest || "Tamu";
   $("drawerUser").innerHTML = `<div class="row"><div class="av">${esc(nm[0].toUpperCase())}</div>
@@ -2165,6 +2166,23 @@ function cloudClient(){
   if(CLOUD.ready) return CLOUD.ready;
   CLOUD.ready = cloudLib().then(() => {
     CLOUD.sb = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey);
+    CLOUD.sb.auth.onAuthStateChange((_event, session) => {
+      const seq = ++AUTH_CHECK_SEQ;
+      AUTH_ADMIN_VERIFIED = false;
+      if(!session || !session.access_token){ try{ refreshAll(); }catch(_){} return; }
+      setTimeout(async () => {
+        try{
+          const {data, error} = await CLOUD.sb.auth.getUser(session.access_token);
+          AUTH_ADMIN_VERIFIED = !error && !!data.user && String(data.user.email || "").toLowerCase() === ADMIN_EMAIL;
+        }catch(_){ AUTH_ADMIN_VERIFIED = false; }
+        if(seq !== AUTH_CHECK_SEQ) return;
+        if(AUTH_ADMIN_VERIFIED && USER && String(USER.email).toLowerCase() === ADMIN_EMAIL){
+          try{ cloudPull(true); dripCostLoad(); dripBalLoad(true); }catch(_){}
+        }
+        try{ if(!AUTH_ADMIN_VERIFIED && PG && /^admin/.test(PG.name)) showHome(); }catch(_){}
+        try{ refreshAll(); }catch(_){}
+      }, 0);
+    });
     return CLOUD.sb;
   }).catch(() => { CLOUD.ready = null; return null; });
   return CLOUD.ready;
