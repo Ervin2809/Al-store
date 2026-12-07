@@ -1,7 +1,7 @@
 /* ================= EDIT BAGIAN INI ================= */
 const VERIF_IMG = "assets/image-c7069daf.png";
 const BRAND_IMG = "/assets/alstore-official.svg?v=2";
-const LOGO_MARK = "assets/image-9848dc10.webp";
+const LOGO_MARK = "assets/logo-a-white.svg?v=1";
 const CONFIG = {
   supabaseUrl: "https://oktbpyuyveqegukfeydy.supabase.co",       // isi: Project URL dari Supabase (https://xxxx.supabase.co)
   supabaseKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9rdGJweXV5dmVxZWd1a2ZleWR5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NzcwMDIsImV4cCI6MjExMTM1MzAwMn0.Z4OxloR_WEwTWBUSd9J4nyHMRCVjvql028xGHlWWaU4",       // isi: anon / publishable key dari Supabase (BUKAN service_role)
@@ -70,6 +70,8 @@ const LOCALES = {
   vi:{name:"Vietnam",flag:"🇻🇳",locale:"vi-VN",currency:"VND",rate:0.62},
   th:{name:"Thailand",flag:"🇹🇭",locale:"th-TH",currency:"THB",rate:470}
 };
+const AUTH_TEXT = {"id":{"login":"Masuk","register":"Daftar akun","loginSub":"Masuk dengan email dan sandi.","registerSub":"Buat akun baru dengan nama, email, dan sandi.","googleLogin":"Lanjutkan dengan Google","googleRegister":"Daftar dengan Google","or":"atau","name":"Nama","email":"Email","password":"Sandi","namePlaceholder":"Nama kamu","emailPlaceholder":"nama@email.com","passwordPlaceholder":"Sandi kamu","passwordMin":"Minimal 6 karakter","submitLogin":"Masuk","submitRegister":"Daftar","haveAccount":"Sudah punya akun?","noAccount":"Belum punya akun?","close":"Tutup","nameRequired":"Isi nama dulu.","emailInvalid":"Email tidak valid.","passwordRequired":"Isi sandi dulu.","passwordMinError":"Sandi minimal 6 karakter.","emailExists":"Email sudah terdaftar. Silakan masuk.","emailMissing":"Email belum terdaftar. Silakan daftar dulu.","passwordWrong":"Sandi salah."},"en":{"login":"Sign in","register":"Create account","loginSub":"Sign in with your email and password.","registerSub":"Create an account with your name, email, and password.","googleLogin":"Continue with Google","googleRegister":"Sign up with Google","or":"or","name":"Name","email":"Email","password":"Password","namePlaceholder":"Your name","emailPlaceholder":"name@email.com","passwordPlaceholder":"Your password","passwordMin":"At least 6 characters","submitLogin":"Sign in","submitRegister":"Sign up","haveAccount":"Already have an account?","noAccount":"Don't have an account?","close":"Close","nameRequired":"Enter your name.","emailInvalid":"Invalid email address.","passwordRequired":"Enter your password.","passwordMinError":"Password must be at least 6 characters.","emailExists":"This email is already registered. Please sign in.","emailMissing":"This email is not registered. Please sign up first.","passwordWrong":"Incorrect password."},"zh_tw":{"login":"登入","register":"建立帳戶","loginSub":"使用電子郵件和密碼登入。","registerSub":"使用姓名、電子郵件和密碼建立新帳戶。","googleLogin":"使用 Google 繼續","googleRegister":"使用 Google 註冊","or":"或","name":"姓名","email":"電子郵件","password":"密碼","namePlaceholder":"您的姓名","emailPlaceholder":"name@email.com","passwordPlaceholder":"輸入密碼","passwordMin":"至少 6 個字元","submitLogin":"登入","submitRegister":"註冊","haveAccount":"已經有帳戶？","noAccount":"還沒有帳戶？","close":"關閉","nameRequired":"請輸入姓名。","emailInvalid":"電子郵件格式不正確。","passwordRequired":"請輸入密碼。","passwordMinError":"密碼至少需要 6 個字元。","emailExists":"此電子郵件已註冊，請直接登入。","emailMissing":"此電子郵件尚未註冊，請先建立帳戶。","passwordWrong":"密碼錯誤。"},"zh_cn":{"login":"登录","register":"创建账户","loginSub":"使用电子邮件和密码登录。","registerSub":"使用姓名、电子邮件和密码创建新账户。","googleLogin":"使用 Google 继续","googleRegister":"使用 Google 注册","or":"或","name":"姓名","email":"电子邮件","password":"密码","namePlaceholder":"你的姓名","emailPlaceholder":"name@email.com","passwordPlaceholder":"输入密码","passwordMin":"至少 6 个字符","submitLogin":"登录","submitRegister":"注册","haveAccount":"已经有账户？","noAccount":"还没有账户？","close":"关闭","nameRequired":"请输入姓名。","emailInvalid":"电子邮件格式无效。","passwordRequired":"请输入密码。","passwordMinError":"密码至少需要 6 个字符。","emailExists":"此电子邮件已注册，请直接登录。","emailMissing":"此电子邮件尚未注册，请先创建账户。","passwordWrong":"密码错误。"},"bn":{"login":"লগ ইন","register":"অ্যাকাউন্ট তৈরি করুন","loginSub":"ইমেইল ও পাসওয়ার্ড দিয়ে লগ ইন করুন।","registerSub":"নাম, ইমেইল ও পাসওয়ার্ড দিয়ে নতুন অ্যাকাউন্ট তৈরি করুন।","googleLogin":"Google দিয়ে চালিয়ে যান","googleRegister":"Google দিয়ে নিবন্ধন","or":"অথবা","name":"নাম","email":"ইমেইল","password":"পাসওয়ার্ড","namePlaceholder":"আপনার নাম","emailPlaceholder":"name@email.com","passwordPlaceholder":"আপনার পাসওয়ার্ড","passwordMin":"কমপক্ষে ৬ অক্ষর","submitLogin":"লগ ইন","submitRegister":"নিবন্ধন","haveAccount":"আগে থেকেই অ্যাকাউন্ট আছে?","noAccount":"অ্যাকাউন্ট নেই?","close":"বন্ধ করুন","nameRequired":"আপনার নাম লিখুন।","emailInvalid":"ইমেইল ঠিকানা সঠিক নয়।","passwordRequired":"পাসওয়ার্ড লিখুন।","passwordMinError":"পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।","emailExists":"এই ইমেইলটি আগে থেকেই নিবন্ধিত। লগ ইন করুন।","emailMissing":"এই ইমেইলটি নিবন্ধিত নয়। আগে নিবন্ধন করুন।","passwordWrong":"পাসওয়ার্ড ভুল।"},"hi":{"login":"लॉग इन","register":"खाता बनाएँ","loginSub":"ईमेल और पासवर्ड से लॉग इन करें।","registerSub":"नाम, ईमेल और पासवर्ड से नया खाता बनाएँ।","googleLogin":"Google से जारी रखें","googleRegister":"Google से साइन अप करें","or":"या","name":"नाम","email":"ईमेल","password":"पासवर्ड","namePlaceholder":"आपका नाम","emailPlaceholder":"name@email.com","passwordPlaceholder":"आपका पासवर्ड","passwordMin":"कम से कम 6 अक्षर","submitLogin":"लॉग इन","submitRegister":"साइन अप","haveAccount":"पहले से खाता है?","noAccount":"खाता नहीं है?","close":"बंद करें","nameRequired":"अपना नाम दर्ज करें।","emailInvalid":"ईमेल पता अमान्य है।","passwordRequired":"पासवर्ड दर्ज करें।","passwordMinError":"पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।","emailExists":"यह ईमेल पहले से पंजीकृत है। लॉग इन करें।","emailMissing":"यह ईमेल पंजीकृत नहीं है। पहले साइन अप करें।","passwordWrong":"पासवर्ड गलत है।"},"vi":{"login":"Đăng nhập","register":"Tạo tài khoản","loginSub":"Đăng nhập bằng email và mật khẩu.","registerSub":"Tạo tài khoản mới bằng tên, email và mật khẩu.","googleLogin":"Tiếp tục với Google","googleRegister":"Đăng ký bằng Google","or":"hoặc","name":"Tên","email":"Email","password":"Mật khẩu","namePlaceholder":"Tên của bạn","emailPlaceholder":"name@email.com","passwordPlaceholder":"Mật khẩu của bạn","passwordMin":"Ít nhất 6 ký tự","submitLogin":"Đăng nhập","submitRegister":"Đăng ký","haveAccount":"Đã có tài khoản?","noAccount":"Chưa có tài khoản?","close":"Đóng","nameRequired":"Vui lòng nhập tên.","emailInvalid":"Địa chỉ email không hợp lệ.","passwordRequired":"Vui lòng nhập mật khẩu.","passwordMinError":"Mật khẩu phải có ít nhất 6 ký tự.","emailExists":"Email này đã được đăng ký. Vui lòng đăng nhập.","emailMissing":"Email này chưa được đăng ký. Vui lòng đăng ký trước.","passwordWrong":"Mật khẩu không đúng."},"th":{"login":"เข้าสู่ระบบ","register":"สร้างบัญชี","loginSub":"เข้าสู่ระบบด้วยอีเมลและรหัสผ่าน","registerSub":"สร้างบัญชีใหม่ด้วยชื่อ อีเมล และรหัสผ่าน","googleLogin":"ดำเนินการต่อด้วย Google","googleRegister":"สมัครด้วย Google","or":"หรือ","name":"ชื่อ","email":"อีเมล","password":"รหัสผ่าน","namePlaceholder":"ชื่อของคุณ","emailPlaceholder":"name@email.com","passwordPlaceholder":"รหัสผ่านของคุณ","passwordMin":"อย่างน้อย 6 ตัวอักษร","submitLogin":"เข้าสู่ระบบ","submitRegister":"สมัครสมาชิก","haveAccount":"มีบัญชีอยู่แล้ว?","noAccount":"ยังไม่มีบัญชี?","close":"ปิด","nameRequired":"กรุณากรอกชื่อ","emailInvalid":"รูปแบบอีเมลไม่ถูกต้อง","passwordRequired":"กรุณากรอกรหัสผ่าน","passwordMinError":"รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร","emailExists":"อีเมลนี้ลงทะเบียนแล้ว กรุณาเข้าสู่ระบบ","emailMissing":"ยังไม่มีอีเมลนี้ในระบบ กรุณาสมัครก่อน","passwordWrong":"รหัสผ่านไม่ถูกต้อง"}};
+const authText = key => (AUTH_TEXT[LANG] || AUTH_TEXT.id)[key] || AUTH_TEXT.id[key] || key;
 let LANG="id"; try{ LANG=localStorage.getItem("alstore_lang") || "id"; }catch(_){}
 if(!LOCALES[LANG]) LANG="id";
 let CUR=LOCALES[LANG].currency;
@@ -189,10 +191,10 @@ function applyShop(){
   $("brand").innerHTML = brandVHTML; $("brandP").innerHTML = brandVHTML; $("brand2").innerHTML = brandHTML;
   $("brand3").textContent = CONFIG.brandA + CONFIG.brandB;
   { const l = ((CONFIG.brandA.match(/[A-Za-z0-9]/) || ["A"])[0]).toUpperCase();
-    { const fb = sh.logo || ("data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='#8b3df5'/><text x='32' y='45' font-size='38' font-family='Arial' font-weight='800' text-anchor='middle' fill='white'>" + l + "</text></svg>"));
+    { const fb = LOGO_MARK;
       document.querySelectorAll('link[rel~="icon"]').forEach(x => { x.removeAttribute("sizes"); x.removeAttribute("type"); x.href = fb; }); }
     const md = document.querySelector('meta[name="description"]'); if(md) md.content = CONFIG.about; }
-  { const lg = $("logo"); if(sh.logo) lg.innerHTML = `<img src="${esc(sh.logo)}" alt="">`; else lg.textContent = (CONFIG.brandA[0] || "A").toUpperCase(); }
+  { const lg = $("logo"); lg.innerHTML = `<img src="${LOGO_MARK}" alt="AL-STORE">`; }
   $("aboutText").textContent = CONFIG.about;
   ["soWa","mWa"].forEach(i => { const a = $(i); a.href = CHAT_URL; a.removeAttribute("target"); a.removeAttribute("rel"); });
   const dead = u => !u || /\/username/i.test(u);
@@ -204,7 +206,7 @@ let INFO_OPEN = false;
 const INFO_T = {how:"Cara Beli", faq:"Bantuan / FAQ", terms:"Syarat Ketentuan", privacy:"Kebijakan Privasi"};
 function showInfo(k){
   const pushedInfo = pushUrl(null, slugOfInfo(k)); INFO_OPEN = true; if(pushedInfo) OV_HIST = true;
-  openModal(`<div class="hd"><h5>${esc(INFO_T[k])}</h5><button class="x" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="info">${esc(DB.shop[k])}</div>${k === "faq" ? `<a class="wa" href="${waLink("Halo admin, saya mau tanya.")}" target="_blank" rel="noopener" style="text-decoration:none;display:block;text-align:center">Chat admin</a>` : ""}`);
+  openModal(`<div class="hd"><h5>${esc(INFO_T[k])}</h5><button class="x" data-close aria-label="${authText("close")}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="info">${esc(DB.shop[k])}</div>${k === "faq" ? `<a class="wa" href="${waLink("Halo admin, saya mau tanya.")}" target="_blank" rel="noopener" style="text-decoration:none;display:block;text-align:center">Chat admin</a>` : ""}`);
 }
 $("howBtn").addEventListener("click", () => {
   const u = String((DB.shop && DB.shop.howUrl) || "").trim();
@@ -384,19 +386,19 @@ let LG_MODE = "login";
 function openLogin(mode){
   LG_MODE = mode === "register" ? "register" : "login";
   const reg = LG_MODE === "register";
-  openModal(`<div class="hd"><h5>${reg ? "Daftar akun" : "Masuk"}</h5><button class="x" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <p class="sub" style="margin-top:0">${reg ? "Buat akun baru dengan nama, email, dan sandi." : "Masuk dengan email dan sandi."}</p>
-    <button type="button" class="gbtn" id="lgGoogle" style="margin-top:0"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.9 2.4 30.4 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.5-4.1 7-10.2 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>${reg ? "Daftar dengan Google" : "Lanjutkan dengan Google"}</button>
-    <div class="gdiv">atau</div>
-    ${reg ? `<label class="lb" for="lgName" style="margin-top:10px;display:block">Nama</label>
-    <input class="in" id="lgName" autocomplete="name" placeholder="Nama kamu">` : ""}
-    <label class="lb" for="lgMail" style="margin-top:10px;display:block">Email</label>
-    <input class="in" id="lgMail" type="email" autocomplete="email" inputmode="email" placeholder="nama@email.com">
-    <label class="lb" for="lgPass" style="margin-top:10px;display:block">Sandi</label>
-    <input class="in" id="lgPass" type="password" autocomplete="${reg ? "new-password" : "current-password"}" placeholder="${reg ? "Minimal 6 karakter" : "Sandi kamu"}">
+  openModal(`<div class="hd"><h5>${authText(reg ? "register" : "login")}</h5><button class="x" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p class="sub" style="margin-top:0">${authText(reg ? "registerSub" : "loginSub")}</p>
+    <button type="button" class="gbtn" id="lgGoogle" style="margin-top:0"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.9 2.4 30.4 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.5-4.1 7-10.2 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>${authText(reg ? "googleRegister" : "googleLogin")}</button>
+    <div class="gdiv">${authText("or")}</div>
+    ${reg ? `<label class="lb" for="lgName" style="margin-top:10px;display:block">${authText("name")}</label>
+    <input class="in" id="lgName" autocomplete="name" placeholder="${authText("namePlaceholder")}">` : ""}
+    <label class="lb" for="lgMail" style="margin-top:10px;display:block">${authText("email")}</label>
+    <input class="in" id="lgMail" type="email" autocomplete="email" inputmode="email" placeholder="${authText("emailPlaceholder")}">
+    <label class="lb" for="lgPass" style="margin-top:10px;display:block">${authText("password")}</label>
+    <input class="in" id="lgPass" type="password" autocomplete="${reg ? "new-password" : "current-password"}" placeholder="${authText(reg ? "passwordMin" : "passwordPlaceholder")}">
     <div class="err" id="lgErr" role="alert"></div>
-    <button type="button" class="cta" id="lgGo" style="margin-top:14px;width:100%">${reg ? "Daftar" : "Masuk"}</button>
-    <p class="sub" style="text-align:center;margin:14px 0 0">${reg ? "Sudah punya akun?" : "Belum punya akun?"} <a href="#" data-lgmode="${reg ? "login" : "register"}" style="color:var(--accent-2);font-weight:800">${reg ? "Masuk" : "Daftar"}</a></p>`);
+    <button type="button" class="cta" id="lgGo" style="margin-top:14px;width:100%">${authText(reg ? "submitRegister" : "submitLogin")}</button>
+    <p class="sub" style="text-align:center;margin:14px 0 0">${authText(reg ? "haveAccount" : "noAccount")} <a href="#" data-lgmode="${reg ? "login" : "register"}" style="color:var(--accent-2);font-weight:800">${authText(reg ? "submitLogin" : "submitRegister")}</a></p>`);
   $(reg ? "lgName" : "lgMail").focus();
   $("lgGoogle").onclick = googleLogin;
 }
@@ -477,13 +479,13 @@ async function cloudAuthEmail(mail, pw, name){
 async function doLogin(){
   const err = $("lgErr"), reg = LG_MODE === "register";
   const name = reg ? $("lgName").value.trim() : "", mail = $("lgMail").value.trim().toLowerCase(), pw = $("lgPass").value;
-  if(reg && !name){ err.textContent = "Isi nama dulu."; return; }
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)){ err.textContent = "Email tidak valid."; return; }
-  if(!pw){ err.textContent = "Isi sandi dulu."; return; }
+  if(reg && !name){ err.textContent = authText("nameRequired"); return; }
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)){ err.textContent = authText("emailInvalid"); return; }
+  if(!pw){ err.textContent = authText("passwordRequired"); return; }
   const accs = lsGet("alstore_accounts", {});
   if(reg){
-    if(pw.length < 6){ err.textContent = "Sandi minimal 6 karakter."; return; }
-    if(accs[mail]){ err.textContent = "Email sudah terdaftar. Silakan masuk."; return; }
+    if(pw.length < 6){ err.textContent = authText("passwordMinError"); return; }
+    if(accs[mail]){ err.textContent = authText("emailExists"); return; }
     const salt = Math.random().toString(36).slice(2) + Date.now().toString(36);
     accs[mail] = {name, email: mail, salt, hash: await hashPw(pw, salt)};
     lsSet("alstore_accounts", accs);
@@ -491,8 +493,8 @@ async function doLogin(){
     loginOk(accs[mail]);
   } else {
     const a = accs[mail];
-    if(!a){ err.textContent = "Email belum terdaftar. Silakan daftar dulu."; return; }
-    if(await hashPw(pw, a.salt) !== a.hash){ err.textContent = "Sandi salah."; return; }
+    if(!a){ err.textContent = authText("emailMissing"); return; }
+    if(await hashPw(pw, a.salt) !== a.hash){ err.textContent = authText("passwordWrong"); return; }
     await cloudAuthEmail(mail, pw, a.name);
     loginOk(a);
   }
