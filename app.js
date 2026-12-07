@@ -1448,6 +1448,8 @@ function renderPage(){
     renderAS();
   } else if(n === "admindrip"){
     renderDRP();
+  } else if(n === "adminreseller"){
+    renderResellerAdmin();
   } else if(n === "adminresellerprice"){
     renderRM();
   } else if(n === "adminpromo"){
