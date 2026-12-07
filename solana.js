@@ -96,7 +96,7 @@
       h += '<div class="pgcard" style="text-align:center"><small>Bayar pakai Solana (SOL) · 0% biaya toko</small>' +
         '<div class="qrbox" id="solQr" style="min-height:236px;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:12px;padding:8px;margin:8px auto;width:fit-content"><p class="mut" style="color:#333">Memuat QR…</p></div>' +
         '<div class="big" style="margin-top:6px">' + esc(amt) + ' SOL</div>' +
-        '<p class="mut" style="margin-top:2px">≈ ' + rp(o.total) + ' · kurs terkunci</p>' +
+        '<p class="mut" style="margin-top:2px">≈ ' + cp(o.total) + ' · kurs terkunci</p>' +
         '<p class="mut" style="margin-top:4px">Bayar sebelum <b id="payCd">--:--</b></p>' +
         '<p class="mut" id="solSt">Menunggu pembayaran… (terdeteksi otomatis setelah transaksi final)</p>' +
         '<a class="cta" id="solOpen" href="' + esc(uri) + '" style="display:block;text-decoration:none;margin-top:10px">Buka di Phantom / Wallet</a>' +
