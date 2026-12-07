@@ -208,8 +208,13 @@ html[data-theme="light"] .pgbar i{background:linear-gradient(90deg,#777,#111);bo
           <div class="step"><button id="minus" aria-label="Kurangi">–</button><b id="qn">1</b><button class="plus" id="plus" aria-label="Tambah">+</button></div>
         </div>
       </div>
+      <div class="panel" id="promoPanel">
+        <h4><em>2</em>Kode Promo</h4>
+        <div class="inrow"><input class="in" id="promoInput" maxlength="32" autocapitalize="characters" autocomplete="off" placeholder="Masukkan kode promo"><button class="btn" type="button" id="promoApply">Terapkan</button></div>
+        <p class="mut" id="promoMsg" style="margin:8px 0 0">Masukkan kode promo jika kamu memilikinya.</p>
+      </div>
       <div class="panel">
-        <h4><em>2</em>Metode pembayaran</h4>
+        <h4><em>3</em>Metode pembayaran</h4>
         <button class="pay" data-m="QRIS" aria-pressed="true"><span class="r"></span><span><b>QRIS</b><small>Proses paling lambat 1-3 menit</small></span><img class="qlogo" alt="QRIS" src="assets/image-6e3ce645.png"></button>
         <button class="pay" data-m="Saldo" aria-pressed="false"><span class="r"></span><span><b>Saldo</b><small>Bayar pakai saldo</small></span></button>
         <button class="pay" data-m="Solana" aria-pressed="false"><span class="r"></span><span><b>Solana (SOL)</b><small>Bayar dari wallet Phantom · tanpa biaya toko</small></span></button>
@@ -257,7 +262,7 @@ html[data-theme="light"] .pgbar i{background:linear-gradient(90deg,#777,#111);bo
 <section class="modal" id="modal" hidden role="dialog" aria-modal="true"></section>
 <div class="flash" id="flash" role="status" hidden></div>
 
-<script src="app.js?v=40"></script>
+<script src="app.js?v=41"></script>
 <script src="solana.js?v=5"></script>
 <script>
 /* ganti logo header & halaman produk dengan AL-STORE OFFICIAL, hapus logo lama (ikon + footer) */
