@@ -642,3 +642,25 @@ html[data-theme="light"] .kbox code{color:#15803d}
   #productView .promo-inline{padding:12px}
   #productView .promo-inline #promoApply{min-width:92px;padding:0 12px}
 }
+
+
+/* Collapsible international payment selector */
+#productView .international-group{padding:0;overflow:hidden}
+#productView .international-group>summary{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:17px 16px;min-height:58px;list-style:none;cursor:pointer;
+  color:#202024;font-size:15px;font-weight:850;letter-spacing:.02em;
+  -webkit-tap-highlight-color:transparent;
+}
+#productView .international-group>summary::-webkit-details-marker{display:none}
+#productView .international-group>summary::marker{content:""}
+#productView .international-chevron{
+  display:grid;place-items:center;width:28px;height:28px;border-radius:50%;
+  background:#f2f2f3;color:#555;font-size:21px;font-weight:500;line-height:1;
+  transition:transform .18s ease;
+}
+#productView .international-group[open]>summary{border-bottom:1px solid #ececef}
+#productView .international-group[open] .international-chevron{transform:rotate(45deg)}
+#productView .international-options{padding:13px}
+#productView .international-options .pay{margin-bottom:9px}
+#productView .international-options .pay:last-child{margin-bottom:0}
