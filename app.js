@@ -1615,7 +1615,33 @@ async function doCreate(id){
   if(!o || o.srv || o.status !== "pending" || DO.busy[id]) return;
   DO.busy[id] = 1; DO.err[id] = "";
   try{
-    const j = await coCall({action: o.reseller ? "reseller_create" : "create", sku: o.sku, qty: o.qty, method: o.method, ref: o.ref, expect: o.baseTotal || o.total, expect_currency: "IDR", promo_code: o.promoCode || "", buyer: o.buyer || ""});
+    const request = {action: o.reseller ? "reseller_create" : "create", sku: o.sku, qty: o.qty, method: o.method, ref: o.ref, expect: o.baseTotal || o.total, expect_currency: "IDR", promo_code: o.promoCode || "", buyer: o.buyer || ""};
+    let j;
+    try { j = await coCall(request); }
+    catch(e) {
+      /* Harga katalog bisa berubah setelah halaman dibuka. Ambil katalog tanpa cache,
+         samakan total lokal dengan harga server terbaru, lalu ulangi satu kali sebelum
+         menyatakan pesanan gagal. Pemeriksaan harga server tetap aktif. */
+      if(!o.reseller && e && e.status === 409 && /Harga produk baru saja berubah/i.test(e.message || "")) {
+        if(isAdmin()) await dripCostLoad(); else await dripLoad(true);
+        const freshProduct = DB.products.find(p => p.drip && p.packages.some(k => k[2] === o.sku));
+        const freshPackage = freshProduct && freshProduct.packages.find(k => k[2] === o.sku);
+        const freshUnit = freshPackage ? Math.round(Number(freshPackage[1])) : 0;
+        if(Number.isSafeInteger(freshUnit) && freshUnit > 0) {
+          const freshBase = freshUnit * o.qty;
+          if(freshBase !== Number(o.baseTotal || o.total)) {
+            o.baseTotal = freshBase;
+            const freshDiscount = Math.min(Number(o.promoDiscount) || 0, Math.max(0, freshBase - 1));
+            o.total = Math.max(1, freshBase - freshDiscount);
+            request.expect = freshBase;
+            const saved = lsGet("alstore_orders", []);
+            const pos = saved.findIndex(x => x.id === id);
+            if(pos >= 0) { saved[pos] = o; lsSet("alstore_orders", saved); }
+            j = await coCall(request);
+          } else throw e;
+        } else throw e;
+      } else throw e;
+    }
     const o2 = doApply(id, j.order);
     if(o.method === "Saldo") saldoReload();
     if(o2 && o2.status === "done"){ clearGuestLock(); if(o2.reseller) ppLoadMine(); flash(o2.reseller ? "Reseller Basic aktif. Akun kamu sudah menjadi reseller." : "Pembelian berhasil. Key sudah siap."); }
@@ -2764,7 +2790,7 @@ function dripLoad(fresh){
       if(c && c.j && Array.isArray(c.j.products) && Date.now() - c.t < 7 * 864e5){ dripApply(c.j); DRIP.pending = false; renderGrid(); }
     }catch(_){}
   }
-  DRIP.loading = fetch(DRIP.url + "/catalog", fresh === true ? {cache: "no-store"} : undefined).then(r => r.json().then(j => ({ok: r.ok, j}))).then(({ok, j}) => {
+  DRIP.loading = fetch(DRIP.url + "/catalog" + (fresh === true ? "?_fresh=" + Date.now() : ""), fresh === true ? {cache: "no-store", headers: {"Cache-Control": "no-cache, no-store"}} : undefined).then(r => r.json().then(j => ({ok: r.ok, j}))).then(({ok, j}) => {
     if(!ok || !Array.isArray(j.products)) throw new Error("catalog");
     const list = dripApply(j);
     try{ localStorage.setItem(DRIP_CK, JSON.stringify({t: Date.now(), j})); }catch(_){}
