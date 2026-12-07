@@ -1865,7 +1865,7 @@ $("pgBody").addEventListener("change", e => {
 });
 $("pgBody").addEventListener("click", e => {
   const t = e.target;
-  const nv = t.closest("[data-gonav]"); if(nv){ showPage(nv.dataset.gonav); return; }
+  const nv = t.closest("[data-gonav]"); if(nv){ if(nv.dataset.gonav === "adminreseller"){ flash("Halaman Produk Reseller (Modal & Harga) sementara dinonaktifkan."); return; } showPage(nv.dataset.gonav); return; }
   if(!GA || !$("gaProd")) return;
   let b;
   if((b = t.closest("[data-ga-plat]"))){ gaLoad(GA.pid, b.dataset.gaPlat); renderGA(); }
