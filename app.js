@@ -1613,7 +1613,7 @@ async function doCreate(id){
   if(!o || o.srv || o.status !== "pending" || DO.busy[id]) return;
   DO.busy[id] = 1; DO.err[id] = "";
   try{
-    const j = await coCall({action: o.reseller ? "reseller_create" : "create", sku: o.sku, qty: o.qty, method: o.method, ref: o.ref, expect: o.baseTotal || o.total, promo_code: o.promoCode || "", buyer: o.buyer || ""});
+    const j = await coCall({action: o.reseller ? "reseller_create" : "create", sku: o.sku, qty: o.qty, method: o.method, ref: o.ref, expect: o.baseTotal || o.total, expect_currency: "IDR", promo_code: o.promoCode || "", buyer: o.buyer || ""});
     const o2 = doApply(id, j.order);
     if(o.method === "Saldo") saldoReload();
     if(o2 && o2.status === "done"){ clearGuestLock(); if(o2.reseller) ppLoadMine(); flash(o2.reseller ? "Reseller Basic aktif. Akun kamu sudah menjadi reseller." : "Pembelian berhasil. Key sudah siap."); }
