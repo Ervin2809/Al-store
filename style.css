@@ -660,7 +660,7 @@ html[data-theme="light"] .kbox code{color:#15803d}
   transition:transform .18s ease;
 }
 #productView .international-group[open]>summary{border-bottom:1px solid #ececef}
-#productView .international-group[open] .international-chevron{transform:rotate(45deg)}
+#productView .international-group[open] .international-chevron{transform:rotate(180deg)}
 #productView .international-options{padding:13px}
 #productView .international-options .pay{margin-bottom:9px}
 #productView .international-options .pay:last-child{margin-bottom:0}
