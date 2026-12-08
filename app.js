@@ -566,6 +566,11 @@ document.addEventListener("keydown", e => { if(e.key === "Escape") dismiss(); })
 /* ---------- link produk: setiap produk punya alamat sendiri ---------- */
 const PRODUCT_PATHS = false;   // true: /produk/nama-produk (butuh route Worker) | false: /?produk=nama-produk
 let ROUTING = false;
+/* Narrow bridge for the isolated navigation/scroll module. */
+window.ALSTORE_SCROLL = {
+  isRouting: () => ROUTING,
+  isLoading: () => typeof pgLoading !== "undefined" && !!pgLoading
+};
 function brandName(){ return [CONFIG.brandA, CONFIG.brandB].filter(Boolean).join(""); }
 /* link per halaman: ?produk=slug | ?halaman=deposit|riwayat|lacak|leaderboard|cek-id|status-like|cara-beli|faq|syarat|privasi */
 const PAGE_SLUGS = {"admin-harga-reseller":["adminresellerprice","a",1], "admin-promo":["adminpromo","a",1], "admin-leaderboard":["adminlb","a",1], "admin-reseller":["adminreseller","a",1], "admin-markup":["adminmarkup","a",1], "admin-drip":["admindrip","a",1], "admin-teks-berjalan":["adminticker","a",1], "admin-platform":["adminplat","a",1], "admin-banner":["adminbanner","a",1], "admin-saldo":["adminsaldo","a",1], "admin-ulasan":["admintesti","a",1], "admin-produk-ppob":["adminppc","a",1], admin:["admin","a",1], "admin-panduan":["adminguide","a",1], panduan:["guide","a",1], "riwayat-key":["keys","a",1], pesanan:["order","a",0], deposit:["deposit","a",1], riwayat:["orders","a",1], lacak:["orders","b",1], leaderboard:["lb","a",0], "cek-id":["like","a",1], "status-like":["like","b",1], ppob:["ppob","a",1], "riwayat-ppob":["ppob","b",1], faq:["help","faq",0], syarat:["help","syarat",0], garansi:["help","garansi",0], privasi:["help","privasi",0]};
@@ -641,14 +646,13 @@ document.addEventListener("click", async e => {
 });
 
 
-/* ---------- posisi scroll per halaman (biar kembali tetap di tempat semula) ---------- */
-try{ if("scrollRestoration" in history) history.scrollRestoration = "manual"; }catch(_){}
-const SCR = (() => { try{ return JSON.parse(sessionStorage.getItem("alstore_scr")) || {}; }catch(_){ return {}; } })();
-const scrKey = () => location.pathname + location.search;
-window.addEventListener("scroll", () => { if(typeof pgLoading !== "undefined" && pgLoading) return; SCR[scrKey()] = window.scrollY; try{ sessionStorage.setItem("alstore_scr", JSON.stringify(SCR)); }catch(_){} }, {passive:true});   /* jangan simpan posisi saat transisi loading (URL sudah berubah tapi layar belum) */
-/* ROUTING = navigasi back/forward -> kembalikan posisi lama; klik baru -> mulai dari atas */
-/* behavior:"instant" -> abaikan scroll-behavior:smooth di CSS, kalau tidak halaman tampil di atas lalu meluncur sendiri ke posisi lama */
-function restoreScroll(){ window.scrollTo({top: ROUTING ? (SCR[scrKey()] || 0) : 0, left: 0, behavior: "instant"}); }
+/* Scroll persistence is managed by /js/navigation-scroll.js.
+   Keep this legacy function name because existing view renderers call it. */
+function restoreScroll(){
+  const manager = window.ALSTORE_SCROLL;
+  if(manager && typeof manager.restore === "function") manager.restore();
+  else window.scrollTo({top: 0, left: 0, behavior: "instant"});
+}
 
 /* ---------- views ---------- */
 function showHome(){ { const lk = guestLock(); if(lk){ showPage("order", "a", lk); return; } } clearInterval(cdTimer); $("pageView").hidden = true; pushUrl(null); document.title = brandName() + " — Digital Store Otomatis 24 Jam"; $("homeView").hidden = false; $("productView").hidden = true; restoreScroll(); }
@@ -3244,14 +3248,7 @@ refreshAll();
   play().catch(bail);
 })();
 LOAD_ON = true;
-/* halaman dimuat ulang saat back/reload (mis. aplikasi terpasang membuang halaman di memori) -> kembali ke posisi scroll terakhir */
-try{
-  const nav = performance.getEntriesByType("navigation")[0], t = nav && nav.type;
-  if((t === "back_forward" || t === "reload") && !$("homeView").hidden){
-    const y = SCR[scrKey()] || 0;
-    if(y > 0){ const go = () => window.scrollTo({top: y, left: 0, behavior: "instant"}); go(); setTimeout(go, 150); setTimeout(go, 500); window.addEventListener("load", go, {once:true}); }
-  }
-}catch(_){}
+/* Reload/back-forward scroll restoration is initialized by navigation-scroll.js. */
 
 
 /* ---------- testimoni pembeli (hanya pembeli dengan pesanan selesai; tampil setelah disetujui admin) ---------- */
