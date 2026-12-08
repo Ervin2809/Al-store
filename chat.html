@@ -1557,8 +1557,8 @@ function paintSub(){
   if(!cur||cur.kind==="pub"||!me||me.id==="guest") return none();
   if(TYP){ s.className="ty"; s.innerHTML=(cur.kind==="dm"?"":esc(TYP)+" ")+"mengetik"+DOTS; return; }
   if(cur.kind==="dm"){
-    /* admin toko selalu tampil Online (balasan dijaga asisten AI 24 jam); member lain pakai presence */
-    const adm=PROF[cur.peer]&&PROF[cur.peer].role==="admin";
+    /* admin toko dan akun AI toko selalu tampil Online; member lain pakai presence */
+    const adm=PROF[cur.peer]&&(PROF[cur.peer].role==="admin"||PROF[cur.peer].role==="ai_assistant");
     if(adm||pOK){ const on=adm||ONL.has(cur.peer); s.className=on?"on":"off"; s.textContent=on?"Online":"Offline"; return; }
   }
   none();
