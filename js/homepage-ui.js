@@ -21,6 +21,29 @@ window.ALSTORE_HOME_UI = {
   renderGrid({DB, S, DRIP, $, gridRank, gridCard}) {
     const q = S.q.trim().toLowerCase();
     const list = DB.products.filter(p => (S.cat==="ALL" || p.cat===S.cat) && p.name.toLowerCase().includes(q)).sort((a,b) => gridRank(a)-gridRank(b));
-    $("grid").innerHTML = list.length ? list.map(p => gridCard(p)).join("") : DRIP.pending ? `<p class="empty">Memuat produk…</p>` : DRIP.failed ? `<div class="empty" style="text-align:center"><p>Produk belum berhasil dimuat dari server.</p><button type="button" class="cta" data-drip-retry style="margin:10px auto 0">Coba muat ulang produk</button></div>` : `<p class="empty">${!q && S.cat !== "ALL" ? "Belum ada produk di kategori ini." : "Produk tidak ditemukan."}</p>`;
+    const grid = $("grid");
+    if (!list.length) {
+      grid.innerHTML = DRIP.pending ? `<p class="empty">Memuat produk…</p>` : DRIP.failed ? `<div class="empty" style="text-align:center"><p>Produk belum berhasil dimuat dari server.</p><button type="button" class="cta" data-drip-retry style="margin:10px auto 0">Coba muat ulang produk</button></div>` : `<p class="empty">${!q && S.cat !== "ALL" ? "Belum ada produk di kategori ini." : "Produk tidak ditemukan."}</p>`;
+      return;
+    }
+
+    // Simpan elemen <img> lama sebelum kartu diperbarui. Memindahkan node gambar
+    // mempertahankan gambar yang sudah selesai dimuat, jadi refresh tidak membuatnya blank.
+    const oldCards = new Map();
+    grid.querySelectorAll(".pc").forEach(card => {
+      const trigger = card.querySelector(".go[data-id]");
+      const image = card.querySelector(".tile img");
+      if (trigger && image) oldCards.set(trigger.dataset.id, image);
+    });
+
+    const template = document.createElement("template");
+    template.innerHTML = list.map(p => gridCard(p)).join("");
+    template.content.querySelectorAll(".pc").forEach(card => {
+      const trigger = card.querySelector(".go[data-id]");
+      const freshImage = card.querySelector(".tile img");
+      const oldImage = trigger && oldCards.get(trigger.dataset.id);
+      if (freshImage && oldImage) freshImage.replaceWith(oldImage);
+    });
+    grid.replaceChildren(template.content);
   }
 };
