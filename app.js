@@ -158,28 +158,6 @@ function flash(msg){
   clearTimeout(flashT); flashT = setTimeout(() => el.hidden = true, 3200);
 }
 
-/* ---------- tema terang / gelap ---------- */
-const THEME_KEY = "alstore_theme";
-const getTheme = () => { try{ const t = localStorage.getItem(THEME_KEY); return t === "light" || t === "dark" ? t : null; }catch(_){ return null; } };
-function setTheme(t, keep = true){
-  document.documentElement.setAttribute("data-theme", t);
-  if(keep){ try{ localStorage.setItem(THEME_KEY, t); }catch(_){} }
-  const m = document.querySelector('meta[name="theme-color"]'); if(m) m.content = t === "light" ? "#f6f2ff" : "#07040f";
-  const mt = $("mTheme"); if(mt && mt.querySelector("span")) mt.querySelector("span").textContent = t === "light" ? "Ganti ke tema gelap" : "Ganti ke tema terang";
-}
-function askTheme(){
-  const w = document.createElement("div");
-  w.className = "thm"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); w.setAttribute("aria-label", "Pilih tema");
-  w.innerHTML = `<div class="box"><h3>Pilih tampilan</h3><p>Pilih warna yang nyaman untuk matamu. Bisa diganti kapan saja lewat menu.</p>
-    <div class="opts"><button type="button" data-t="light"><i></i>Terang</button><button type="button" data-t="dark"><i></i>Gelap</button></div></div>`;
-  w.addEventListener("click", e => { const b = e.target.closest("button[data-t]"); if(!b) return; setTheme(b.dataset.t); w.remove(); });
-  document.body.appendChild(w);
-  w.querySelector("button").focus();
-}
-{ const t = getTheme(); setTheme(t || "dark", false); }
-$("mTheme").addEventListener("click", e => { e.preventDefault(); setTheme((document.documentElement.getAttribute("data-theme") === "light") ? "dark" : "light"); });
-
-
 /* ---------- static bits ---------- */
 const waNum = v => { v = String(v || "").replace(/\D/g, ""); return v.startsWith("0") ? "62" + v.slice(1) : v; };
 function applyShop(){
