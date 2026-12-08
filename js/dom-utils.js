@@ -13,16 +13,22 @@ export function optimizeImages(root, excludedSelector = "#splash, .banner, .qrbo
 }
 
 export function observeImages(selectors) {
-  const roots = document.querySelectorAll(selectors);
-  roots.forEach(optimizeImages);
-  if (!("MutationObserver" in window)) return null;
+  const scan = (root) => {
+    if (!root || root.nodeType !== 1) return;
+    if (root.matches && root.matches(selectors)) optimizeImages(root);
+    root.querySelectorAll && root.querySelectorAll(selectors).forEach(optimizeImages);
+  };
+
+  document.querySelectorAll(selectors).forEach(optimizeImages);
+  if (!("MutationObserver" in window) || !document.body) return null;
+
+  /* Observe body, not only roots present at startup: storefront sections can be
+     mounted later by the legacy renderer after API data arrives. */
   const observer = new MutationObserver((records) => {
     records.forEach((record) => {
-      record.addedNodes.forEach((node) => {
-        if (node.nodeType === 1) optimizeImages(node);
-      });
+      record.addedNodes.forEach(scan);
     });
   });
-  roots.forEach((root) => observer.observe(root, { childList: true, subtree: true }));
+  observer.observe(document.body, { childList: true, subtree: true });
   return observer;
 }
