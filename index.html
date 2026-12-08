@@ -106,6 +106,20 @@ html[data-theme="light"] .pgbar i{background:linear-gradient(90deg,#777,#111);bo
 .thm button[data-t="light"] i{background:linear-gradient(#fff 0 35%,#e5e5e5 35%)}
 .thm button[data-t="dark"] i{background:linear-gradient(#1a1a1a 0 35%,#000 35%)}
 </style>
+<link rel="manifest" href="/manifest.webmanifest?v=1">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ALSTORE">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "ALSTORE",
+  "alternateName": "AlSTORE",
+  "url": "https://al-store.biz.id/",
+  "description": "Toko digital otomatis 24 jam."
+}
+</script>
 </head>
 <body>
 <script>
@@ -494,6 +508,48 @@ html[data-theme="light"] .pgbar i{background:linear-gradient(90deg,#777,#111);bo
   /* tombol back HP / swipe / panah back browser juga berbunyi (kalau belum ada bunyi dari tombol di layar) */
   window.addEventListener("popstate",function(){ if(Date.now()-last>600) play("mundur"); });
 })();
+</script>
+<script>
+/* Progressive image loading for product lists; payment QR and hero images are untouched. */
+(function(){
+  var roots = "#grid, #rail, #testiRail, .gx, .gal";
+  function optimize(root){
+    if(!root || !root.querySelectorAll) return;
+    var nodes = [];
+    if(root.matches && root.matches("img")) nodes.push(root);
+    nodes = nodes.concat(Array.prototype.slice.call(root.querySelectorAll("img")));
+    nodes.forEach(function(img){
+      if(img.loading !== "eager" && !img.closest("#splash, .banner, .qrbox, .rsbox")){
+        img.loading = "lazy";
+        img.decoding = "async";
+      }
+    });
+  }
+  function start(){
+    document.querySelectorAll(roots).forEach(optimize);
+    var observer = new MutationObserver(function(records){
+      records.forEach(function(record){
+        record.addedNodes.forEach(function(node){
+          if(node.nodeType === 1) optimize(node);
+        });
+      });
+    });
+    document.querySelectorAll(roots).forEach(function(root){
+      observer.observe(root,{childList:true,subtree:true});
+    });
+  }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded",start,{once:true});
+  else start();
+})();
+</script>
+<script>
+/* Cache gambar lokal saja. Semua transaksi dan data akun tetap network-only. */
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", function(){
+    navigator.serviceWorker.register("/sw.js?v=1", {scope:"/"})
+      .catch(function(error){ console.warn("ALSTORE offline cache unavailable:", error); });
+  }, {once:true});
+}
 </script>
 </body>
 </html>
