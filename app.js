@@ -200,13 +200,14 @@ document.addEventListener("click", e => {
 
 /* ---------- tiles / cards ---------- */
 function tile(p){
+  const api = window.ALSTORE_PRODUCT_PRESENTATION;
+  if(api) return api.tile(p, {esc, dripOff});
   const inner = p.img
     ? `<img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy">`
     : `<div class="box" style="color:#fff;background:linear-gradient(160deg,hsl(${p.hue} 70% 18%),#05020c);border:2px solid hsl(${p.hue} 90% 58%);box-shadow:0 0 18px hsl(${p.hue} 90% 50% / .45)">${esc(p.short)}</div>`;
   const off = dripOff(p);
   return `<div class="tile${off ? " off" : ""}">${inner}${off ? `<span class="mnt">${off === "maintenance" ? "MAINTENANCE" : "STOK HABIS"}</span>` : ""}</div>`;
 }
-/* produk Drip yang semua paketnya tidak bisa dibeli: "maintenance" atau "empty" ("" = ada yang bisa dibeli) */
 function dripOff(p){
   if(!p.drip || !p.packages.length || p.packages.some(k => k[3] === "ready")) return "";
   return p.packages.some(k => k[3] === "maintenance") ? "maintenance" : "empty";
@@ -216,6 +217,8 @@ const ALL_ORDER = ["FF PROXY", "NON ROOT", "IOS PANEL", "ROOT PANEL", "PC PANEL"
 function gridRank(p){ const i = ALL_ORDER.indexOf(p.cat), cat = i < 0 ? ALL_ORDER.length : i; return (dripOff(p) ? 100 : 0) + cat; }
 const minPrice = p => Math.min(...p.packages.map(x => x[1]));
 function card(p, rank){
+  const api = window.ALSTORE_PRODUCT_PRESENTATION;
+  if(api) return api.card(p, rank, {esc, tile, dripOff, minPrice, productPriceText});
   return `<article class="card">${rank ? `<span class="rank">#${rank}</span>` : ""}${tile(p)}
     <div class="name">${esc(p.name)}</div>
     <div><small>Mulai dari</small><div class="price">${productPriceText(minPrice(p),p)}</div></div>
@@ -223,6 +226,8 @@ function card(p, rank){
     <button class="go" data-id="${esc(p.id)}">${dripOff(p) ? "Detail" : "Beli"}</button></article>`;
 }
 function gridCard(p){
+  const api = window.ALSTORE_PRODUCT_PRESENTATION;
+  if(api) return api.gridCard(p, {esc, tile, dripOff, minPrice, cp, IC});
   const star = '<svg viewBox="0 0 24 24" width="14" height="14" fill="#facc15" aria-hidden="true"><path d="M12 2l3 6.9 7.5.7-5.7 5 1.7 7.4L12 18.1 5.5 22l1.7-7.4-5.7-5 7.5-.7z"/></svg>';
   const pill = p.rating > 0 ? `<span class="pill2">${star}${p.rating.toFixed(1)}${p.reviews ? " (" + p.reviews.toLocaleString("id-ID") + ") ulasan" : ""}</span>` : (p.sold ? `<span class="pill2">${p.sold.toLocaleString("id-ID")} terjual</span>` : "");
   return `<article class="pc"><div class="go" data-id="${esc(p.id)}">${tile(p)}</div>
