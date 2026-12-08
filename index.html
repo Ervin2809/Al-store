@@ -293,21 +293,45 @@ html[data-theme="light"] .pgbar i{background:linear-gradient(90deg,#777,#111);bo
 (function(){
   var nav=document.getElementById("homeBottomNav");
   if(!nav) return;
+  function setActive(key){
+    nav.querySelectorAll("[data-bottom-nav]").forEach(function(x){
+      var active=x.getAttribute("data-bottom-nav")===key;
+      x.classList.toggle("active",active);
+      if(active) x.setAttribute("aria-current","page"); else x.removeAttribute("aria-current");
+    });
+  }
+  function syncActive(){
+    var home=document.getElementById("homeView");
+    var page=document.getElementById("pageView");
+    var product=document.getElementById("productView");
+    if(product && !product.hidden){ nav.hidden=true; return; }
+    nav.hidden=false;
+    if(page && !page.hidden && window.PG && PG.name){
+      var map={deposit:"fund",keys:"keys",account:"account"};
+      setActive(map[PG.name]||"home");
+    }else setActive("home");
+  }
   nav.addEventListener("click",function(e){
     var b=e.target.closest("[data-bottom-nav]");
     if(!b || b.tagName==="A") return;
     var key=b.getAttribute("data-bottom-nav");
-    nav.querySelectorAll("[data-bottom-nav]").forEach(function(x){
-      var active=x===b;
-      x.classList.toggle("active",active);
-      if(active) x.setAttribute("aria-current","page"); else x.removeAttribute("aria-current");
-    });
-    if(key==="home") showHome();
-    else if(key==="fund") showPage("deposit");
-    else if(key==="keys") showPage("keys","a");
-    else if(key==="account") showPage("account");
+    if(key==="home"){ setActive("home"); showHome(); }
+    else if(key==="fund"){ setActive("fund"); showPage("deposit"); }
+    else if(key==="keys"){ setActive("keys"); showPage("keys","a"); }
+    else if(key==="account"){
+      if(!window.USER){ setActive("home"); openLogin(); return; }
+      setActive("account"); showPage("account");
+    }
     nav.hidden=false;
   });
+  var page=document.getElementById("pageView");
+  var home=document.getElementById("homeView");
+  [page,home].forEach(function(el){
+    if(el) new MutationObserver(syncActive).observe(el,{attributes:true,attributeFilter:["hidden"]});
+  });
+  window.addEventListener("popstate",function(){ setTimeout(syncActive,0); });
+  window.addEventListener("pageshow",function(){ setTimeout(syncActive,0); });
+  setTimeout(syncActive,0);
   /* Jangan menutupi tombol checkout pada halaman detail produk. */
   ["pageLang","pageCur","pageMenu"].forEach(function(id,i){
     var el=document.getElementById(id); if(!el) return;
