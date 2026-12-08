@@ -1828,6 +1828,22 @@ async function accountProfileSave(){
     if(btn){btn.disabled=false;btn.textContent="Simpan Perubahan";}
   }
 }
+async function accountRefreshBalance(button){
+  if(!button||button.dataset.loading==="1")return;
+  button.dataset.loading="1";button.disabled=true;button.classList.add("is-refreshing");
+  button.setAttribute("aria-busy","true");
+  try{
+    if(isAdmin()) await dripBalLoad(true);
+    else await ppLoadMine();
+    if(PG.name==="account") renderAccountPage($("pgBody"),false);
+    flash("Saldo berhasil diperbarui.");
+  }catch(e){
+    flash("Gagal memperbarui saldo. Coba lagi.");
+  }finally{
+    const current=$("pgBody").querySelector('[data-act="account-refresh"]');
+    if(current){current.disabled=false;current.dataset.loading="0";current.classList.remove("is-refreshing");current.removeAttribute("aria-busy");}
+  }
+}
 function renderAccountPage(body,loadProfile=true){
   $("pgTitle").textContent="Account";
   const nm=(USER&&USER.name)||S.guest||"Member",email=(USER&&USER.email)||"Akun lokal";
@@ -1837,7 +1853,7 @@ function renderAccountPage(body,loadProfile=true){
   const avatar=avatarUrl?'<img src="'+esc(avatarUrl)+'" alt="Foto profil">':'<span>'+esc(nm.slice(0,1).toUpperCase())+'</span>';
   const username=(USER&&USER.username)||ACCOUNT_PROFILE.username||nm;
   body.innerHTML=`<section class="al-account-hero"><div class="al-avatar">${avatar}</div><div><h2>Hello, ${esc(nm)}</h2><p>${esc(email)}</p><small>${isAdmin()?"Administrator":PPX.isReseller?"Reseller Member":"AL-STORE Member"}</small></div></section>
-    <section class="al-balance-card"><small>AVAILABLE BALANCE</small><strong>${saldoTxt(getSaldo())}</strong><button type="button" data-act="account-refresh">↻</button></section>
+    <section class="al-balance-card"><small>AVAILABLE BALANCE</small><strong>${saldoTxt(getSaldo())}</strong><button type="button" class="account-refresh-btn" data-act="account-refresh" aria-label="Refresh saldo" title="Refresh saldo"><span class="account-refresh-icon" aria-hidden="true">↻</span></button></section>
     <div class="al-stats"><div><strong>${orders.length}</strong><span>TOTAL ORDERS</span></div><div><strong>${cp(spent)}</strong><span>TOTAL SPENT</span></div></div>
     <section class="al-level-card"><small>YOUR LEVEL</small><h2>${spent>=1000000?"Gold":spent>=250000?"Silver":"Starter"}</h2><p>Total spent ${cp(spent)}</p><div class="al-level-track"><i style="width:${Math.min(100,spent/1000000*100)}%"></i></div></section>
     <section class="al-panel"><h2 class="al-panel-title">Edit Profile</h2>
@@ -2763,7 +2779,7 @@ $("pgBody").addEventListener("click", e => {
   else if(a === "gopen"){ PG.oid = b.dataset.id; if(PG.name !== "guide"){ showPage("guide", "a", b.dataset.id); } else { PG.plat = ""; renderPage(); window.scrollTo(0, 0); pushUrl(null, "panduan", pgExtra()); } }
   else if(a === "gback") $("pgBack").onclick();
   else if(a === "plat"){ PG.plat = b.dataset.v; renderPage(); }
-  else if(a === "account-refresh"){ dripBalLoad(true); renderPage(); }
+  else if(a === "account-refresh"){ accountRefreshBalance(b); }
   else if(a === "account-save"){ accountProfileSave(); }
   else if(a === "account-logout"){ runLoad(() => { USER = null; DBAL.idr = null; DBAL.usd = null; try{ localStorage.removeItem("alstore_user"); }catch(_){} try{ cloudSignOut(); }catch(_){} S.guest = ""; fillBuyer(); closeAll(); syncPay(); flash("Kamu sudah keluar."); showHome(); }); }
   else if(a === "ksort"){ PG.sort = b.dataset.v; renderPage(); }
