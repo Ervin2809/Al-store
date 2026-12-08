@@ -1031,7 +1031,7 @@ async function ppLoadMine(){
     else{
       const [p, o] = await Promise.all([
         s.sb.from("profiles").select("saldo,is_reseller").eq("id", s.session.user.id).maybeSingle(),
-        s.sb.from("ppob_orders").select("id,product_name,brand,target,zone,price,status,serial_number,error,created_at").order("created_at", {ascending: false}).limit(30)
+        s.sb.from("ppob_orders").select("id,product_name,brand,target,zone,price,status,serial_number,error,created_at").eq("user_id", s.session.user.id).order("created_at", {ascending: false}).limit(30)
       ]);
       PPX.saldo = p.data ? +p.data.saldo : 0; PPX.isReseller = !!p.data?.is_reseller; PPX.orders = o.data || [];
       ppWatch(s);
@@ -1225,7 +1225,7 @@ function depHistHTML(){
 }
 async function depLoad(){
   const s = await ppSession(); if(!s){ DEP.list = []; const h0 = $("depHist"); if(h0) h0.innerHTML = depHistHTML(); return; }
-  try{ const r = await s.sb.from("deposits").select("id,amount,status,created_at,method,usd_amount").order("created_at", {ascending: false}).limit(20); DEP.list = r.data || []; }catch(_){ DEP.list = DEP.list || []; }
+  try{ const r = await s.sb.from("deposits").select("id,amount,status,created_at,method,usd_amount").eq("user_id", s.session.user.id).order("created_at", {ascending: false}).limit(20); DEP.list = r.data || []; }catch(_){ DEP.list = DEP.list || []; }
   const h = $("depHist"); if(h) h.innerHTML = depHistHTML();
 }
 function depQrCard(){
