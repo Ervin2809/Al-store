@@ -8,7 +8,10 @@
 <script>try{var __t=localStorage.getItem("alstore_theme");if(__t==="light"||__t==="dark")document.documentElement.setAttribute("data-theme",__t)}catch(e){}</script>
 <link rel="preconnect" href="https://dripervin.al-store.biz.id" crossorigin>
 <title>AlSTORE — Digital Store Otomatis 24 Jam</title>
-<meta name="description" content="Toko digital otomatis 24 jam. Pilih produk, pesan lewat WhatsApp, pesanan diproses cepat.">
+<meta name="description" content="ALSTORE — toko digital otomatis 24 jam. Temukan produk digital, pilih metode pembayaran, dan pantau pesanan dengan mudah.">
+<link rel="canonical" href="https://al-store.biz.id/">
+<meta property="og:url" content="https://al-store.biz.id/">
+<meta name="twitter:card" content="summary">
 <meta property="og:title" content="AlSTORE — Digital Store Otomatis 24 Jam">
 <meta property="og:description" content="Toko digital otomatis 24 jam. Pesan lewat WhatsApp, proses cepat.">
 <meta property="og:type" content="website">
@@ -546,7 +549,7 @@ html[data-theme="light"] .pgbar i{background:linear-gradient(90deg,#777,#111);bo
 /* Cache gambar lokal saja. Semua transaksi dan data akun tetap network-only. */
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   window.addEventListener("load", function(){
-    navigator.serviceWorker.register("/sw.js?v=1", {scope:"/"})
+    navigator.serviceWorker.register("/sw.js?v=2", {scope:"/"})
       .catch(function(error){ console.warn("ALSTORE offline cache unavailable:", error); });
   }, {once:true});
 }
