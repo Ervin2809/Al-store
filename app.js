@@ -498,15 +498,9 @@ async function doLogin(){
   }
 }
 function openAdmin(){ showPage("admin"); }
-function renderAdminPage(body){
+async function renderAdminPage(body){
   $("pgTitle").textContent = "Panel Admin";
-  const orders = lsGet("alstore_orders", []), deps = lsGet("alstore_deps", []);
-  const pending = orders.filter(o => o.status === "pending").length;
-  const sum = orders.reduce((a, o) => a + (+o.total || 0), 0);
-  const stat = (l, v) => `<div class="pgcard" style="margin:0;text-align:center"><small class="mut">${l}</small><div style="font-weight:800;font-size:18px">${v}</div></div>`;
-  body.innerHTML = `<p class="mut" style="margin:0 0 12px">${esc(USER.email)} · data dari perangkat ini</p>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">${stat("Produk", DB.products.length)}${stat("Pesanan", orders.length)}${stat("Menunggu", pending)}${stat("Total order", rp(sum))}</div>
-    <button type="button" class="cta" data-gonav="admindrip" style="margin-top:0">Produk Drip &amp; Harga</button>
+  const menu = `<button type="button" class="cta" data-gonav="admindrip" style="margin-top:0">Produk Drip &amp; Harga</button>
     <button type="button" class="cta" data-gonav="adminresellerprice" style="margin-top:10px">Harga Produk Reseller</button>
     <button type="button" class="cta" data-gonav="adminreseller" style="margin-top:10px">Produk Reseller (Modal &amp; Harga)</button>
     <button type="button" class="cta" data-gonav="adminpromo" style="margin-top:10px">Kelola Kode Promo</button>
@@ -517,10 +511,34 @@ function renderAdminPage(body){
     <button type="button" class="cta" data-gonav="adminplat" style="margin-top:10px">Label Platform Produk</button>
     <button type="button" class="cta" data-gonav="adminppc" style="margin-top:10px">Produk PPOB (Tambah Manual)</button>
     <button type="button" class="cta" data-gonav="adminsaldo" style="margin-top:10px">Saldo &amp; Order PPOB</button>
-    <button type="button" class="cta" data-gonav="admintesti" style="margin-top:10px">Ulasan Pembeli</button>
-    <div class="pgcard" style="margin-top:14px"><h4 class="ph">Pesanan terbaru</h4>${orders.length ? orders.slice(0, 20).map(o => `<div class="hist"><b>${esc(o.name)}</b> · ${esc(o.pkg)} x${+o.qty}<br><small>${esc(o.id)} · ${rp(o.total)} · ${esc(o.status)}</small></div>`).join("") : `<p class="mut">Belum ada pesanan.</p>`}</div>
-    <div class="pgcard"><h4 class="ph">Deposit terbaru</h4>${deps.length ? deps.slice(0, 20).map(d => `<div class="hist"><b>${cp(d.amount)}</b><br><small>${esc(fmtDate(d.ts))}</small></div>`).join("") : `<p class="mut">Belum ada deposit.</p>`}</div>
+    <button type="button" class="cta" data-gonav="admintesti" style="margin-top:10px">Ulasan Pembeli</button>`;
+  body.innerHTML = `<p class="mut" style="margin:0 0 12px">${esc(USER.email)} · mengambil histori dari Supabase</p>
+    <div id="adminHistory"><p class="empty">Memuat histori semua akun…</p></div>${menu}
     <a class="cta" style="text-decoration:none" href="${CHAT_URL}">Buka Chat Admin</a>`;
+  try{
+    const s = await ppSession();
+    if(!s) throw new Error("Sesi admin tidak tersedia. Masuk ulang lalu coba lagi.");
+    const [or, pr] = await Promise.all([
+      s.sb.from("store_orders").select("id,user_id,buyer,product_name,package_label,qty,total,method,status,created_at,paid_at").order("created_at",{ascending:false}).limit(100),
+      s.sb.from("payments").select("id,user_id,purpose,method,amount,usd_amount,status,created_at,paid_at,tx_signature,crypto_tx_hint").order("created_at",{ascending:false}).limit(100)
+    ]);
+    if(or.error) throw or.error;
+    if(pr.error) throw pr.error;
+    const orders = Array.isArray(or.data) ? or.data : [];
+    const deps = (Array.isArray(pr.data) ? pr.data : []).filter(x => x.purpose === "deposit");
+    const pending = orders.filter(o => o.status === "pending").length + deps.filter(d => d.status === "pending").length;
+    const sum = orders.reduce((a,o)=>a+(Number(o.total)||0),0);
+    const stat = (l,v)=>`<div class="pgcard" style="margin:0;text-align:center"><small class="mut">${l}</small><div style="font-weight:800;font-size:18px">${v}</div></div>`;
+    const orderHtml = orders.slice(0,20).map(o=>`<div class="hist"><b>${esc(o.product_name||"Pesanan")}</b> · ${esc(o.package_label||"")} x${Number(o.qty)||1}<br><small>${esc(o.id)} · ${rp(o.total)} · ${esc(o.method||"-")} · ${esc(o.status||"-")}<br>Akun: ${esc(o.buyer||String(o.user_id||"").slice(0,8))} · ${esc(new Date(o.created_at).toLocaleString("id-ID"))}</small></div>`).join("");
+    const depHtml = deps.slice(0,20).map(d=>`<div class="hist"><b>${cp(d.amount)}</b> · ${esc(String(d.method||"").toUpperCase())}<br><small>${esc(d.id)} · ${esc(d.status||"-")} · Akun: ${esc(String(d.user_id||"").slice(0,8))}<br>${esc(new Date(d.created_at).toLocaleString("id-ID"))}${d.tx_signature||d.crypto_tx_hint ? " · TXID: "+esc(d.tx_signature||d.crypto_tx_hint) : ""}</small></div>`).join("");
+    const target = body.querySelector("#adminHistory");
+    if(target) target.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">${stat("Produk",DB.products.length)}${stat("Pesanan",orders.length)}${stat("Menunggu",pending)}${stat("Total order",rp(sum))}</div>
+      <div class="pgcard"><h4 class="ph">Pesanan terbaru · Supabase</h4>${orderHtml||'<p class="mut">Belum ada pesanan.</p>'}</div>
+      <div class="pgcard"><h4 class="ph">Deposit terbaru · Supabase</h4>${depHtml||'<p class="mut">Belum ada deposit.</p>'}</div>`;
+  }catch(e){
+    const target=body.querySelector("#adminHistory");
+    if(target) target.innerHTML=`<div class="pgcard"><p class="err">Histori Supabase gagal dimuat: ${esc(e&&e.message||"Coba lagi.")}</p><button type="button" class="ghost out" onclick="renderPage()">Coba lagi</button></div>`;
+  }
 }
 function openDrawer(){ renderDrawer(); dripBalLoad(); ovPush(); $("ov").hidden = false; $("drawer").hidden = false; $("closeD").focus(); }
 function infoModal(t, txt){ openModal(`<div class="hd"><h5>${esc(t)}</h5><button class="x" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="info">${esc(txt)}</div>`); }
