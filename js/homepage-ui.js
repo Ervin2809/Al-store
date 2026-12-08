@@ -1,0 +1,26 @@
+/* Homepage UI rendering: banner, category chips and product search results.
+   Product data, filtering state, navigation and product actions remain in app.js. */
+window.ALSTORE_HOME_UI = {
+  renderBanner({DB, $, esc, safeHref, cssUrl, waLink, goSlide}) {
+    const bs = DB.banners;
+    document.querySelector(".banner").hidden = !bs.length;
+    $("slides").innerHTML = bs.map(b => {
+      if(b.pic) return `<div class="slide pic"><img src="${esc(b.pic)}" alt="${esc(b.title)}" draggable="false"></div>`;
+      const href = safeHref(b.href);
+      const bg = b.img ? ` style="background-image:linear-gradient(90deg,rgba(5,2,12,.82),rgba(5,2,12,.3)),${cssUrl(b.img)};background-size:cover;background-position:center"` : "";
+      return `<div class="slide ${esc(b.cls)}"${bg}><h2>${esc(b.title)}</h2>${b.text ? `<p>${esc(b.text)}</p>` : ""}${(b.logos || []).length ? `<div class="lg">${b.logos.map(u => `<span><img src="${esc(u)}" alt="" loading="lazy"></span>`).join("")}</div>` : ""}${b.cta ? `<a href="${href === "WA" ? waLink() : esc(href)}" ${/^#/.test(href) ? "" : 'target="_blank" rel="noopener"'}>${esc(b.cta)}</a>` : ""}</div>`;
+    }).join("");
+    $("dots").innerHTML = bs.length > 1 ? bs.map((_,i) => `<button aria-label="Slide ${i+1}" data-i="${i}"></button>`).join("") : "";
+    goSlide(0);
+  },
+  renderPills({S, cats, $, esc}) {
+    if(S.cat !== "ALL" && !cats().includes(S.cat)) S.cat = "ALL";
+    $("pills").innerHTML = ["ALL", ...cats()].map(c =>
+      `<button class="pill" data-c="${esc(c)}" aria-pressed="${S.cat===c}">${esc(c)}</button>`).join("");
+  },
+  renderGrid({DB, S, DRIP, $, gridRank, gridCard}) {
+    const q = S.q.trim().toLowerCase();
+    const list = DB.products.filter(p => (S.cat==="ALL" || p.cat===S.cat) && p.name.toLowerCase().includes(q)).sort((a,b) => gridRank(a)-gridRank(b));
+    $("grid").innerHTML = list.length ? list.map(p => gridCard(p)).join("") : `<p class="empty">${DRIP.pending ? "Memuat produk…" : DRIP.failed ? "Gagal memuat produk. Muat ulang halaman." : !q && S.cat !== "ALL" ? "Belum ada produk di kategori ini." : "Produk tidak ditemukan."}</p>`;
+  }
+};
