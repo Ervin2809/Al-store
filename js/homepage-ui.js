@@ -42,7 +42,23 @@ window.ALSTORE_HOME_UI = {
       const trigger = card.querySelector(".go[data-id]");
       const freshImage = card.querySelector(".tile img");
       const oldImage = trigger && oldCards.get(trigger.dataset.id);
-      if (freshImage && oldImage) freshImage.replaceWith(oldImage);
+      if (!freshImage) return;
+
+      // Produk katalog harus mulai dimuat serentak; jangan biarkan observer
+      // mengubahnya menjadi lazy-load setelah kartu dipasang.
+      freshImage.loading = "eager";
+      freshImage.fetchPriority = "high";
+      freshImage.decoding = "async";
+
+      // Pertahankan node lama hanya jika URL-nya benar-benar sama. Sebelumnya
+      // gambar lama selalu dipindahkan walau URL produk sudah berubah, sehingga
+      // kartu bisa menampilkan foto salah / terlihat seperti foto tidak stabil.
+      if (oldImage && oldImage.getAttribute("src") === freshImage.getAttribute("src")) {
+        oldImage.loading = "eager";
+        oldImage.fetchPriority = "high";
+        oldImage.decoding = "async";
+        freshImage.replaceWith(oldImage);
+      }
     });
     grid.replaceChildren(template.content);
   }
