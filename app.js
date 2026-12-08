@@ -416,17 +416,29 @@ function jwtPayload(t){
   const b = String(t).split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
   return JSON.parse(decodeURIComponent(atob(b).split("").map(c => "%" + c.charCodeAt(0).toString(16).padStart(2, "0")).join("")));
 }
-function onGoogle(resp){
+async function onGoogle(resp){
+  const err = $("lgErr");
+  const previousUser = USER;
   try{
     const d = jwtPayload(resp.credential);
     if(!d.email || d.email_verified === false) throw new Error("email");
     USER = {name: d.name || d.email.split("@")[0], email: String(d.email).toLowerCase(), pic: d.picture || "", via: "google"};
+    const connected = await cloudSignIn(resp.credential);
+    if(!connected){
+      USER = previousUser;
+      if(err) err.textContent = "Google berhasil diverifikasi, tetapi sesi akun belum tersambung. Coba login Google sekali lagi.";
+      return;
+    }
     runLoad(() => {
-    lsSet("alstore_user", USER); S.guest = USER.name; fillBuyer(); try{ cloudSignIn(resp.credential).then(syncAccountCurrency); }catch(_){}
-    closeAll(); syncPay(); dripBalLoad(true); flash("Login berhasil. Halo, " + USER.name + "!");
-    if(PENDING_SLUG){ const h = PENDING_SLUG; PENDING_SLUG = ""; openBySlug(h); } else openDrawer();
+      lsSet("alstore_user", USER); S.guest = USER.name; fillBuyer();
+      syncAccountCurrency(); closeAll(); syncPay(); dripBalLoad(true);
+      flash("Login berhasil. Halo, " + USER.name + "!");
+      if(PENDING_SLUG){ const h = PENDING_SLUG; PENDING_SLUG = ""; openBySlug(h); } else openDrawer();
     });
-  }catch(_){ const e = $("lgErr"); if(e) e.textContent = "Login Google gagal. Coba lagi."; }
+  }catch(e){
+    USER = previousUser;
+    if(err) err.textContent = e && e.message === "email" ? "Akun Google belum terverifikasi." : "Login Google gagal. Coba lagi.";
+  }
 }
 async function googleLogin(){
   const err = $("lgErr"), btn = $("lgGoogle");
@@ -896,8 +908,16 @@ const PP_DEMO = [
 /* ---------- PPOB server: saldo, order otomatis, riwayat ---------- */
 async function ppSession(){
   const sb = await cloudClient(); if(!sb) return null;
-  const r = await sb.auth.getSession();
-  return r && r.data && r.data.session ? {sb, session: r.data.session} : null;
+  let r = await sb.auth.getSession();
+  let session = r && r.data && r.data.session ? r.data.session : null;
+  // Coba pulihkan sesi sekali jika token belum tersedia; jangan mengandalkan profil lokal saja.
+  if(!session){
+    try{
+      const refreshed = await sb.auth.refreshSession();
+      session = refreshed && refreshed.data && refreshed.data.session ? refreshed.data.session : null;
+    }catch(_){}
+  }
+  return session ? {sb, session} : null;
 }
 async function syncAccountCurrency(){
   try{
