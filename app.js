@@ -1409,19 +1409,24 @@ function renderPage(){
     if(["bnb","eth","pol","btc"].includes(DEP.method) && !(window.CRY_ON && window.CRY_ON[DEP.method.toUpperCase()])) DEP.method = CUR !== "IDR" ? "solana" : "qris";
     const solM = DEP.method === "solana", cryM = ["bnb","eth","pol","btc"].includes(DEP.method), qrM = !solM && !cryM;
     const cryBtn = (m, ic, t) => window.CRY_ON && window.CRY_ON[m.toUpperCase()] ? `<button type="button" data-act="depm" data-m="${m}" aria-pressed="${DEP.method === m}">${ic}<span>${t}</span></button>` : "";
-    body.innerHTML = `<div class="pgcard row2"><div><small>${dripSaldoOn() ? "Saldo Drip" : "Saldo kamu"}</small><div class="big" id="depSaldo">${saldoTxt(getSaldo())}</div></div><span class="wic">${IC.wallet}</span></div>
-      <div class="pgcard"><small class="mut">Pilih metode isi saldo</small>
-        <div class="seg2" role="group" style="margin-top:8px"><button type="button" data-act="depm" data-m="qris" aria-pressed="${qrM}"><img src="assets/image-6e3ce645.png" alt="QRIS" height="20" style="height:20px;width:auto"><span>Rupiah</span></button><button type="button" data-act="depm" data-m="solana" aria-pressed="${solM}"><img src="assets/solana-logo.png" alt="Solana" width="24" height="24" style="width:24px;height:24px;border-radius:50%"><span>Solana · USD</span></button>${cryBtn("bnb", CRY_IC.BNB, "BNB · USD")}${cryBtn("eth", CRY_IC.ETH, "ETH · USD")}${cryBtn("pol", CRY_IC.POL, "POL · USD")}${cryBtn("btc", CRY_IC.BTC, "BTC · USD")}</div></div>
-      ${solM ? `<div id="solDep"></div>` : cryM ? `<div id="cryDep"></div>` : `<div class="pgcard"><label class="lb" for="depIn">Nominal deposit (Rupiah)</label>
+    body.innerHTML = `<div class="al-page-tabs" role="group">
+        <button type="button" data-act="tab" data-t="a" aria-pressed="${PG.tab !== "b"}"><span>＋</span> Add Money</button>
+        <button type="button" data-act="tab" data-t="b" aria-pressed="${PG.tab === "b"}"><span>◷</span> Deposit History <i>${(DEP.list || []).length}</i></button>
+      </div>
+      ${PG.tab === "b" ? `<section class="al-panel"><h2 class="al-panel-title">${IC.hist} Deposit History</h2><div id="depHist">${depHistHTML()}</div></section>` : `
+      <div class="al-wallet-banner"><span class="al-wallet-icon">${IC.wallet}</span><div><b>Instant Wallet Top-Up</b><small>Saldo masuk otomatis setelah pembayaran terverifikasi</small></div><span class="al-verified">✓ AUTO VERIFIED</span></div>
+      <div class="al-balance-card"><small>${dripSaldoOn() ? "SALDO DRIP" : "AVAILABLE BALANCE"}</small><strong id="depSaldo">${saldoTxt(getSaldo())}</strong></div>
+      <section class="al-panel"><h2 class="al-panel-title">Enter Deposit Amount</h2><p class="mut">Pilih nominal isi saldo akun kamu</p>
+        <div class="al-methods" role="group"><button type="button" data-act="depm" data-m="qris" aria-pressed="${qrM}"><img src="assets/image-6e3ce645.png" alt="QRIS"><span>QRIS / Rupiah</span></button><button type="button" data-act="depm" data-m="solana" aria-pressed="${solM}"><img src="assets/solana-logo.png" alt="Solana"><span>Solana · USD</span></button>${cryBtn("bnb", CRY_IC.BNB, "BNB · USD")}${cryBtn("eth", CRY_IC.ETH, "ETH · USD")}${cryBtn("pol", CRY_IC.POL, "POL · USD")}${cryBtn("btc", CRY_IC.BTC, "BTC · USD")}</div>
+        ${solM ? `<div id="solDep"></div>` : cryM ? `<div id="cryDep"></div>` : `<label class="lb" for="depIn">Nominal deposit (Rupiah)</label>
         <input class="in" id="depIn" inputmode="numeric" autocomplete="off" placeholder="Rp 0" value="${PG.dep ? rp(PG.dep) : ""}">
-        <div class="qgrid">${DEPOSIT.quick.map(v => `<button type="button" data-act="quick" data-v="${v}">${v.toLocaleString("id-ID")}</button>`).join("")}</div>
+        <div class="qgrid">${DEPOSIT.quick.map(v => `<button type="button" data-act="quick" data-v="${v}">${rp(v)}</button>`).join("")}</div>
         ${DEPOSIT.bonusText ? `<div class="bonus">${IC.gift}<span>${esc(DEPOSIT.bonusText)}</span></div>` : ""}
         <p class="mut">Minimal ${rp(DEPOSIT.min)} • Maksimal ${rp(DEPOSIT.max)}</p>
         <div class="err" id="depErr" role="alert"></div>
         <button type="button" class="cta" data-act="deposit">${IC.wallet}Bayar pakai QRIS</button>
-        <p class="mut" style="margin-top:10px">Scan QRIS, saldo bertambah otomatis setelah pembayaran terdeteksi.</p></div>
-      ${DEP.cur ? depQrCard() : ""}`}
-      <div class="pgcard"><h4 class="ph">${IC.hist}Riwayat deposit</h4><div id="depHist">${depHistHTML()}</div></div>`;
+        <p class="mut" style="margin-top:10px">Scan QRIS, saldo bertambah otomatis setelah pembayaran terdeteksi.</p>
+        ${DEP.cur ? depQrCard() : ""}`}</section>`}`;
     if(cryM){ if(window.cryDepRender) window.cryDepRender(DEP.method.toUpperCase()); else { const cd = $("cryDep"); if(cd) cd.innerHTML = `<div class="pgcard"><p class="empty" style="text-align:center">Memuat…</p></div>`; } }   /* UI BNB/BTC ada di crypto.js */
     else if(solM){ if(window.solDepRender) window.solDepRender(); else { const sd = $("solDep"); if(sd) sd.innerHTML = `<div class="pgcard"><p class="empty" style="text-align:center">Memuat…</p></div>`; } }   /* UI Solana ada di solana.js */
     else if(DEP.cur) depStartPoll();
@@ -1472,6 +1477,8 @@ function renderPage(){
     renderLBE();
   } else if(n === "guide"){
     renderGuidePage(body);
+  } else if(n === "account"){
+    renderAccountPage(body);
   } else if(n === "keys"){
     renderKeysPage(body);
   } else if(n === "ppob"){
@@ -1785,13 +1792,39 @@ function purchasedProducts(){
   doneOrders().forEach(o => { const p = prodOfOrder(o); if(p && !seen[p.id]){ seen[p.id] = 1; out.push(p); } });
   return out;
 }
+function renderAccountPage(body){
+  $("pgTitle").textContent = "Account";
+  const nm = (USER && USER.name) || S.guest || "Member";
+  const email = (USER && USER.email) || "Akun lokal";
+  const orders = lsGet("alstore_orders", []);
+  const completed = orders.filter(o => o.status === "done");
+  const spent = completed.reduce((sum,o)=>sum+(Number(o.total)||0),0);
+  const avatar = USER && USER.pic ? `<img src="${esc(USER.pic)}" alt="Foto profil">` : `<span>${esc(nm.slice(0,1).toUpperCase())}</span>`;
+  body.innerHTML = `<section class="al-account-hero"><div class="al-avatar">${avatar}</div><div><h2>Hello, ${esc(nm)}</h2><p>${esc(email)}</p><small>${isAdmin() ? "Administrator" : PPX.isReseller ? "Reseller Member" : "AL-STORE Member"}</small></div></section>
+    <section class="al-balance-card"><small>AVAILABLE BALANCE</small><strong>${saldoTxt(getSaldo())}</strong><button type="button" data-act="account-refresh">↻</button></section>
+    <div class="al-stats"><div><strong>${orders.length}</strong><span>TOTAL ORDERS</span></div><div><strong>${cp(spent)}</strong><span>TOTAL SPENT</span></div></div>
+    <section class="al-level-card"><small>YOUR LEVEL</small><h2>${spent >= 1000000 ? "Gold" : spent >= 250000 ? "Silver" : "Starter"}</h2><p>Total spent ${cp(spent)}</p><div class="al-level-track"><i style="width:${Math.min(100,spent/1000000*100)}%"></i></div></section>
+    <section class="al-panel"><h2 class="al-panel-title">Account Settings</h2>
+      <div class="al-account-row"><span>👤</span><div><b>Nama akun</b><small>${esc(nm)}</small></div></div>
+      <div class="al-account-row"><span>✉</span><div><b>Email</b><small>${esc(email)}</small></div></div>
+      <button type="button" class="al-logout" data-act="account-logout">Logout</button>
+    </section>`;
+}
 function renderKeysPage(body){
-  $("pgTitle").textContent = "Riwayat Key";
+  $("pgTitle").textContent = "My Key";
   const sort = PG.sort || "new";
-  body.innerHTML = `<div class="pgcard"><div class="inrow" style="margin:0;align-items:center">${IC.xsearch}<input class="in" id="kq" placeholder="Cari produk, paket, atau key" autocomplete="off" value="${esc(PG.q || "")}"></div>
-    <div class="platseg" style="margin-top:10px"><button type="button" data-act="ksort" data-v="new" aria-pressed="${sort === "new"}">Terbaru</button><button type="button" data-act="ksort" data-v="old" aria-pressed="${sort === "old"}">Terlama</button></div></div>
-    <div id="kList"></div><p class="mut" id="kCount" style="text-align:center;margin-top:14px"></p>`;
-  fillKeys();
+  const allOrders = lsGet("alstore_orders", []).slice().sort((a,b)=>(b.ts||0)-(a.ts||0));
+  body.innerHTML = `<div class="al-page-tabs" role="group">
+      <button type="button" data-act="tab" data-t="a" aria-pressed="${PG.tab !== "b"}"><span>▦</span> My Key</button>
+      <button type="button" data-act="tab" data-t="b" aria-pressed="${PG.tab === "b"}"><span>▣</span> My Orders <i>${allOrders.length}</i></button>
+    </div>
+    ${PG.tab === "b" ? `<section class="al-panel"><h2 class="al-panel-title">My Orders</h2><div>${allOrders.length ? allOrders.map(orderCard).join("") : `<div class="al-empty"><span>▢</span><b>No orders found</b><small>Pesanan yang berhasil dibuat akan muncul di sini.</small></div>`}</div></section>` : `
+    <section class="al-panel"><h2 class="al-panel-title">${IC.hist} My Key</h2>
+      <div class="inrow" style="margin:0 0 12px;align-items:center">${IC.xsearch}<input class="in" id="kq" placeholder="Cari produk, paket, atau key" autocomplete="off" value="${esc(PG.q || "")}"></div>
+      <div class="platseg"><button type="button" data-act="ksort" data-v="new" aria-pressed="${sort === "new"}">Terbaru</button><button type="button" data-act="ksort" data-v="old" aria-pressed="${sort === "old"}">Terlama</button></div>
+      <div id="kList"></div><p class="mut" id="kCount" style="text-align:center;margin-top:14px"></p>
+    </section>`}`;
+  if(PG.tab !== "b") fillKeys();
 }
 function fillKeys(){
   const box = $("kList"); if(!box) return;
@@ -2680,6 +2713,8 @@ $("pgBody").addEventListener("click", e => {
   else if(a === "gopen"){ PG.oid = b.dataset.id; if(PG.name !== "guide"){ showPage("guide", "a", b.dataset.id); } else { PG.plat = ""; renderPage(); window.scrollTo(0, 0); pushUrl(null, "panduan", pgExtra()); } }
   else if(a === "gback") $("pgBack").onclick();
   else if(a === "plat"){ PG.plat = b.dataset.v; renderPage(); }
+  else if(a === "account-refresh"){ dripBalLoad(true); renderPage(); }
+  else if(a === "account-logout"){ runLoad(() => { USER = null; DBAL.idr = null; DBAL.usd = null; try{ localStorage.removeItem("alstore_user"); }catch(_){} try{ cloudSignOut(); }catch(_){} S.guest = ""; fillBuyer(); closeAll(); syncPay(); flash("Kamu sudah keluar."); showHome(); }); }
   else if(a === "ksort"){ PG.sort = b.dataset.v; renderPage(); }
   else if(a === "gdone"){ const d = lsGet("alstore_gdone", {}); d[b.dataset.k] = !d[b.dataset.k]; lsSet("alstore_gdone", d); renderPage(); }
   else if(a === "dlf"){ const u = b.dataset.u; if(/^https?:\/\//i.test(u)) window.open(u, "_blank", "noopener"); else flash("Link unduhan belum diisi admin."); }
