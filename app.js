@@ -3632,45 +3632,10 @@ document.addEventListener("DOMContentLoaded",applyUiLanguage);
 applyUiLanguage();
 
 
-/* Reliable language and currency picker for the storefront header. */
-(function(){
-  function bindPicker(){
-    const oldLang=document.getElementById("langBtn");
-    const oldCur=document.getElementById("curBtn");
-    if(!oldLang || !oldCur) return;
-    const lang=oldLang.cloneNode(true), cur=oldCur.cloneNode(true);
-    oldLang.replaceWith(lang); oldCur.replaceWith(cur);
-
-    function showPicker(){
-      const rows=Object.entries(LOCALES).map(([code,item]) =>
-        '<button type="button" data-pick-lang="'+code+'" '+(LANG===code?'aria-current="true"':'')+
-        ' style="display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;border:0;border-bottom:1px solid var(--line);background:'+(LANG===code?'var(--surface-2)':'transparent')+';color:var(--text);text-align:left;font:inherit;cursor:pointer">'+
-        '<span style="font-size:24px">'+item.flag+'</span><span style="flex:1;font-weight:700">'+item.name+'</span>'+
-        '<b style="font-size:13px">'+item.currency+'</b>'+(LANG===code?'<span aria-label="Dipilih">✓</span>':'')+'</button>'
-      ).join("");
-      try{
-        openModal('<div class="hd"><h5>🌐 Bahasa &amp; Mata Uang</h5><button class="x" type="button" data-close aria-label="Tutup">×</button></div><div>'+rows+'</div>');
-        const modal=document.getElementById("modal");
-        modal.querySelectorAll("[data-pick-lang]").forEach(button=>{
-          button.addEventListener("click",()=>setLang(button.getAttribute("data-pick-lang")));
-        });
-      }catch(err){
-        console.error("Gagal membuka pemilih bahasa:",err);
-        const modal=document.getElementById("modal"), overlay=document.getElementById("ov");
-        if(modal && overlay){
-          modal.innerHTML='<div style="padding:16px"><h3>Bahasa &amp; Mata Uang</h3>'+rows+'</div>';
-          overlay.hidden=false; modal.hidden=false;
-          modal.querySelectorAll("[data-pick-lang]").forEach(button=>button.addEventListener("click",()=>setLang(button.getAttribute("data-pick-lang"))));
-        }
-      }
-    }
-    lang.textContent=(LOCALES[LANG]||LOCALES.id).flag;
-    cur.textContent=(LOCALES[LANG]||LOCALES.id).currency;
-    lang.title="Pilih bahasa dan mata uang";
-    cur.title="Pilih mata uang";
-    lang.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();showPicker();});
-    cur.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();showPicker();});
-  }
-  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",bindPicker,{once:true});
-  else bindPicker();
-})();
+/* Public bridge for the isolated language/currency picker module. */
+window.ALSTORE_LOCALE_PICKER = {
+  getLang: () => LANG,
+  getLocales: () => LOCALES,
+  setLang: (code) => setLang(code),
+  openModal: (html) => openModal(html)
+};
