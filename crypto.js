@@ -108,8 +108,9 @@
       var st = inf.seen ? "Transaksi terlihat di jaringan ✓ Menunggu 1 konfirmasi blok (biasanya 10–30 menit). Halaman ini boleh ditutup."
         : inf.confirming ? "Transaksi terkirim ✓ Menunggu konfirmasi jaringan…"
         : coin === "BTC" ? "Menunggu pembayaran… (terdeteksi otomatis)" : (tx ? "Memeriksa transaksi…" : "Menunggu pembayaran…");
+      var showQr = coin === "ETH" || coin === "BTC";
       var h = '<div class="pgcard" style="text-align:center"><small>Bayar pakai ' + NAME[coin] + ' · 0% biaya toko</small>' +
-        '<div class="qrbox" id="' + pre + 'Qr" style="min-height:236px;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:12px;padding:8px;margin:8px auto;width:fit-content"><p class="mut" style="color:#333">Memuat QR…</p></div>' +
+        (showQr ? '<div class="qrbox" id="' + pre + 'Qr" style="min-height:236px;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:12px;padding:8px;margin:8px auto;width:fit-content"><p class="mut" style="color:#333">Memuat QR…</p></div>' : '<div id="' + pre + 'Qr" style="display:none"></div>') +
         '<div class="big" style="margin-top:6px">' + esc(amt) + ' ' + coin + '</div>' +
         '<p class="mut" style="margin-top:2px">' + sub + ' · kurs terkunci</p>' +
         (inf.seen ? "" : '<p class="mut" style="margin-top:4px">Bayar sebelum <b id="' + pre + 'Cd">--:--</b></p>') +
@@ -123,9 +124,13 @@
         h += '<a class="cta" href="' + esc(q.uri) + '" style="display:block;text-decoration:none;margin-top:10px">Buka di dompet Bitcoin</a>' +
           '<p class="mut" style="margin-top:8px;font-size:12px">Di Phantom: <b>Kirim</b> → <b>Bitcoin</b> → tempel alamat dan jumlah di bawah. Atau scan QR dari dompet lain.</p>';
       }
+      if(coin === "BNB" || coin === "POL"){
+        h += '<div style="margin-top:12px;text-align:left">' + copyRow("Alamat wallet tujuan (" + esc(q.network) + ")", q.address) +
+          '<p class="mut" style="font-size:12px">Kirim hanya ' + coin + ' melalui jaringan ' + esc(q.network) + ' ke alamat ini.</p></div>';
+      }
       h += '<details style="margin-top:12px;text-align:left"' + (coin === "BTC" ? " open" : "") + '><summary style="cursor:pointer;text-align:center;font-weight:600">' +
         (coin === "BTC" ? "Alamat & jumlah" : "Pakai exchange / dompet lain? Transfer manual") + '</summary><div style="margin-top:8px">' +
-        copyRow("Alamat tujuan (jaringan " + esc(q.network) + ")", q.address) +
+        ((coin === "BNB" || coin === "POL") ? "" : copyRow("Alamat tujuan (jaringan " + esc(q.network) + ")", q.address)) +
         copyRow("Jumlah " + coin + " yang harus DITERIMA", amt, amt + " " + coin) +
         '<p class="mut" style="margin-top:10px;font-size:12px;line-height:1.5">• Pilih jaringan <b>' + esc(q.network) + '</b>' + (coin === "BNB" ? ' (BEP20), bukan Ethereum/opBNB' : "") + '.<br>' +
         '• Kirim <b>PERSIS</b> jumlah di atas, jangan dibulatkan. Jumlah ini unik dan dipakai untuk mendeteksi pembayaranmu.<br>' +
