@@ -1,42 +1,22 @@
-/* ALSTORE progressive enhancement module.
- * Dipisah dari app.js; tidak mengubah alur produk, akun, atau pembayaran.
+/* ALSTORE performance entry module.
+ * Image optimization is isolated from product/payment business logic.
  */
-/* Progressive image loading for product lists; payment QR and hero images are untouched. */
-(function(){
-  var roots = "#grid, #rail, #testiRail, .gx, .gal";
-  function optimize(root){
-    if(!root || !root.querySelectorAll) return;
-    var nodes = [];
-    if(root.matches && root.matches("img")) nodes.push(root);
-    nodes = nodes.concat(Array.prototype.slice.call(root.querySelectorAll("img")));
-    nodes.forEach(function(img){
-      if(img.loading !== "eager" && !img.closest("#splash, .banner, .qrbox, .rsbox")){
-        img.loading = "lazy";
-        img.decoding = "async";
-      }
-    });
-  }
-  function start(){
-    document.querySelectorAll(roots).forEach(optimize);
-    var observer = new MutationObserver(function(records){
-      records.forEach(function(record){
-        record.addedNodes.forEach(function(node){
-          if(node.nodeType === 1) optimize(node);
-        });
-      });
-    });
-    document.querySelectorAll(roots).forEach(function(root){
-      observer.observe(root,{childList:true,subtree:true});
-    });
-  }
-  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded",start,{once:true});
-  else start();
-})();
+import { observeImages } from "./dom-utils.js";
 
-/* Cache gambar lokal saja. Semua transaksi dan data akun tetap network-only. */
+function startImageOptimization() {
+  observeImages("#grid, #rail, #testiRail, .gx, .gal");
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", startImageOptimization, { once: true });
+} else {
+  startImageOptimization();
+}
+
+/* Register the existing service worker; do not cache account or payment data. */
 if ("serviceWorker" in navigator && location.protocol === "https:") {
-  window.addEventListener("load", function(){
-    navigator.serviceWorker.register("/sw.js?v=2", {scope:"/"})
-      .catch(function(error){ console.warn("ALSTORE offline cache unavailable:", error); });
-  }, {once:true});
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js?v=2", { scope: "/" })
+      .catch((error) => console.warn("ALSTORE offline cache unavailable:", error));
+  }, { once: true });
 }
