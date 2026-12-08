@@ -2,7 +2,7 @@
  * Hanya cache gambar/aset visual lokal. HTML, JavaScript, API, autentikasi,
  * checkout, pembayaran, dan data pengguna selalu melewati jaringan.
  */
-const CACHE_NAME = "alstore-static-v1";
+const CACHE_NAME = "alstore-static-v2";
 const STATIC_ASSET = /\.(?:avif|gif|jpe?g|png|svg|webp|woff2?)$/i;
 
 self.addEventListener("install", (event) => {
