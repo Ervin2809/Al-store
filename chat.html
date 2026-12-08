@@ -477,7 +477,7 @@ let MUTED=null, READ={};
 const LAST={}, UNREAD={};
 function prefs(){ if(MUTED) return; MUTED=new Set(LS.get("alstore_mute_"+me.id,[])); READ=LS.get("alstore_read_"+me.id,{}); }
 function markRead(rid){ const l=LAST[rid]; READ[rid]=l?l.created_at:new Date().toISOString(); UNREAD[rid]=0; LS.set("alstore_read_"+me.id,READ); }
-function touchLast(rid,m){ LAST[rid]={room_id:rid,user_id:m.user_id,body:m.body,kind:m.kind,once:m.once,created_at:m.created_at}; }
+function touchLast(rid,m){ LAST[rid]={room_id:rid,user_id:m.user_id,body:stripGuestProof(m.body),kind:m.kind,once:m.once,created_at:m.created_at}; }
 function toast(t){ const e=$("tt"); e.textContent=t; e.classList.add("on"); clearTimeout(toast.t); toast.t=setTimeout(()=>e.classList.remove("on"),1800); }
 
 async function loadRooms(){
@@ -520,9 +520,27 @@ async function loadLast(){
   rooms.forEach(x=>UNREAD[x.id]=0);
   (un||[]).forEach(m=>{ if(Date.parse(m.created_at)>Date.parse(READ[m.room_id])) UNREAD[m.room_id]++; });
 }
+function stripGuestProof(s){ return String(s||"").replace(/\s*\u2063tok:[0-9a-f-]{36}\u2063/gi,"").trim(); }
+function withGuestProof(body){
+  if(!GUEST) return body;
+  try{
+    const orders=JSON.parse(localStorage.getItem("alstore_orders")||"[]");
+    const id=(body.match(/\bALS-[A-Z0-9-]{3,}\b/i)||[])[0];
+    let order=id?orders.find(x=>String(x.id||"").toUpperCase()===id.toUpperCase()&&x.srv&&x.srv.token):null;
+    if(!order){
+      const active=localStorage.getItem("alstore_active");
+      order=orders.find(x=>x.id===active&&x.srv&&x.srv.token)||orders.find(x=>x.srv&&x.srv.token);
+    }
+    const token=order&&order.srv&&order.srv.token;
+    if(token&&/^[0-9a-f-]{36}$/i.test(token)) return body+"\n\u2063tok:"+token+"\u2063";
+  }catch(_){}
+  return body;
+}
 function pvText(m){
-  if(m.kind==="image") return m.once?"🔒 Foto 1× lihat":"📷 "+(m.body||"Foto");
-  return m.body||"";
+  const body=stripGuestProof(m&&m.body);
+  if(!m) return "";
+  if(m.kind==="image") return m.once?"🔒 Foto 1× lihat":"📷 "+(body||"Foto");
+  return body;
 }
 function listTime(iso){
   const d=new Date(iso), n=new Date(), y=new Date(n.getFullYear(),n.getMonth(),n.getDate()-1);
@@ -647,7 +665,8 @@ async function openRoom(id){
   if(V3&&cur&&cur.kind==="group"&&ADM[id]) sb.rpc("group_pending",{rid:id}).then(({data})=>{ if(data&&data.length&&cur&&cur.id===id) toast(data.length+" permintaan gabung menunggu · buka Info grup"); });
 }
 function bodyHTML(m){
-  if(m.kind==="system") return esc(m.body);
+  const displayBody=stripGuestProof(m.body);
+  if(m.kind==="system") return esc(displayBody);
   const mine=m.user_id===me.id;
   const nm=(!mine&&cur.kind==="group")?`<div class="n">${esc(names[m.user_id]||"?")}${roleBadge(PROF[m.user_id],true)}</div>`:"";
   let inner="";
@@ -657,8 +676,8 @@ function bodyHTML(m){
       else if(m.viewed_at||SEEN.has(m.media_id)) inner=`<div class="once gone">🔒 Foto sudah dilihat</div>`;
       else inner=`<button type="button" class="once" data-once="${m.media_id}">🔒 Foto 1× lihat<small>Ketuk untuk membuka</small></button>`;
     }else inner=`<div class="ph" data-ph="${m.media_id}"><span class="mut">Memuat foto…</span></div>`;
-    if(m.body) inner+=`<div class="cap">${linkify(m.body)}</div>`;
-  }else inner=linkify(m.body);
+    if(displayBody) inner+=`<div class="cap">${linkify(displayBody)}</div>`;
+  }else inner=linkify(displayBody);
   return nm+inner+`<div class="t">${hhmm(m.created_at)}${mine?tkSpan(m):""}</div>`;
 }
 function paint(d,m){
@@ -799,7 +818,8 @@ async function checkMember(){
 setInterval(checkMember,5000);
 const scrollEnd=()=>{$("msgs").scrollTop=$("msgs").scrollHeight};
 async function send(){
-  const body=$("ti").value.trim(); if(!body||!cur) return;
+  const typed=$("ti").value.trim(); if(!typed||!cur) return;
+  const body=withGuestProof(typed);
   if(!canSend()) return toast("Hanya admin grup yang bisa mengirim pesan");
   $("ti").value="";
   const {data,error}=await sb.from("messages").insert({room_id:cur.id,user_id:me.id,body}).select(COLS).single();
