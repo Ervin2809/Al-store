@@ -60,6 +60,19 @@ export async function usdRate(coin) {
   try { const n = Number((await jget("https://api.coingecko.com/api/v3/simple/price?ids=" + coin.cg + "&vs_currencies=usd"))?.[coin.cg]?.usd); if (sane(n)) return { rate: n, source: "coingecko" }; } catch (_) {}
   try { const n = Number((await jget("https://api.binance.com/api/v3/ticker/price?symbol=" + coin.binance)).price); if (sane(n)) return { rate: n, source: "binance" }; } catch (_) {}
   if (coin.coinbase) { try { const n = Number((await jget("https://api.coinbase.com/v2/prices/" + coin.coinbase + "/spot"))?.data?.amount); if (sane(n)) return { rate: n, source: "coinbase" }; } catch (_) {} }
+  // Fallback independen untuk BNB/POL ketika CoinGecko dan Binance gagal dari edge runtime.
+  const paprikaId = coin.code === "BNB" ? "bnb-binance-coin" : coin.code === "POL" ? "pol-polygon-ecosystem-token" : null;
+  if (paprikaId) {
+    try {
+      const n = Number((await jget("https://api.coinpaprika.com/v1/tickers/" + paprikaId + "?quotes=USD", 10000))?.quotes?.USD?.price);
+      if (sane(n)) return { rate: n, source: "coinpaprika" };
+    } catch (_) {}
+  }
+  try {
+    const symbol = coin.code === "POL" ? "POL" : coin.code;
+    const n = Number((await jget("https://min-api.cryptocompare.com/data/price?fsym=" + symbol + "&tsyms=USD", 10000))?.USD);
+    if (sane(n)) return { rate: n, source: "cryptocompare" };
+  } catch (_) {}
   throw new Error("RATE_UNAVAILABLE");
 }
 async function usdIdrRate() {
