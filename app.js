@@ -1855,7 +1855,7 @@ function renderAccountPage(body,loadProfile=true){
   const username=(USER&&USER.username)||ACCOUNT_PROFILE.username||nm;
   body.innerHTML=`<section class="al-account-hero"><div class="al-avatar">${avatar}</div><div><h2>Hello, ${esc(nm)}</h2><p>${esc(email)}</p><small>${isAdmin()?"Administrator":PPX.isReseller?"Reseller Member":"AL-STORE Member"}</small></div></section>
     <section class="al-balance-card"><small>AVAILABLE BALANCE</small><strong>${saldoTxt(getSaldo())}</strong><button type="button" class="account-refresh-btn" data-act="account-refresh" aria-label="Refresh saldo" title="Refresh saldo"><span class="account-refresh-icon" aria-hidden="true">↻</span></button></section>
-    <div class="al-stats"><div><strong>${orders.length}</strong><span>TOTAL ORDERS</span></div><div><strong>${cp(spent)}</strong><span>TOTAL SPENT</span></div></div>
+    <div class="al-stats"><div><strong>${completed.length}</strong><span>TOTAL ORDERS</span></div><div><strong>${cp(spent)}</strong><span>TOTAL SPENT</span></div></div>
     <section class="al-level-card"><small>YOUR LEVEL</small><h2>${spent>=1000000?"Gold":spent>=250000?"Silver":"Starter"}</h2><p>Total spent ${cp(spent)}</p><div class="al-level-track"><i style="width:${Math.min(100,spent/1000000*100)}%"></i></div></section>
     <section class="al-panel"><h2 class="al-panel-title">Edit Profile</h2>
       <label class="al-profile-photo" for="accountAvatar"><span class="al-avatar">${avatar}</span><span><b>Ganti foto profil</b><small>JPG, PNG, WEBP · Maks. 3 MB</small></span></label>
