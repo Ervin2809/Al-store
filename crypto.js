@@ -103,7 +103,7 @@
     var friendly = function(e){ return e && e.code === 4001 ? "Pembayaran dibatalkan di wallet." : (e && e.message) || "Gagal mengirim dari wallet."; };
 
     /* ---- kartu pembayaran (dipakai pesanan & isi saldo) ---- */
-    function payCardHTML(q, pre, sub, inf){
+    function payCardHTML(q, pre, sub, inf, manualDeposit){
       var coin = q.coin, amt = q.amount, tx = inf.tx || q.tx;
       var st = inf.seen ? "Transaksi terlihat di jaringan ✓ Menunggu 1 konfirmasi blok (biasanya 10–30 menit). Halaman ini boleh ditutup."
         : inf.confirming ? "Transaksi terkirim ✓ Menunggu konfirmasi jaringan…"
@@ -117,10 +117,10 @@
         '<p class="mut" id="' + pre + 'St">' + esc(st) + '</p>' +
         (inf.tx_error ? '<p class="err">' + esc(inf.tx_error) + '</p>' : "") +
         (tx ? '<p class="mut" style="font-size:12px;word-break:break-all">TX: <a href="' + EXPLORER[coin] + esc(tx) + '" target="_blank" rel="noopener">' + esc(tx.slice(0, 14) + "…" + tx.slice(-8)) + '</a></p>' : "");
-      if(coin !== "BTC"){
+      if(coin !== "BTC" && !manualDeposit){
         h += (tx && !inf.tx_error ? "" : '<button type="button" class="cta" data-cry="phantom" style="width:100%;margin-top:10px">Bayar dengan Phantom</button>' +
           '<p class="mut" style="margin-top:8px;font-size:12px">Phantom akan diminta pindah ke jaringan <b>' + esc(q.network) + '</b> lalu mengirim jumlah persis.</p>');
-      } else {
+      } else if(coin === "BTC"){
         h += '<a class="cta" href="' + esc(q.uri) + '" style="display:block;text-decoration:none;margin-top:10px">Buka di dompet Bitcoin</a>' +
           '<p class="mut" style="margin-top:8px;font-size:12px">Di Phantom: <b>Kirim</b> → <b>Bitcoin</b> → tempel alamat dan jumlah di bawah. Atau scan QR dari dompet lain.</p>';
       }
@@ -128,19 +128,29 @@
         h += '<div style="margin-top:12px;text-align:left">' + copyRow("Alamat wallet tujuan (" + esc(q.network) + ")", q.address) +
           '<p class="mut" style="font-size:12px">Kirim hanya ' + coin + ' melalui jaringan ' + esc(q.network) + ' ke alamat ini.</p></div>';
       }
-      h += '<details style="margin-top:12px;text-align:left"' + (coin === "BTC" ? " open" : "") + '><summary style="cursor:pointer;text-align:center;font-weight:600">' +
-        (coin === "BTC" ? "Alamat & jumlah" : "Pakai exchange / dompet lain? Transfer manual") + '</summary><div style="margin-top:8px">' +
-        ((coin === "BNB" || coin === "POL") ? "" : copyRow("Alamat tujuan (jaringan " + esc(q.network) + ")", q.address)) +
-        copyRow("Jumlah " + coin + " yang harus DITERIMA", amt, amt + " " + coin) +
-        '<p class="mut" style="margin-top:10px;font-size:12px;line-height:1.5">• Pilih jaringan <b>' + esc(q.network) + '</b>' + (coin === "BNB" ? ' (BEP20), bukan Ethereum/opBNB' : "") + '.<br>' +
-        '• Kirim <b>PERSIS</b> jumlah di atas, jangan dibulatkan. Jumlah ini unik dan dipakai untuk mendeteksi pembayaranmu.<br>' +
-        '• Dari exchange, tambahkan biaya penarikan agar jumlah yang <b>diterima</b> tepat sama.<br>' +
-        (coin === "BTC" ? '• Biaya jaringan (fee) dibayar pengirim. Pembayaran dianggap lunas setelah 1 konfirmasi.<br>' : '') +
-        '• Selesaikan sebelum waktu habis. Salah jumlah / terlambat: hubungi CS dengan bukti transfer.</p>' +
-        (coin !== "BTC" ? '<label class="lb" for="' + pre + 'Tx" style="margin-top:10px">Sudah transfer manual? Tempel TX hash</label>' +
-          '<input class="in" id="' + pre + 'Tx" autocomplete="off" spellcheck="false" placeholder="0x…">' +
-          '<button type="button" class="ghost out" data-cry="sendtx" style="margin-top:8px">Kirim TX hash</button>' : '') +
-        '</div></details></div>';
+      if(manualDeposit){
+        h += '<div style="margin-top:12px;text-align:left">' +
+          copyRow("Jumlah " + coin + " yang harus diterima", amt, amt + " " + coin) +
+          '<p class="mut" style="margin-top:10px;font-size:12px">Setelah transfer di jaringan yang benar, tempel TXID untuk konfirmasi. Sistem akan memeriksa alamat tujuan, nominal, dan status transaksi di blockchain.</p>' +
+          '<label class="lb" for="' + pre + 'Tx" style="margin-top:10px">Konfirmasi TXID setelah bayar</label>' +
+          '<input class="in" id="' + pre + 'Tx" autocomplete="off" spellcheck="false" placeholder="Tempel TXID 0x…">' +
+          '<button type="button" class="cta" data-cry="sendtx" style="margin-top:8px">Konfirmasi pembayaran</button></div>';
+      } else {
+        h += '<details style="margin-top:12px;text-align:left"' + (coin === "BTC" ? " open" : "") + '><summary style="cursor:pointer;text-align:center;font-weight:600">' +
+          (coin === "BTC" ? "Alamat & jumlah" : "Pakai exchange / dompet lain? Transfer manual") + '</summary><div style="margin-top:8px">' +
+          ((coin === "BNB" || coin === "POL") ? "" : copyRow("Alamat tujuan (jaringan " + esc(q.network) + ")", q.address)) +
+          copyRow("Jumlah " + coin + " yang harus DITERIMA", amt, amt + " " + coin) +
+          '<p class="mut" style="margin-top:10px;font-size:12px;line-height:1.5">• Pilih jaringan <b>' + esc(q.network) + '</b>' + (coin === "BNB" ? ' (BEP20), bukan Ethereum/opBNB' : "") + '.<br>' +
+          '• Kirim <b>PERSIS</b> jumlah di atas, jangan dibulatkan. Jumlah ini unik dan dipakai untuk mendeteksi pembayaranmu.<br>' +
+          '• Dari exchange, tambahkan biaya penarikan agar jumlah yang <b>diterima</b> tepat sama.<br>' +
+          (coin === "BTC" ? '• Biaya jaringan (fee) dibayar pengirim. Pembayaran dianggap lunas setelah 1 konfirmasi.<br>' : '') +
+          '• Selesaikan sebelum waktu habis. Salah jumlah / terlambat: hubungi CS dengan bukti transfer.</p>' +
+          (coin !== "BTC" ? '<label class="lb" for="' + pre + 'Tx" style="margin-top:10px">Sudah transfer manual? Tempel TX hash</label>' +
+            '<input class="in" id="' + pre + 'Tx" autocomplete="off" spellcheck="false" placeholder="0x…">' +
+            '<button type="button" class="ghost out" data-cry="sendtx" style="margin-top:8px">Kirim TX hash</button>' : '') +
+          '</div></details>';
+      }
+      h += '</div>';
       return h;
     }
 
@@ -288,7 +298,7 @@
       if(s.loading && !s.cur){ box.innerHTML = '<div class="pgcard"><p class="empty" style="text-align:center">Memuat…</p></div>'; return; }
       if(!s.cur){ box.innerHTML = dFormHTML(c); return; }
       var d = s.cur, inf = s.inf;
-      box.innerHTML = payCardHTML(d, "cdP", usdTxt(d.usd) + " · saldo bertambah " + cp(d.idr), inf) +
+      box.innerHTML = payCardHTML(d, "cdP", usdTxt(d.usd) + " · saldo bertambah " + cp(d.idr), inf, true) +
         '<button type="button" class="cta" data-cd="check" style="width:100%;margin-top:12px">Cek status pembayaran</button>' +
         (inf.seen || inf.confirming ? "" : '<button type="button" class="ghost out" data-cd="cancel" style="margin-top:8px">Batalkan setoran</button>');
       drawQr("cdPQr", d.uri);
