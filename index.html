@@ -328,19 +328,34 @@ html[data-theme="light"] .pgbar i{background:linear-gradient(90deg,#777,#111);bo
       setActive(map[PG.name]||"home");
     }else setActive("home");
   }
-  nav.addEventListener("click",function(e){
+  nav.addEventListener("click",async function(e){
     var b=e.target.closest("[data-bottom-nav]");
-    if(!b || b.tagName==="A") return;
+    if(!b) return;
+    e.preventDefault();
+    e.stopPropagation();
     var key=b.getAttribute("data-bottom-nav");
     if(key==="home"){ setActive("home"); showHome(); }
-    else if(key==="fund"){ setActive("fund"); showPage("deposit"); }
+    else if(key==="fund"){
+      var fundSession=null;
+      try{ fundSession=typeof ppSession==="function" ? await ppSession() : null; }catch(_){}
+      if(!fundSession){ setActive("home"); openLogin("login"); return; }
+      setActive("fund"); showPage("deposit");
+    }
     else if(key==="keys"){ setActive("keys"); showPage("keys","a"); }
     else if(key==="account"){
-      if(typeof USER === "undefined" || !USER){ setActive("home"); openLogin(); return; }
+      var accountSession=null;
+      try{ accountSession=typeof ppSession==="function" ? await ppSession() : null; }catch(_){}
+      if(!accountSession){
+        try{ localStorage.removeItem("alstore_user"); }catch(_){}
+        if(typeof USER!=="undefined") USER=null;
+        setActive("home");
+        openLogin("login");
+        return;
+      }
       setActive("account"); showPage("account");
     }
     nav.hidden=false;
-  });
+  },true);
   var page=document.getElementById("pageView");
   var home=document.getElementById("homeView");
   [page,home].forEach(function(el){
