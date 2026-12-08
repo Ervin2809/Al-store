@@ -1377,41 +1377,23 @@ async function ordSync(force){
   try{
     const s = await ppSession(); if(!s) return;
     const r = await s.sb.from("store_orders").select("id,product_id,product_name,package_label,qty,unit_price,total,method,status,keys,created_at,drip_sku,payment_id,paid_at").eq("user_id", s.session.user.id).order("created_at", {ascending: false}).limit(100);
-    if(r.error || !Array.isArray(r.data)) return;
-    const l = lsGet("alstore_orders", []), idx = {};
-    l.forEach(o => { idx[o.id] = o; if(o.srv && o.srv.id) idx[o.srv.id] = o; });
-    let changed = false;
-    const serverIds = new Set(r.data.map(v => v.id));
-    r.data.forEach(v => {
-      const st = v.status === "done" || v.status === "fail" ? v.status : "pending";
-      const keys = (Array.isArray(v.keys) ? v.keys : []).filter(k => typeof k === "string" && k);
-      const isDrip = !!v.drip_sku || String(v.product_id||"").startsWith("d-") || String(v.product_id||"").startsWith("al-reseller-");
-      const o = idx[v.id];
-      if(!o){
-        l.push({id:v.id,pid:v.product_id||"",name:v.product_name,pkg:v.package_label,qty:v.qty,total:v.total,method:v.method,ts:Date.parse(v.created_at)||Date.now(),status:st,keys,key:keys[0]||"",drip:isDrip,ext:true,remote:true});
-        changed = true;
-      } else {
-        if(o.remote || o.ext || o.srv || o.drip){
-          if(o.status !== st){o.status=st;changed=true;}
-          if(st==="done" && keys.length && keysOf(o).join("|")!==keys.join("|")){o.keys=keys;o.key=keys[0];changed=true;}
-        }
-        if(!o.remote){o.remote=true;changed=true;}
-        if(!o.drip && isDrip){o.drip=true;changed=true;}
-      }
+    if(r.error || !Array.isArray(r.data)) throw (r.error || new Error("Riwayat akun gagal dimuat."));
+    // Supabase adalah sumber utama. Jangan gabungkan localStorage lintas sesi/akun.
+    const l = r.data.map(v=>{
+      const keys=(Array.isArray(v.keys)?v.keys:[]).filter(k=>typeof k==="string"&&k);
+      const st=v.status==="done"||v.status==="fail"?v.status:"pending";
+      const isDrip=!!v.drip_sku||String(v.product_id||"").startsWith("d-")||String(v.product_id||"").startsWith("al-reseller-");
+      return {id:v.id,pid:v.product_id||"",name:v.product_name||"Pesanan",pkg:v.package_label||"",qty:Number(v.qty)||1,total:Number(v.total)||0,method:v.method||"",ts:Date.parse(v.created_at)||Date.now(),status:st,keys,key:keys[0]||"",drip:isDrip,ext:true,remote:true,buyer:"",phone:"",paid_at:v.paid_at||null};
     });
-    // Migrasikan pesanan pending lama dari localStorage perangkat ini ke akun, satu kali saat riwayat dibuka.
-    for(const old of l.slice(0,100)){
-      if(old.status==="pending" && !old.drip && !old.reseller && !serverIds.has(old.id)){
-        const ok = await ordPersist(old.id);
-        if(ok) serverIds.add(old.id);
-      }
+    lsSet("alstore_orders",l);
+    ORS.t=Date.now();
+    if(["orders","account","keys"].includes(PG.name)){
+      const a=document.activeElement;
+      if(!(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName))) renderPage();
+      else if(PG.name==="keys") fillKeys();
     }
-    if(changed){
-      l.sort((a,b)=>(b.ts||0)-(a.ts||0));
-      lsSet("alstore_orders",l.slice(0,100));
-      if(PG.name==="orders"){const a=document.activeElement;if(!(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)))renderPage();}
-    }
-  }catch(e){console.warn("Sinkron riwayat:",e&&e.message||e);} finally{ORS.t=Date.now();ORS.busy=false;}
+  }catch(e){console.warn("Sinkron riwayat akun:",e&&e.message||e);}
+  finally{ORS.busy=false;}
 }
 function renderPage(){
   const n = PG.name, body = $("pgBody");
@@ -1885,7 +1867,7 @@ function renderAccountPage(body,loadProfile=true){
       <div id="accountProfileMsg" class="mut" role="status" style="margin-top:8px"></div>
       <div class="al-account-row" style="margin-top:18px"><span>✉</span><div><b>Email</b><small>${esc(email)}</small></div></div>
       <button type="button" class="al-logout" data-act="account-logout">Logout</button></section>`;
-  if(loadProfile&&USER)accountProfileLoad().catch(e=>console.warn("Load account profile:",e));
+  if(loadProfile&&USER){accountProfileLoad().catch(e=>console.warn("Load account profile:",e));ordSync(true);}
 }
 function renderKeysPage(body){
   $("pgTitle").textContent = "My Key";
@@ -1902,6 +1884,7 @@ function renderKeysPage(body){
       <div id="kList"></div><p class="mut" id="kCount" style="text-align:center;margin-top:14px"></p>
     </section>`}`;
   if(PG.tab !== "b") fillKeys();
+  if(USER) ordSync(true);
 }
 function fillKeys(){
   const box = $("kList"); if(!box) return;
