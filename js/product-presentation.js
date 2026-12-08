@@ -2,7 +2,7 @@
 window.ALSTORE_PRODUCT_PRESENTATION = {
   tile(p, h) {
     const inner = p.img
-      ? `<img src="${h.esc(p.img)}" alt="${h.esc(p.name)}" loading="eager" fetchpriority="high" decoding="async">`
+      ? `<img src="${h.esc(p.img)}" alt="${h.esc(p.name)}" loading="lazy" decoding="async">`
       : `<div class="box" style="color:#fff;background:linear-gradient(160deg,hsl(${p.hue} 70% 18%),#05020c);border:2px solid hsl(${p.hue} 90% 58%);box-shadow:0 0 18px hsl(${p.hue} 90% 50% / .45)">${h.esc(p.short)}</div>`;
     const off = h.dripOff(p);
     return `<div class="tile${off ? " off" : ""}">${inner}${off ? `<span class="mnt">${off === "maintenance" ? "MAINTENANCE" : "STOK HABIS"}</span>` : ""}</div>`;
