@@ -1790,23 +1790,67 @@ function purchasedProducts(){
   doneOrders().forEach(o => { const p = prodOfOrder(o); if(p && !seen[p.id]){ seen[p.id] = 1; out.push(p); } });
   return out;
 }
-function renderAccountPage(body){
-  $("pgTitle").textContent = "Account";
-  const nm = (USER && USER.name) || S.guest || "Member";
-  const email = (USER && USER.email) || "Akun lokal";
-  const orders = lsGet("alstore_orders", []);
-  const completed = orders.filter(o => o.status === "done");
-  const spent = completed.reduce((sum,o)=>sum+(Number(o.total)||0),0);
-  const avatar = USER && USER.pic ? `<img src="${esc(USER.pic)}" alt="Foto profil">` : `<span>${esc(nm.slice(0,1).toUpperCase())}</span>`;
-  body.innerHTML = `<section class="al-account-hero"><div class="al-avatar">${avatar}</div><div><h2>Hello, ${esc(nm)}</h2><p>${esc(email)}</p><small>${isAdmin() ? "Administrator" : PPX.isReseller ? "Reseller Member" : "AL-STORE Member"}</small></div></section>
+let ACCOUNT_PROFILE = {username:"", avatar_url:""};
+let ACCOUNT_AVATAR_FILE = null;
+async function accountProfileLoad(){
+  const s=await ppSession(); if(!s) return;
+  const r=await s.sb.from("profiles").select("name,username,avatar_url").eq("id",s.session.user.id).maybeSingle();
+  if(r.error||!r.data) return;
+  ACCOUNT_PROFILE={username:r.data.username||"",avatar_url:r.data.avatar_url||""};
+  if(USER){USER.name=r.data.username||r.data.name||USER.name;USER.username=r.data.username||"";USER.pic=r.data.avatar_url||USER.pic||"";lsSet("alstore_user",USER);}
+  if(PG.name==="account") renderAccountPage($("pgBody"),false);
+}
+async function accountProfileSave(){
+  const msg=$("accountProfileMsg"),btn=$("pgBody").querySelector('[data-act="account-save"]');
+  const username=(($("accountUsername")||{}).value||"").trim();
+  if(!/^[a-zA-Z0-9._]{3,20}$/.test(username)){if(msg)msg.textContent="Username 3–20 karakter: huruf, angka, titik, dan underscore.";return;}
+  const s=await ppSession();if(!s){if(msg)msg.textContent="Silakan login terlebih dahulu.";return;}
+  if(btn){btn.disabled=true;btn.textContent="Menyimpan…";}
+  try{
+    let avatarUrl=ACCOUNT_PROFILE.avatar_url||(USER&&USER.pic)||"";
+    if(ACCOUNT_AVATAR_FILE){
+      const ext=ACCOUNT_AVATAR_FILE.type==="image/png"?"png":ACCOUNT_AVATAR_FILE.type==="image/webp"?"webp":"jpg";
+      const path=s.session.user.id+"/"+Date.now()+"."+ext;
+      const up=await s.sb.storage.from("avatars").upload(path,ACCOUNT_AVATAR_FILE,{contentType:ACCOUNT_AVATAR_FILE.type,cacheControl:"3600",upsert:false});
+      if(up.error)throw up.error;
+      avatarUrl=s.sb.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+    }
+    const upd=await s.sb.from("profiles").update({username:username,name:username,avatar_url:avatarUrl}).eq("id",s.session.user.id).select("id").maybeSingle();
+    if(upd.error)throw upd.error;if(!upd.data)throw new Error("Profil tidak dapat diperbarui. Coba login ulang.");
+    const auth=await s.sb.auth.updateUser({data:{username:username,full_name:username,avatar_url:avatarUrl}});
+    if(auth.error)throw auth.error;
+    ACCOUNT_PROFILE={username,avatar_url:avatarUrl};USER=Object.assign({},USER||{email:s.session.user.email},{name:username,username,pic:avatarUrl});
+    lsSet("alstore_user",USER);S.guest=username;fillBuyer();ACCOUNT_AVATAR_FILE=null;
+    if(msg)msg.textContent="Profil berhasil diperbarui.";renderAccountPage($("pgBody"),false);flash("Username dan foto profil berhasil disimpan.");
+  }catch(e){
+    console.warn("Simpan profil:",e);
+    if(msg)msg.textContent=(e&&(e.code==="23505"||/duplicate key|unique/i.test(e.message||""))?"Username sudah dipakai. Pilih yang lain.":(e.message||"Gagal menyimpan profil."));
+    if(btn){btn.disabled=false;btn.textContent="Simpan Perubahan";}
+  }
+}
+function renderAccountPage(body,loadProfile=true){
+  $("pgTitle").textContent="Account";
+  const nm=(USER&&USER.name)||S.guest||"Member",email=(USER&&USER.email)||"Akun lokal";
+  const orders=lsGet("alstore_orders",[]),completed=orders.filter(o=>o.status==="done");
+  const spent=completed.reduce((sum,o)=>sum+(Number(o.total)||0),0);
+  const avatarUrl=(USER&&USER.pic)||ACCOUNT_PROFILE.avatar_url||"";
+  const avatar=avatarUrl?'<img src="'+esc(avatarUrl)+'" alt="Foto profil">':'<span>'+esc(nm.slice(0,1).toUpperCase())+'</span>';
+  const username=(USER&&USER.username)||ACCOUNT_PROFILE.username||nm;
+  body.innerHTML=`<section class="al-account-hero"><div class="al-avatar">${avatar}</div><div><h2>Hello, ${esc(nm)}</h2><p>${esc(email)}</p><small>${isAdmin()?"Administrator":PPX.isReseller?"Reseller Member":"AL-STORE Member"}</small></div></section>
     <section class="al-balance-card"><small>AVAILABLE BALANCE</small><strong>${saldoTxt(getSaldo())}</strong><button type="button" data-act="account-refresh">↻</button></section>
     <div class="al-stats"><div><strong>${orders.length}</strong><span>TOTAL ORDERS</span></div><div><strong>${cp(spent)}</strong><span>TOTAL SPENT</span></div></div>
-    <section class="al-level-card"><small>YOUR LEVEL</small><h2>${spent >= 1000000 ? "Gold" : spent >= 250000 ? "Silver" : "Starter"}</h2><p>Total spent ${cp(spent)}</p><div class="al-level-track"><i style="width:${Math.min(100,spent/1000000*100)}%"></i></div></section>
-    <section class="al-panel"><h2 class="al-panel-title">Account Settings</h2>
-      <div class="al-account-row"><span>👤</span><div><b>Nama akun</b><small>${esc(nm)}</small></div></div>
-      <div class="al-account-row"><span>✉</span><div><b>Email</b><small>${esc(email)}</small></div></div>
-      <button type="button" class="al-logout" data-act="account-logout">Logout</button>
-    </section>`;
+    <section class="al-level-card"><small>YOUR LEVEL</small><h2>${spent>=1000000?"Gold":spent>=250000?"Silver":"Starter"}</h2><p>Total spent ${cp(spent)}</p><div class="al-level-track"><i style="width:${Math.min(100,spent/1000000*100)}%"></i></div></section>
+    <section class="al-panel"><h2 class="al-panel-title">Edit Profile</h2>
+      <label class="al-profile-photo" for="accountAvatar"><span class="al-avatar">${avatar}</span><span><b>Ganti foto profil</b><small>JPG, PNG, WEBP · Maks. 3 MB</small></span></label>
+      <input id="accountAvatar" type="file" accept="image/jpeg,image/png,image/webp" class="al-file-input">
+      <label class="al-profile-label" for="accountUsername">Username</label>
+      <input id="accountUsername" class="al-profile-input" maxlength="20" autocomplete="username" value="${esc(username)}" placeholder="contoh: ervin_store">
+      <small class="al-profile-hint">3–20 karakter, huruf, angka, titik, atau underscore.</small>
+      <button type="button" class="cta" data-act="account-save" style="width:100%;margin-top:14px">Simpan Perubahan</button>
+      <div id="accountProfileMsg" class="mut" role="status" style="margin-top:8px"></div>
+      <div class="al-account-row" style="margin-top:18px"><span>✉</span><div><b>Email</b><small>${esc(email)}</small></div></div>
+      <button type="button" class="al-logout" data-act="account-logout">Logout</button></section>`;
+  if(loadProfile&&USER)accountProfileLoad().catch(e=>console.warn("Load account profile:",e));
 }
 function renderKeysPage(body){
   $("pgTitle").textContent = "My Key";
@@ -1925,6 +1969,14 @@ $("pgBody").addEventListener("change", e => {
   if(e.target.id !== "gaProd" || !GA) return;
   const p = DB.products.find(x => x.id === e.target.value); if(!p) return;
   gaLoad(p.id, /ios/i.test(p.platform) && !/android/i.test(p.platform) ? "ios" : "android"); renderGA();
+});
+$("pgBody").addEventListener("change",e=>{
+  if(e.target.id==="accountAvatar"){
+    const f=e.target.files&&e.target.files[0];if(!f)return;
+    if(!/^image\/(jpeg|png|webp)$/.test(f.type)||f.size>3*1024*1024){flash("Foto harus JPG, PNG, atau WEBP maksimal 3 MB.");e.target.value="";ACCOUNT_AVATAR_FILE=null;return;}
+    ACCOUNT_AVATAR_FILE=f;const msg=$("accountProfileMsg");if(msg)msg.textContent="Foto dipilih. Tekan Simpan Perubahan.";
+    const preview=URL.createObjectURL(f),av=$("pgBody").querySelector(".al-profile-photo .al-avatar");if(av)av.innerHTML='<img src="'+preview+'" alt="Pratinjau foto">';
+  }
 });
 $("pgBody").addEventListener("click", e => {
   const t = e.target;
@@ -2712,6 +2764,7 @@ $("pgBody").addEventListener("click", e => {
   else if(a === "gback") $("pgBack").onclick();
   else if(a === "plat"){ PG.plat = b.dataset.v; renderPage(); }
   else if(a === "account-refresh"){ dripBalLoad(true); renderPage(); }
+  else if(a === "account-save"){ accountProfileSave(); }
   else if(a === "account-logout"){ runLoad(() => { USER = null; DBAL.idr = null; DBAL.usd = null; try{ localStorage.removeItem("alstore_user"); }catch(_){} try{ cloudSignOut(); }catch(_){} S.guest = ""; fillBuyer(); closeAll(); syncPay(); flash("Kamu sudah keluar."); showHome(); }); }
   else if(a === "ksort"){ PG.sort = b.dataset.v; renderPage(); }
   else if(a === "gdone"){ const d = lsGet("alstore_gdone", {}); d[b.dataset.k] = !d[b.dataset.k]; lsSet("alstore_gdone", d); renderPage(); }
