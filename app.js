@@ -961,8 +961,12 @@ function ppErr(e){ return e && (e.status === 401 || e.message === "LOGIN") ? "Or
 /* ---------- QRIS asli lewat Mutasiku (Edge Function Supabase "pay") ---------- */
 async function agpCall(body){
   const s = await ppSession();
-  const tok = s ? s.session.access_token : CONFIG.supabaseKey;
-  const r = await fetch("https://oktbpyuyveqegukfeydy.supabase.co/functions/v1/pay", {method: "POST", headers: {"Content-Type": "application/json", apikey: CONFIG.supabaseKey, Authorization: "Bearer " + tok}, body: JSON.stringify(body)});
+  if(!s){
+    const e = new Error("Sesi login habis. Keluar lalu masuk kembali dengan Google, kemudian coba lagi.");
+    e.status = 401;
+    throw e;
+  }
+  const r = await fetch("https://oktbpyuyveqegukfeydy.supabase.co/functions/v1/pay", {method: "POST", headers: {"Content-Type": "application/json", apikey: CONFIG.supabaseKey, Authorization: "Bearer " + s.session.access_token}, body: JSON.stringify(body)});
   let j = {}; try{ j = await r.json(); }catch(_){}
   if(!r.ok){ const e = new Error(j.error || "Gagal memproses. Coba lagi."); e.status = r.status; throw e; }
   return j;
