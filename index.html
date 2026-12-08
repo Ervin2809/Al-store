@@ -308,6 +308,13 @@ html[data-theme="light"] .pgbar i{background:linear-gradient(90deg,#777,#111);bo
     else if(key==="keys") showPage("keys","a");
     else if(key==="account") openDrawer();
   });
+  /* Jangan menutupi tombol checkout pada halaman detail produk. */
+  var product=document.getElementById("productView");
+  function syncVisibility(){ nav.hidden=!!(product && !product.hidden); }
+  if(product){
+    new MutationObserver(syncVisibility).observe(product,{attributes:true,attributeFilter:["hidden"]});
+    syncVisibility();
+  }
 })();
 </script>
 <script src="solana.js?v=6"></script>
