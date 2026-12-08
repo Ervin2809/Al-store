@@ -298,7 +298,7 @@
       if(s.loading && !s.cur){ box.innerHTML = '<div class="pgcard"><p class="empty" style="text-align:center">Memuat…</p></div>'; return; }
       if(!s.cur){ box.innerHTML = dFormHTML(c); return; }
       var d = s.cur, inf = s.inf;
-      box.innerHTML = payCardHTML(d, "cdP", usdTxt(d.usd) + " · saldo bertambah " + cp(d.idr), inf, true) +
+      box.innerHTML = payCardHTML(d, "cdP", usdTxt(d.usd) + " · saldo bertambah " + cp(d.idr), inf, c === "BNB" || c === "POL") +
         '<button type="button" class="cta" data-cd="check" style="width:100%;margin-top:12px">Cek status pembayaran</button>' +
         (inf.seen || inf.confirming ? "" : '<button type="button" class="ghost out" data-cd="cancel" style="margin-top:8px">Batalkan setoran</button>');
       drawQr("cdPQr", d.uri);
