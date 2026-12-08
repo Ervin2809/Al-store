@@ -2858,10 +2858,22 @@ function dripMap(p){
 const DRIP_CK = "alstore_catalog_v1";
 let dripRetry = 0;
 function dripApply(j){
-  const list = normDB({products: j.products.map(dripMap)}).products;
+  const previous = new Map((DB.products || []).map(p => [p.id, p]));
+  const list = normDB({products: j.products.map(raw => {
+    const mapped = dripMap(raw);
+    const old = previous.get(mapped.id);
+    // API boleh mengirim image kosong sementara proses sinkronisasi berjalan.
+    // Jangan timpa foto yang sudah tampil dengan string kosong.
+    if (!mapped.img && old && old.img) mapped.img = old.img;
+    return mapped;
+  })}).products;
   if(!list.length) throw new Error("kosong");
+  const before = JSON.stringify((DB.products || []).map(p => [p.id, p.img]));
+  const after = JSON.stringify(list.map(p => [p.id, p.img]));
   DB.products = list; DRIP.failed = false;
-  applyResellerProducts(); captureBase(); applyMarkup(); applyAdminCost(); applyResellerMarkup(); applyPlatOverride(); refreshAll();
+  applyResellerProducts(); captureBase(); applyMarkup(); applyAdminCost(); applyResellerMarkup(); applyPlatOverride();
+  // Jangan bangun ulang seluruh grid setiap polling 5,5 detik jika daftar foto tidak berubah.
+  if (before !== after || !document.getElementById("grid").children.length) refreshAll();
   if(PG.name==="rm") renderRM();
   if(isAdmin() && !(DCOST && DCOST.map)) dripCostLoad();
   return list;
