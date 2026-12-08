@@ -1133,6 +1133,7 @@ document.addEventListener("input", e => {
   else if(e.target.id === "ppZone") PG.ppzone = e.target.value;
 });
 const DEPOSIT = {min:1000, max:5000000, quick:[10000,20000,50000,100000,200000,500000], bonusText:""}; // bonusText: isi promo bonus jika ada
+const depositMinQris = () => PPX.isReseller ? 5000 : 1000;
 const LEADERBOARD = {top:[], last:[]}; // isi: [{name:"ab***", orders:12, total:"Rp 50.000"}] (urut peringkat 1 dst)
 /* riwayat pesanan dipisah per akun: login akun lain di HP yang sama tidak melihat riwayat akun ini. Tanpa login = riwayat tamu */
 const LS_PER_USER = ["alstore_orders", "alstore_active", "alstore_deps", "alstore_gdone"];
@@ -1243,7 +1244,7 @@ function depStartPoll(){
 async function depCreate(){
   const er = $("depErr"), v = PG.dep;
   if(!USER){ openLogin(); flash("Masuk dulu untuk isi saldo."); return; }
-  if(v < DEPOSIT.min || v > DEPOSIT.max){ er.textContent = "Nominal harus " + rp(DEPOSIT.min) + " – " + rp(DEPOSIT.max) + "."; return; }
+  if(v < depositMinQris() || v > DEPOSIT.max){ er.textContent = "Minimal top up QRIS " + rp(depositMinQris()) + " dan maksimal " + rp(DEPOSIT.max) + "."; return; }
   if(DEP.busy) return;
   er.textContent = ""; DEP.busy = true;
   const btn = document.querySelector('[data-act="deposit"]'); if(btn) btn.disabled = true;
@@ -1420,7 +1421,7 @@ function renderPage(){
         <input class="in" id="depIn" inputmode="numeric" autocomplete="off" placeholder="Rp 0" value="${PG.dep ? rp(PG.dep) : ""}">
         <div class="qgrid">${DEPOSIT.quick.map(v => `<button type="button" data-act="quick" data-v="${v}">${rp(v)}</button>`).join("")}</div>
         ${DEPOSIT.bonusText ? `<div class="bonus">${IC.gift}<span>${esc(DEPOSIT.bonusText)}</span></div>` : ""}
-        <p class="mut">Minimal ${rp(DEPOSIT.min)} • Maksimal ${rp(DEPOSIT.max)}</p>
+        <p class="mut">Minimal ${rp(depositMinQris())} • Maksimal ${rp(DEPOSIT.max)}</p>
         <div class="err" id="depErr" role="alert"></div>
         <button type="button" class="cta" data-act="deposit">${IC.wallet}Bayar pakai QRIS</button>
         <p class="mut" style="margin-top:10px">Scan QRIS, saldo bertambah otomatis setelah pembayaran terdeteksi.</p>
