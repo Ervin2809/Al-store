@@ -672,7 +672,7 @@ function openProduct(id){
   { const lk = guestLock(); if(lk){ showPage("order", "a", lk); flash("Selesaikan pesananmu dulu. Tekan Kembali ke Beranda kalau sudah selesai."); return; } }
   DRAWER_RET = false; S.pid = id; S.pkg = 0; S.qty = 1; S.tab = "buy"; S.promoCode = ""; S.promoDiscount = 0; S.promoBase = 0; $("err").textContent = "";
   const p = prod();
-  $("pcard").innerHTML = `${tile(p)}<div><h2>${esc(p.name)}</h2></div>`;
+  $("pcard").innerHTML = window.ALSTORE_PRODUCT_DETAIL_UI ? window.ALSTORE_PRODUCT_DETAIL_UI.renderHeader(p, {tile, esc}) : `${tile(p)}<div><h2>${esc(p.name)}</h2></div>`;
   clearInterval(cdTimer); $("pageView").hidden = true;
   $("homeView").hidden = true; $("productView").hidden = false;
   fillBuyer(); renderPkgs(); setTab("buy"); updTotal(); restoreScroll();
@@ -681,10 +681,13 @@ function openProduct(id){
 function renderPkgs(){
   const p = prod(), off = k => !!(p.drip && k[3] && k[3] !== "ready");
   if(off(p.packages[S.pkg] || [])){ const f = p.packages.findIndex(k => !off(k)); S.pkg = f < 0 ? 0 : f; }
-  $("pk").innerHTML = p.packages.map((k,i) => {
-    const lab = !p.drip || !off(k) ? "Stok tersedia" : (k[3] === "maintenance" ? "Maintenance" : "Stok habis");
-    return `<button class="pkg" data-i="${i}" aria-pressed="${S.pkg===i}"${off(k) ? ' disabled style="opacity:.45"' : ""}><small>${esc(k[0])}</small><b>${productPriceText(k[1],p)}</b><br><i>${lab}</i></button>`;
-  }).join("");
+  const render = window.ALSTORE_PRODUCT_DETAIL_UI;
+  $("pk").innerHTML = render
+    ? render.renderPackages(p, S, {esc, productPriceText})
+    : p.packages.map((k,i) => {
+        const lab = !p.drip || !off(k) ? "Stok tersedia" : (k[3] === "maintenance" ? "Maintenance" : "Stok habis");
+        return `<button class="pkg" data-i="${i}" aria-pressed="${S.pkg===i}"${off(k) ? ' disabled style="opacity:.45"' : ""}><small>${esc(k[0])}</small><b>${productPriceText(k[1],p)}</b><br><i>${lab}</i></button>`;
+      }).join("");
 }
 function setTab(t){
   S.tab = "buy"; $("tBuy").hidden = false;
