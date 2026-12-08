@@ -787,9 +787,10 @@ function runLoad(fn, ctx, args){
   }, 750);
 }
 function openProductLoad(id){ if(pgLoading) return; runLoad(openProduct, null, [id]); }
-{ const _sp = showPage, _sh = showHome, _op = openProduct;
-  showPage = function(){ return runLoad(_sp, this, arguments); };
-  showHome = function(){ return runLoad(_sh, this, arguments); };
+{ const _op = openProduct;
+  /* Navigasi halaman akun/wallet harus langsung mengganti view.
+     Animasi loading hanya dipakai saat membuka detail produk agar tidak
+     menahan perpindahan bottom-nav ketika jaringan lambat. */
   openProduct = function(){ return runLoad(_op, this, arguments); }; }
 document.addEventListener("click", e => { const go = e.target.closest(".go"); if(go) openProductLoad(go.dataset.id); });
 $("pills").addEventListener("click", e => { const b = e.target.closest(".pill"); if(!b) return; S.cat = b.dataset.c; renderPills(); renderGrid(); });
