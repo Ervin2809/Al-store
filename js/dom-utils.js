@@ -16,10 +16,12 @@ export function observeImages(selectors) {
   const scan = (root) => {
     if (!root || root.nodeType !== 1) return;
     if (root.matches && root.matches(selectors)) optimizeImages(root);
-    root.querySelectorAll && root.querySelectorAll(selectors).forEach(optimizeImages);
+    root.querySelectorAll && root.querySelectorAll(selectors).forEach((el) => optimizeImages(el));
   };
 
-  document.querySelectorAll(selectors).forEach(optimizeImages);
+  /* Bungkus callback: forEach mengirim (elemen, indeks, daftar), dan indeks akan
+     salah terbaca sebagai excludedSelector kalau optimizeImages dipanggil langsung. */
+  document.querySelectorAll(selectors).forEach((el) => optimizeImages(el));
   if (!("MutationObserver" in window) || !document.body) return null;
 
   /* Observe body, not only roots present at startup: storefront sections can be
