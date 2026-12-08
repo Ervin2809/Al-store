@@ -1,7 +1,7 @@
 /* ALSTORE performance entry module.
  * Image optimization is isolated from product/payment business logic.
  */
-import { observeImages } from "./dom-utils.js";
+import { observeImages } from "./dom-utils.js?v=2";
 
 function startImageOptimization() {
   observeImages("#grid, #rail, #testiRail, .gx, .gal");
