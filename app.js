@@ -2395,10 +2395,23 @@ async function cfgRemove(key){
   if(error) flash("Gagal hapus di server. Keluar lalu login ulang pakai Google (akun admin).");
 }
 async function cloudSignIn(idToken){
-  if(!cloudOn() || !idToken) return; const sb = await cloudClient(); if(!sb) return;
-  const {error} = await sb.auth.signInWithIdToken({provider: "google", token: idToken});
-  if(error) console.warn("Supabase login:", error.message);
-  else { cloudPull(true); try{ PPX.t = 0; PPX.loaded = false; }catch(_){} ppLoadMine(); try{ if(isAdmin()){ dripCostLoad(); dripBalLoad(true); } }catch(_){} }
+  if(!cloudOn() || !idToken) return false;
+  const sb = await cloudClient(); if(!sb) return false;
+  try{
+    const {data, error} = await sb.auth.signInWithIdToken({provider: "google", token: idToken});
+    if(error || !data || !data.session || !data.session.access_token){
+      if(error) console.warn("Supabase login:", error.message);
+      return false;
+    }
+    cloudPull(true);
+    try{ PPX.t = 0; PPX.loaded = false; }catch(_){}
+    ppLoadMine();
+    try{ if(isAdmin()){ dripCostLoad(); dripBalLoad(true); } }catch(_){}
+    return true;
+  }catch(e){
+    console.warn("Supabase login:", e && e.message || e);
+    return false;
+  }
 }
 async function cloudSignOut(){ try{ ppReset(); }catch(_){} try{ dripCostReset(); }catch(_){} if(!CLOUD.sb) return; try{ await CLOUD.sb.auth.signOut(); }catch(_){} }
 if(cloudOn()){
