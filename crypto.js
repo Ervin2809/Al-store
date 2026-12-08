@@ -264,7 +264,7 @@
     /* ================= ISI SALDO LEWAT BNB / BTC (nominal USD) ================= */
     var DS = {coin: "BNB", st: {}};
     var dst = function(c){ return DS.st[c] || (DS.st[c] = {cur: null, loaded: false, loading: false, busy: false, err: "", usd: 0, raw: "", inf: {}, poll: 0, cd: 0, chk: false}); };
-    var D_MIN = 1, D_MAX = 250, D_QUICK = [1, 5, 10, 25, 50, 100];
+    var D_MIN = function(){ return PPX.isReseller ? 1 : 0.1; }, D_MAX = 250, D_QUICK = [0.1, 1, 5, 10, 25, 50, 100];
     var dOn = function(c){ return PG.name === "deposit" && DEP.method === c.toLowerCase() && !!$("cryDep"); };
     var dStop = function(c){ var s = dst(c); clearInterval(s.poll); clearInterval(s.cd); s.poll = s.cd = 0; };
     var dIdr = function(u){ return Math.round(u * USD_RATE); };
@@ -274,7 +274,7 @@
       return '<div class="pgcard"><label class="lb" for="cdIn">Nominal isi saldo (USD)</label>' +
         '<input class="in" id="cdIn" inputmode="decimal" autocomplete="off" placeholder="$0.00" value="' + esc(s.raw) + '">' +
         '<div class="qgrid">' + D_QUICK.map(function(v){ return '<button type="button" data-cd="quick" data-v="' + v + '">$' + v + '</button>'; }).join("") + '</div>' +
-        '<p class="mut" id="cdConv" style="margin-top:6px">' + (u >= D_MIN ? 'Saldo bertambah ' + cp(dIdr(u)) + ' (1 USD = ' + rp(USD_RATE) + ')' : '1 USD = ' + rp(USD_RATE)) + '</p>' +
+        '<p class="mut" id="cdConv" style="margin-top:6px">' + (u >= D_MIN() ? 'Saldo bertambah ' + cp(dIdr(u)) + ' (1 USD = ' + rp(USD_RATE) + ')' : '1 USD = ' + rp(USD_RATE)) + '</p>' +
         '<p class="mut">Minimal $' + D_MIN + ' • Maksimal $' + D_MAX + '</p>' +
         '<div class="err" id="cdErr" role="alert">' + esc(s.err) + '</div>' +
         '<button type="button" class="cta" data-cd="create"' + (s.busy ? ' disabled' : '') + '>' + (s.busy ? 'Memproses…' : IC.wallet + 'Bayar pakai ' + NAME[c]) + '</button>' +
@@ -343,7 +343,7 @@
       if(!USER){ openLogin(); flash("Masuk dulu untuk isi saldo."); return; }
       var s = dst(c); if(s.busy) return;
       var u = Math.round(s.usd * 100) / 100;
-      if(!(u >= D_MIN && u <= D_MAX)){ s.err = "Nominal harus $" + D_MIN + " sampai $" + D_MAX + "."; dDraw(c); return; }
+      if(!(u >= D_MIN() && u <= D_MAX)){ s.err = "Nominal minimal $" + D_MIN().toFixed(2) + " sampai $" + D_MAX + "."; dDraw(c); return; }
       s.err = ""; s.busy = true; dDraw(c);
       try{
         var j = await api("/deposit", {coin: c, action: "create", usd: u});
