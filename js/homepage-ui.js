@@ -21,6 +21,6 @@ window.ALSTORE_HOME_UI = {
   renderGrid({DB, S, DRIP, $, gridRank, gridCard}) {
     const q = S.q.trim().toLowerCase();
     const list = DB.products.filter(p => (S.cat==="ALL" || p.cat===S.cat) && p.name.toLowerCase().includes(q)).sort((a,b) => gridRank(a)-gridRank(b));
-    $("grid").innerHTML = list.length ? list.map(p => gridCard(p)).join("") : `<p class="empty">${DRIP.pending ? "Memuat produk…" : DRIP.failed ? "Gagal memuat produk. Muat ulang halaman." : !q && S.cat !== "ALL" ? "Belum ada produk di kategori ini." : "Produk tidak ditemukan."}</p>`;
+    $("grid").innerHTML = list.length ? list.map(p => gridCard(p)).join("") : DRIP.pending ? `<p class="empty">Memuat produk…</p>` : DRIP.failed ? `<div class="empty" style="text-align:center"><p>Produk belum berhasil dimuat dari server.</p><button type="button" class="cta" data-drip-retry style="margin:10px auto 0">Coba muat ulang produk</button></div>` : `<p class="empty">${!q && S.cat !== "ALL" ? "Belum ada produk di kategori ini." : "Produk tidak ditemukan."}</p>`;
   }
 };
