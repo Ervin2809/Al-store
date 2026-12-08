@@ -1274,7 +1274,7 @@ let PG = {name:"", tab:"a", filter:"all", dep:0};
 let cdTimer = 0;
 const pgExtra = () => (PG.name === "guide" && PG.oid) ? {item: (DB.products.find(x => x.id === PG.oid) || {}).slug} : null;
 function showPage(name, tab, extra){
-  { const lk = guestLock(); if(lk && name !== "guide"){ name = "order"; tab = "a"; extra = lk; } }
+  { const lk = guestLock(); if(lk && !["guide","deposit","keys","account"].includes(name)){ name = "order"; tab = "a"; extra = lk; } }
   if(/^admin/.test(name) && !isAdmin()){ flash("Akses khusus admin."); return; }
   closeAll(); clearInterval(cdTimer); PG.proc = null; if(name === "adminguide") GA = null; if(name === "adminreseller") RSE = null; if(name === "adminmarkup") MK = null; if(name !== "admindrip") DRA = null; if(name === "adminbanner") BN = null; if(name === "adminlb") LBE = null; if(name === "adminticker") TKE = null; if(name === "adminplat") PLE = null; if(name === "adminppc") PPCE = null;
   PG = {name, tab: tab || "a", filter:"all", dep: PG.dep || 0, oid: extra || ""};
@@ -2916,7 +2916,7 @@ function dripLoad(fresh){
        Ulangi tanpa cache browser (Worker kasih max-age 15 dtk) sampai semua foto terisi. */
     if(list.some(p => !p.img) && dripRetry < 15){ dripRetry++; setTimeout(() => dripLoad(true), 5500); } else dripRetry = 0;
     return true;
-  }).catch(() => { if(!DB.products.length){ DRIP.failed = true; renderGrid(); } return false; }).finally(() => { DRIP.loading = null; DRIP.pending = false; });
+  }).catch((e) => { if(!DB.products.length){ DRIP.failed = true; renderGrid(); console.warn("Katalog Drip gagal dimuat:", e && e.message || e); } return false; }).finally(() => { DRIP.loading = null; DRIP.pending = false; });
   return DRIP.loading;
 }
 
@@ -3632,3 +3632,12 @@ window.ALSTORE_LOCALE_PICKER = {
   setLang: (code) => setLang(code),
   openModal: (html) => openModal(html)
 };
+
+
+/* Retry control for a failed live Drip catalog request. */
+document.addEventListener("click", async function(e){
+  const retry=e.target.closest && e.target.closest("[data-drip-retry]");
+  if(!retry) return;
+  e.preventDefault();
+  if(typeof DRIP!=="undefined"){ DRIP.failed=false; DRIP.pending=true; renderGrid(); await dripLoad(true); }
+});
