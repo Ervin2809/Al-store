@@ -997,8 +997,7 @@ function ppRerender(){
   const h = $("ppHist"); if(h) h.innerHTML = ppHistHTML();
   try{ syncPpobMenu(); }catch(_){}
   try{ if(!$("drawer").hidden) renderDrawer(); }catch(_){}   /* menu titik tiga terbuka: saldo ikut diperbarui tanpa refresh */
-}function ppReset(){
-  PPX.saldo = null; PPX.isReseller = false; PPX.orders = []; PPX.loaded = false; PPX.t = 0;
+}function ppReset(){  PPX.saldo = null; PPX.isReseller = false; PPX.orders = []; PPX.loaded = false; PPX.t = 0;
   if(PPX.timer){ clearInterval(PPX.timer); PPX.timer = null; }
   if(PPX.chs){ try{ PPX.chs.forEach(c => c.unsubscribe()); }catch(_){} PPX.chs = null; }
   ppRerender();
@@ -1997,8 +1996,7 @@ $("pgBody").addEventListener("change",e=>{
 $("pgBody").addEventListener("click", e => {
   const t = e.target;
   const nv = t.closest("[data-gonav]"); if(nv){  showPage(nv.dataset.gonav); return; }  if(!GA || !$("gaProd")) return;
-  let b;
-  if((b = t.closest("[data-ga-plat]"))){ gaLoad(GA.pid, b.dataset.gaPlat); renderGA(); }
+  let b;  if((b = t.closest("[data-ga-plat]"))){ gaLoad(GA.pid, b.dataset.gaPlat); renderGA(); }
   else if((b = t.closest("[data-ga-add]"))){ if(b.dataset.gaAdd === "f") GA.files.push({n:"", t:"", u:""}); else GA.steps.push({t:"", v:""}); renderGA(); }
   else if((b = t.closest("[data-ga-del]"))){ (b.dataset.gaDel === "f" ? GA.files : GA.steps).splice(+b.dataset.i, 1); renderGA(); }
   else if(t.closest("[data-ga-reset]")){
@@ -2997,8 +2995,7 @@ $("pgBody").addEventListener("input", e => {
   if(!DRA || !DRA.data || !e.target.dataset) return;
   if(e.target.id === "draQ"){ draFilter(e.target.value); return; }  const k = e.target.dataset.dk; if(!k) return;
   const v = e.target.value.replace(/[^0-9]/g, ""); if(v !== e.target.value) e.target.value = v;
-  (DRA.edits[k] = DRA.edits[k] || {}).price = draNum(v);
-  for(const p of DRA.data.products) for(const it of p.items) if(it.sku === k){
+  (DRA.edits[k] = DRA.edits[k] || {}).price = draNum(v);  for(const p of DRA.data.products) for(const it of p.items) if(it.sku === k){
     const el = [...$("pgBody").querySelectorAll("[data-show]")].find(x => x.dataset.show === k); if(el) el.textContent = draShow(it);
   }
 });
@@ -3342,9 +3339,25 @@ document.addEventListener("click", async e => {
 });
 
 /* ---------- jaring pengaman: kabari pengguna bila ada error tak terduga ---------- */
-{ let last = 0; const warn = () => { const n = Date.now(); if(n - last < 15000) return; last = n; try{ flash("Ada kendala di halaman. Muat ulang jika ada yang tidak berfungsi."); }catch(_){} };
-  window.addEventListener("error", e => { if(e && e.error) warn(); });
-  window.addEventListener("unhandledrejection", () => warn()); }
+{ let last = 0;
+  const warn = (detail) => {
+    try{ console.warn("ALSTORE error:", detail); }catch(_){}
+    /* DEBUG SEMENTARA: tampilkan detail error supaya penyebabnya kelihatan. Hapus blok ini setelah penyebab ketemu. */
+    try{
+      let box = document.getElementById("dbgErr");
+      if(!box){
+        box = document.createElement("div"); box.id = "dbgErr";
+        box.style.cssText = "position:fixed;left:8px;right:8px;top:8px;z-index:99999;background:#fff3cd;color:#222;border:1px solid #e0a800;border-radius:8px;padding:8px 10px;font:12px/1.4 monospace;max-height:40vh;overflow:auto;white-space:pre-wrap;word-break:break-all";
+        box.addEventListener("click", () => box.remove());
+        document.body.appendChild(box);
+      }
+      box.textContent += (box.textContent ? "\n---\n" : "ERROR (ketuk untuk tutup):\n") + String(detail).slice(0, 500);
+    }catch(_){}
+    const n = Date.now(); if(n - last < 15000) return; last = n;
+    try{ flash("Ada kendala di halaman. Muat ulang jika ada yang tidak berfungsi."); }catch(_){}
+  };
+  window.addEventListener("error", e => { if(e && e.error) warn("[error] " + (e.error.message || e.error) + "\n" + String(e.filename || "").split("/").pop() + ":" + e.lineno + ":" + e.colno + "\n" + String(e.error.stack || "").split("\n").slice(1, 4).join("\n")); });
+  window.addEventListener("unhandledrejection", e => { const r = e && e.reason; warn("[promise] " + ((r && (r.message || r)) || "unknown") + "\n" + String((r && r.stack) || "").split("\n").slice(1, 4).join("\n")); }); }
 
 
 /* Lightweight interface translations for common storefront labels. */
