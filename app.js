@@ -259,8 +259,6 @@ function renderGrid(){
     const list = DB.products.filter(p => (S.cat==="ALL" || p.cat===S.cat) && p.name.toLowerCase().includes(q)).sort((a, b) => gridRank(a) - gridRank(b));
     const dz = typeof DRIP !== "undefined" ? DRIP : {};
     $("grid").innerHTML = list.length ? list.map(p => gridCard(p)).join("") : `<p class="empty">${dz.pending ? "Memuat produk…" : dz.failed ? "Gagal memuat produk. Muat ulang halaman." : !q && S.cat !== "ALL" ? "Belum ada produk di kategori ini." : "Produk tidak ditemukan."}</p>`;
-  }
-  
 }
 function renderBanner(){
   const api = window.ALSTORE_HOME_UI;
@@ -999,8 +997,7 @@ function ppRerender(){
   const h = $("ppHist"); if(h) h.innerHTML = ppHistHTML();
   try{ syncPpobMenu(); }catch(_){}
   try{ if(!$("drawer").hidden) renderDrawer(); }catch(_){}   /* menu titik tiga terbuka: saldo ikut diperbarui tanpa refresh */
-}
-function ppReset(){
+}function ppReset(){
   PPX.saldo = null; PPX.isReseller = false; PPX.orders = []; PPX.loaded = false; PPX.t = 0;
   if(PPX.timer){ clearInterval(PPX.timer); PPX.timer = null; }
   if(PPX.chs){ try{ PPX.chs.forEach(c => c.unsubscribe()); }catch(_){} PPX.chs = null; }
@@ -1999,8 +1996,7 @@ $("pgBody").addEventListener("change",e=>{
 });
 $("pgBody").addEventListener("click", e => {
   const t = e.target;
-  const nv = t.closest("[data-gonav]"); if(nv){  showPage(nv.dataset.gonav); return; }
-  if(!GA || !$("gaProd")) return;
+  const nv = t.closest("[data-gonav]"); if(nv){  showPage(nv.dataset.gonav); return; }  if(!GA || !$("gaProd")) return;
   let b;
   if((b = t.closest("[data-ga-plat]"))){ gaLoad(GA.pid, b.dataset.gaPlat); renderGA(); }
   else if((b = t.closest("[data-ga-add]"))){ if(b.dataset.gaAdd === "f") GA.files.push({n:"", t:"", u:""}); else GA.steps.push({t:"", v:""}); renderGA(); }
@@ -2999,8 +2995,7 @@ async function draSave(){
 }
 $("pgBody").addEventListener("input", e => {
   if(!DRA || !DRA.data || !e.target.dataset) return;
-  if(e.target.id === "draQ"){ draFilter(e.target.value); return; }
-  const k = e.target.dataset.dk; if(!k) return;
+  if(e.target.id === "draQ"){ draFilter(e.target.value); return; }  const k = e.target.dataset.dk; if(!k) return;
   const v = e.target.value.replace(/[^0-9]/g, ""); if(v !== e.target.value) e.target.value = v;
   (DRA.edits[k] = DRA.edits[k] || {}).price = draNum(v);
   for(const p of DRA.data.products) for(const it of p.items) if(it.sku === k){
