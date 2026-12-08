@@ -306,7 +306,7 @@ html[data-theme="light"] .pgbar i{background:linear-gradient(90deg,#777,#111);bo
     var product=document.getElementById("productView");
     if(product && !product.hidden){ nav.hidden=true; return; }
     nav.hidden=false;
-    if(page && !page.hidden && window.PG && PG.name){
+    if(page && !page.hidden && typeof PG !== "undefined" && PG.name){
       var map={deposit:"fund",keys:"keys",account:"account"};
       setActive(map[PG.name]||"home");
     }else setActive("home");
@@ -319,7 +319,7 @@ html[data-theme="light"] .pgbar i{background:linear-gradient(90deg,#777,#111);bo
     else if(key==="fund"){ setActive("fund"); showPage("deposit"); }
     else if(key==="keys"){ setActive("keys"); showPage("keys","a"); }
     else if(key==="account"){
-      if(!window.USER){ setActive("home"); openLogin(); return; }
+      if(typeof USER === "undefined" || !USER){ setActive("home"); openLogin(); return; }
       setActive("account"); showPage("account");
     }
     nav.hidden=false;
