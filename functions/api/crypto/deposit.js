@@ -4,7 +4,7 @@
 import { json, authUserId, sbGet, sbPatch, sbInsert, usdIdr } from "../../_lib/solana.js";
 import { coinOf, merchants, usdRate, unitsToStr, payUri, randOffset, settle } from "../../_lib/crypto.js";
 
-const MIN_USD = 1, MAX_USD = 250, PER_HOUR = 10;
+const MAX_USD = 250, PER_HOUR = 10;
 const view = (coin, addr, d) => ({
   id: d.id, coin: coin.code, network: coin.net, usd: Number(d.usd_amount), idr: Number(d.amount), address: addr,
   units: Number(d.crypto_units), amount: unitsToStr(d.crypto_units), expires: d.crypto_expires_at,
@@ -21,6 +21,9 @@ export async function onRequestPost({ request, env }) {
     const uid = await authUserId(env, request);
     if (!uid) return json({ error: "Masuk dulu untuk isi saldo." }, 401);
     const b = (await request.json().catch(() => null)) || {};
+    const profile = (await sbGet(env, "profiles?id=eq." + uid + "&select=role,is_reseller&limit=1"))[0] || {};
+    if (profile.role === "admin") return json({ error: "Akun admin menggunakan saldo Drip dan tidak perlu top up." }, 403);
+    const minUsd = profile.is_reseller || profile.role === "reseller" ? 1 : 0.1;
     const coin = coinOf(b.coin);
     if (!coin) return json({ error: "Koin tidak dikenal." }, 400);
     const addr = (await merchants(env))[coin.code];
@@ -37,7 +40,7 @@ export async function onRequestPost({ request, env }) {
 
     if (b.action === "create") {
       const usd = Math.round(Number(b.usd) * 100) / 100;
-      if (!Number.isFinite(usd) || usd < MIN_USD || usd > MAX_USD) return json({ error: "Nominal harus $" + MIN_USD + " sampai $" + MAX_USD + "." }, 400);
+      if (!Number.isFinite(usd) || usd < minUsd || usd > MAX_USD) return json({ error: "Minimal top up crypto $" + minUsd.toFixed(2) + " dan maksimal $" + MAX_USD + "." }, 400);
       const cur = await activeOf(env, uid, coin);
       if (cur) {
         const r = await settle(env, coin, addr, "payments", cur);
