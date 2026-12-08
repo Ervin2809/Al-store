@@ -1914,9 +1914,11 @@ function fillGuideList(){
   const box = $("gList"); if(!box) return;
   const q = (PG.q || "").trim().toLowerCase();
   const items = purchasedProducts().filter(p => !q || p.name.toLowerCase().includes(q));
+  const a = window.ALSTORE_GUIDE_UI;
+  if(a){ box.innerHTML = a.renderList(items, {guideData, esc, IC}); return; }
   box.innerHTML = items.map(p => {
-    const a = guideData(p, "android"), i = guideData(p, "ios");
-    return `<button type="button" class="lrow" data-act="gopen" data-id="${esc(p.id)}"><span class="oic">${IC.bag}</span><div><b>${esc(p.name)}</b><small>${a.files.length + i.files.length} file · ${a.steps.length} langkah panduan</small></div>${IC.xchev}</button>`;
+    const x = guideData(p, "android"), i = guideData(p, "ios");
+    return `<button type="button" class="lrow" data-act="gopen" data-id="${esc(p.id)}"><span class="oic">${IC.bag}</span><div><b>${esc(p.name)}</b><small>${x.files.length + i.files.length} file · ${x.steps.length} langkah panduan</small></div>${IC.xchev}</button>`;
   }).join("") || `<p class="empty" style="text-align:center">Tidak ada produk yang cocok.</p>`;
 }
 function renderGuideDetail(body, p){
@@ -1928,6 +1930,8 @@ function renderGuideDetail(body, p){
   const nDone = g.steps.filter((_, i) => done[key(i)]).length;
   const last = doneOrders().filter(o => prodOfOrder(o) && prodOfOrder(o).id === p.id).sort((a, b) => b.ts - a.ts)[0];
   const wa = t => CHAT_URL;
+  const a = window.ALSTORE_GUIDE_UI;
+  if(a){ body.innerHTML = a.renderDetail({p, plat, g, done, key, nDone, last, helpers:{esc, fmtDay, IC, wa}}); return; }
   body.innerHTML = `<button type="button" class="lnk" data-act="gback" style="padding-left:0">← Semua unduhan</button>
     <div class="pgcard row2"><div><h2 class="pgh" style="margin:0">${esc(p.name)}</h2><p class="mut" style="margin:4px 0 0">${last ? "Dibeli " + esc(fmtDay(last.ts)) : ""}</p></div><span class="wic">${IC.xdl}</span></div>
     <div class="platseg"><button type="button" data-act="plat" data-v="android" aria-pressed="${plat === "android"}">Android</button><button type="button" data-act="plat" data-v="ios" aria-pressed="${plat === "ios"}">iOS</button></div>
