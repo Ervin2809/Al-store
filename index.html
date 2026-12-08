@@ -262,10 +262,11 @@ html[data-theme="light"] .pgbar i{background:linear-gradient(90deg,#777,#111);bo
 
 <!-- PAGE (isi saldo, pesanan, leaderboard, auto like) -->
 <div id="pageView" hidden>
-  <header class="top"><div class="wrap">
-    <button class="back" id="pgBack" aria-label="Kembali"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div class="brand" id="pgTitle"></div>
+  <header class="top al-page-top"><div class="wrap">
+    <div class="al-page-brand">AL-STORE <small>OFFICIAL</small></div>
+    <div class="al-page-actions"><button type="button" id="pageLang" aria-label="Pilih bahasa">🇮🇩</button><button type="button" id="pageCur" aria-label="Ganti mata uang">IDR</button><button type="button" id="pageMenu" aria-label="Menu">⋮</button></div>
   </div></header>
+  <div class="al-page-heading wrap"><button class="back" id="pgBack" aria-label="Kembali"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="brand" id="pgTitle"></div></div>
   <main class="wrap pg" id="pgBody"></main>
 </div>
 
@@ -309,6 +310,10 @@ html[data-theme="light"] .pgbar i{background:linear-gradient(90deg,#777,#111);bo
     else if(key==="account") openDrawer();
   });
   /* Jangan menutupi tombol checkout pada halaman detail produk. */
+  ["pageLang","pageCur","pageMenu"].forEach(function(id,i){
+    var el=document.getElementById(id); if(!el) return;
+    el.addEventListener("click",function(){ var target=document.getElementById(i===0?"langBtn":i===1?"curBtn":"menuBtn"); if(target) target.click(); });
+  });
   var product=document.getElementById("productView");
   function syncVisibility(){ nav.hidden=!!(product && !product.hidden); }
   if(product){
