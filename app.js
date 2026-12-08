@@ -2862,18 +2862,34 @@ function dripApply(j){
   const list = normDB({products: j.products.map(raw => {
     const mapped = dripMap(raw);
     const old = previous.get(mapped.id);
-    // API boleh mengirim image kosong sementara proses sinkronisasi berjalan.
-    // Jangan timpa foto yang sudah tampil dengan string kosong.
-    if (!mapped.img && old && old.img) mapped.img = old.img;
+    // Pertahankan URL foto yang sudah dipakai agar polling Worker tidak mengganti-ganti sumber foto.
+    if (old && old.img) mapped.img = old.img;
     return mapped;
   })}).products;
   if(!list.length) throw new Error("kosong");
-  const before = JSON.stringify((DB.products || []).map(p => [p.id, p.img]));
-  const after = JSON.stringify(list.map(p => [p.id, p.img]));
+  const beforeIds = JSON.stringify((DB.products || []).map(p => p.id));
+  const afterIds = JSON.stringify(list.map(p => p.id));
   DB.products = list; DRIP.failed = false;
   applyResellerProducts(); captureBase(); applyMarkup(); applyAdminCost(); applyResellerMarkup(); applyPlatOverride();
-  // Jangan bangun ulang seluruh grid setiap polling 5,5 detik jika daftar foto tidak berubah.
-  if (before !== after || !document.getElementById("grid").children.length) refreshAll();
+  // Foto baru dipasang langsung ke elemen yang ada; jangan render ulang grid dan memutus gambar yang sedang tampil.
+  for (const p of list) {
+    const old = previous.get(p.id);
+    if (old && old.img || !p.img) continue;
+    document.querySelectorAll("[data-id]").forEach(node => {
+      if (node.dataset.id !== p.id) return;
+      const tile = node.matches(".tile") ? node : node.querySelector(".tile");
+      if (!tile || tile.querySelector("img")) return;
+      const img = document.createElement("img");
+      img.alt = p.name || "";
+      img.loading = "eager";
+      img.fetchPriority = "high";
+      img.decoding = "async";
+      img.src = p.img;
+      tile.replaceChildren(img);
+    });
+  }
+  // Polling data tidak boleh merobohkan seluruh kartu; render hanya saat daftar produk berubah.
+  if (beforeIds !== afterIds || !document.getElementById("grid").children.length) refreshAll();
   if(PG.name==="rm") renderRM();
   if(isAdmin() && !(DCOST && DCOST.map)) dripCostLoad();
   return list;
