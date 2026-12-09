@@ -186,7 +186,8 @@ function showInfo(k){
   const pushedInfo = pushUrl(null, slugOfInfo(k)); INFO_OPEN = true; if(pushedInfo) OV_HIST = true;
   openModal(`<div class="hd"><h5>${esc(INFO_T[k])}</h5><button class="x" data-close aria-label="${authText("close")}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="info">${esc(DB.shop[k])}</div>${k === "faq" ? `<a class="wa" href="${waLink("Halo admin, saya mau tanya.")}" target="_blank" rel="noopener" style="text-decoration:none;display:block;text-align:center">Chat admin</a>` : ""}`);
 }
-$("howBtn").addEventListener("click", () => {
+const howBtn = $("howBtn");
+if(howBtn) howBtn.addEventListener("click", () => {
   const u = String((DB.shop && DB.shop.howUrl) || "").trim();
   if(/^https:\/\//i.test(u)) window.open(u, "_blank", "noopener"); else showInfo("how");
 });
@@ -238,9 +239,11 @@ function gridCard(p){
       <button type="button" class="go pbtn" data-id="${esc(p.id)}">${IC.bag}${dripOff(p) ? "Detail" : "Beli"}</button></div></article>`;
 }
 function renderRail(){
+  const section = $("popSec"), rail = $("rail");
+  if(!section || !rail) return;
   const pop = DB.products.filter(p => p.popular).sort((a,b) => a.popular - b.popular);
-  $("popSec").hidden = !pop.length;
-  $("rail").innerHTML = pop.map((p,i) => card(p, i + 1)).join("");
+  section.hidden = !pop.length;
+  rail.innerHTML = pop.map((p,i) => card(p, i + 1)).join("");
 }
 /* urutan kategori di beranda. Isi cat produk dengan salah satu nama ini; kategori lain di luar daftar tetap muncul di belakang */
 const CATEGORIES = ["NON ROOT", "FF PROXY", "IOS PANEL", "ROOT PANEL", "PC PANEL"];
