@@ -2871,7 +2871,7 @@ function dripMap(p){
     const skuHint = String(i.sku || "").match(/(?:^|[-_\s])(orange|blue)(?:$|[-_\s])/i);
     /* Sebagian label Drip sudah memuat durasi di depan, misalnya "3DAYS PATO ORANGE".
        Buang durasi awal agar tidak tampil dobel saat durasi ditambahkan di belakang. */
-    const cleanVariant = value => String(value || "").replace(/^\\s*\\d+\\s*(?:days?|hari|d)\\s*/i, "").replace(/^[-–—:·\\s]+|[-–—:·\\s]+$/g, "").trim();
+    const cleanVariant = value => String(value || "").replace(/^\s*\d+\s*(?:days?|hari|d)\s*/i, "").replace(/^[-–—:·\s]+|[-–—:·\s]+$/g, "").trim();
     const variantName = cleanVariant(variant || (itemLabel && duration && itemLabel.toLowerCase() !== duration.toLowerCase() ? itemLabel : "") || (skuHint ? skuHint[1] : ""));
     const label = [variantName, duration || itemLabel].filter(Boolean).filter((v, n, a) => a.findIndex(x => x.toLowerCase() === v.toLowerCase()) === n).join(" · ") || itemLabel || duration;
     return [label, i.price, i.sku, i.status, i.stock];
