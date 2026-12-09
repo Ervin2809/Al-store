@@ -2862,9 +2862,19 @@ if(DRIP.url){ DB.products = []; DRIP.pending = true; }   /* produk contoh tidak 
 const DRIP_PLAT = {"Android": "ANDROID", "iOS": "iOS", "Android & iOS": "ANDROID + iOS"};
 function dripHue(t){ let h = 0; for(const c of String(t)) h = (h * 31 + c.charCodeAt(0)) % 50; return 262 + h; }
 function dripMap(p){
+  const packages = (p.items || []).map(i => {
+    const duration = String(i.duration || "").trim();
+    /* Drip bisa mengirim nama model/varian terpisah dari durasi. Jangan buang label,
+       karena dua varian produk yang durasinya sama harus tetap bisa dibedakan pembeli. */
+    const variant = String(i.variant || i.model || i.name || i.title || i.type || "").trim();
+    const itemLabel = String(i.label || "").trim();
+    const skuHint = String(i.sku || "").match(/(?:^|[-_\s])(orange|blue)(?:$|[-_\s])/i);
+    const variantName = variant || (itemLabel && duration && itemLabel.toLowerCase() !== duration.toLowerCase() ? itemLabel : "") || (skuHint ? skuHint[1] : "");
+    const label = [variantName, duration || itemLabel].filter(Boolean).filter((v, n, a) => a.findIndex(x => x.toLowerCase() === v.toLowerCase()) === n).join(" · ") || itemLabel || duration;
+    return [label, i.price, i.sku, i.status, i.stock];
+  });
   return {id: "d-" + p.code, name: p.title, short: p.title, cat: String(p.category || "Lainnya").toUpperCase().replace(/-/g, " ").replace(/\s+/g, " ").trim(), platform: DRIP_PLAT[p.platform] || String(p.platform || "ANDROID").toUpperCase(),
-    hue: dripHue(p.code), img: p.image || "", sold: 0, popular: 0, drip: 1,
-    packages: (p.items || []).map(i => [i.duration || i.label, i.price, i.sku, i.status, i.stock])};
+    hue: dripHue(p.code), img: p.image || "", sold: 0, popular: 0, drip: 1, packages};
 }
 const DRIP_CK = "alstore_catalog_v1";
 let dripRetry = 0;
