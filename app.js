@@ -460,11 +460,13 @@ async function hashPw(pw, salt){
   return "f" + (h1 >>> 0).toString(16) + (h2 >>> 0).toString(16);
 }
 function syncPay(){ try{ if(!$("productView").hidden) updTotal(); }catch(_){} }
+let PENDING_PAGE = null;
 function loginOk(acc){ runLoad(() => {
   USER = {name: acc.name, email: acc.email};
   lsSet("alstore_user", USER); S.guest = USER.name; fillBuyer();
   syncAccountCurrency(); closeAll(); syncPay(); dripBalLoad(true); flash("Login berhasil. Halo, " + USER.name + "!");
-  if(PENDING_SLUG){ const h = PENDING_SLUG; PENDING_SLUG = ""; openBySlug(h); } else openDrawer();
+  if(PENDING_SLUG){ const h = PENDING_SLUG; PENDING_SLUG = ""; openBySlug(h); }
+  else if(PENDING_PAGE){ const p = PENDING_PAGE; PENDING_PAGE = null; showPage(p.name, p.tab); }
 }); }
 function cloudMail(m){ return String(m).toLowerCase().replace("@", "_at_") + "@member.alstore.chat"; }
 async function cloudAuthEmail(mail, pw, name){
@@ -1274,6 +1276,12 @@ let PG = {name:"", tab:"a", filter:"all", dep:0};
 let cdTimer = 0;
 const pgExtra = () => (PG.name === "guide" && PG.oid) ? {item: (DB.products.find(x => x.id === PG.oid) || {}).slug} : null;
 function showPage(name, tab, extra){
+  /* Halaman pribadi dan saldo hanya untuk akun yang sudah login. Simpan tujuan agar login bisa melanjutkan ke halaman yang diminta. */
+  if(!USER && ["deposit","keys","account","orders"].includes(name)){
+    PENDING_PAGE = {name, tab: tab || "a"};
+    openLogin();
+    return;
+  }
   { const lk = guestLock(); if(lk && !["guide","deposit","keys","account"].includes(name)){ name = "order"; tab = "a"; extra = lk; } }
   if(/^admin/.test(name) && !isAdmin()){ flash("Akses khusus admin."); return; }
   closeAll(); clearInterval(cdTimer); PG.proc = null; if(name === "adminguide") GA = null; if(name === "adminreseller") RSE = null; if(name === "adminmarkup") MK = null; if(name !== "admindrip") DRA = null; if(name === "adminbanner") BN = null; if(name === "adminlb") LBE = null; if(name === "adminticker") TKE = null; if(name === "adminplat") PLE = null; if(name === "adminppc") PPCE = null;
