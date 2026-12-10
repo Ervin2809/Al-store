@@ -35,7 +35,7 @@ const statusLabels={offline:"Offline",idle:"Siap",working:"Sedang bekerja",meeti
 async function loadOfficeData(sb){
  const [staffRes,tasksRes,activityRes]=await Promise.all([
   sb.from("office_employees").select("id,role_key,title,department,display_name,status,is_enabled").order("created_at"),
-  sb.from("office_tasks").select("id,title,description,status,priority,assigned_to,created_at"),
+  sb.from("office_tasks").select("id,title,description,status,priority,assigned_to,result,created_at"),
   sb.from("office_activities").select("id,employee_id,summary,activity_type,occurred_at").order("occurred_at",{ascending:false}).limit(8)
  ]);
  if(staffRes.error) throw staffRes.error;
@@ -77,7 +77,12 @@ function populateEmployeeSelects(staff){
 }
 function renderTasks(tasks,staff){
  const names=new Map(staff.map(s=>[s.id,s.display_name||s.title]));
- document.getElementById("taskList").innerHTML=tasks.length?tasks.map(t=>`<div class="data-row"><div><strong>${escapeHtml(t.title)}</strong><small>${escapeHtml(names.get(t.assigned_to)||"Belum ditugaskan")} · ${escapeHtml(t.priority)}</small></div><select class="compact-select" data-task-status="${t.id}"><option value="backlog" ${t.status==="backlog"?"selected":""}>Backlog</option><option value="queued" ${t.status==="queued"?"selected":""}>Queued</option><option value="in_progress" ${t.status==="in_progress"?"selected":""}>Dikerjakan</option><option value="blocked" ${t.status==="blocked"?"selected":""}>Blocked</option><option value="review" ${t.status==="review"?"selected":""}>Review</option><option value="done" ${t.status==="done"?"selected":""}>Selesai</option><option value="cancelled" ${t.status==="cancelled"?"selected":""}>Batal</option></select></div>`).join(""):'<p class="empty-note">Belum ada tugas. Buat tugas pertama untuk tim.</p>';
+ const enabled=new Map(staff.map(s=>[s.id,s.is_enabled]));
+ document.getElementById("taskList").innerHTML=tasks.length?tasks.map(t=>{
+  const output=t.result?.output?String(t.result.output).slice(0,220):"";
+  const canRun=enabled.get(t.assigned_to)&&["backlog","queued"].includes(t.status);
+  return `<div class="data-row task-row"><div><strong>${escapeHtml(t.title)}</strong><small>${escapeHtml(names.get(t.assigned_to)||"Belum ditugaskan")} · ${escapeHtml(t.priority)}</small>${output?`<small class="task-output">${escapeHtml(output)}…</small>`:""}</div><div class="task-actions"><select class="compact-select" data-task-status="${t.id}"><option value="backlog" ${t.status==="backlog"?"selected":""}>Backlog</option><option value="queued" ${t.status==="queued"?"selected":""}>Queued</option><option value="in_progress" ${t.status==="in_progress"?"selected":""}>Dikerjakan</option><option value="blocked" ${t.status==="blocked"?"selected":""}>Blocked</option><option value="review" ${t.status==="review"?"selected":""}>Review</option><option value="done" ${t.status==="done"?"selected":""}>Selesai</option><option value="cancelled" ${t.status==="cancelled"?"selected":""}>Batal</option></select><button class="run-task-button" type="button" data-run-task="${t.id}" data-employee="${t.assigned_to}" ${canRun?"":"disabled"}>${canRun?"Jalankan":"AI belum siap"}</button></div></div>`;
+ }).join(""):'<p class="empty-note">Belum ada tugas. Buat tugas pertama untuk tim.</p>';
 }
 function renderMeetings(items,staff){
  document.getElementById("meetingList").innerHTML=items.length?items.map(m=>`<div class="data-row"><div><strong>${escapeHtml(m.title)}</strong><small>${escapeHtml(m.meeting_type)}</small></div><select class="compact-select" data-meeting-status="${m.id}"><option value="scheduled" ${m.status==="scheduled"?"selected":""}>Terjadwal</option><option value="in_progress" ${m.status==="in_progress"?"selected":""}>Berlangsung</option><option value="completed" ${m.status==="completed"?"selected":""}>Selesai</option><option value="cancelled" ${m.status==="cancelled"?"selected":""}>Batal</option></select></div>`).join(""):'<p class="empty-note">Belum ada rapat terjadwal.</p>';
@@ -158,6 +163,17 @@ async function loadChat(sb,employeeId){
 }
 function bindOfficeControls(sb){
  officeDb=sb;
+ document.getElementById("taskList").addEventListener("click",async e=>{
+  const btn=e.target.closest("[data-run-task]");if(!btn)return;
+  const taskId=btn.dataset.runTask,employeeId=btn.dataset.employee;
+  const {data:{session}}=await sb.auth.getSession();if(!session?.access_token){alert("Sesi login habis. Login ulang.");return;}
+  btn.disabled=true;btn.textContent="Sedang dikerjakan…";
+  try{
+   const res=await fetch(OFFICE_RUNTIME_URL,{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({action:"run_task",taskId,employeeId})});
+   const data=await res.json();if(!res.ok)throw new Error(data.error||"Tugas gagal dijalankan.");
+   await loadOfficeData(sb);alert("Hasil tugas siap ditinjau. Status tugas: REVIEW.");
+  }catch(err){alert(err.message);await loadOfficeData(sb);}
+ });
  document.getElementById("taskList").addEventListener("change",async e=>{const id=e.target.dataset.taskStatus;if(!id)return;const status=e.target.value;const patch={status,started_at:status==="in_progress"?new Date().toISOString():undefined,completed_at:status==="done"?new Date().toISOString():null};const {error}=await sb.from("office_tasks").update(patch).eq("id",id);if(error)alert("Gagal memperbarui tugas: "+error.message);await loadOfficeData(sb);});
  document.getElementById("meetingList").addEventListener("change",async e=>{const id=e.target.dataset.meetingStatus;if(!id)return;const status=e.target.value;const patch={status,started_at:status==="in_progress"?new Date().toISOString():undefined,ended_at:status==="completed"?new Date().toISOString():null};const {error}=await sb.from("office_meetings").update(patch).eq("id",id);if(error)alert("Gagal memperbarui rapat: "+error.message);await loadOfficeData(sb);});
  document.getElementById("taskForm").addEventListener("submit",async e=>{
