@@ -180,6 +180,10 @@ Deno.serve(async(req:Request)=>{
     }
     const {count:review}=await db.from("office_tasks").select("id",{count:"exact",head:true}).eq("status","review");
     const githubRepairAccess=await checkGithubRepairAccess();
+    const {data:lastGithubCheck}=await db.from("office_activities").select("details").eq("activity_type","github_repair_access_check").order("occurred_at",{ascending:false}).limit(1).maybeSingle();
+    if(lastGithubCheck?.details?.reason!==githubRepairAccess.reason||lastGithubCheck?.details?.push_access!==githubRepairAccess.push_access){
+      await db.from("office_activities").insert({activity_type:"github_repair_access_check",summary:githubRepairAccess.reason==="ready"?"GitHub repair token valid dan akses repository tersedia":"GitHub repair token perlu diperiksa",details:githubRepairAccess});
+    }
     return respond(200,{ok:true,checked_at:now.toISOString(),stale_tasks_moved:(stale||[]).length,retried_tasks:retryCount,auto_run_completed:autoRunCount,provider_configured:!!providerKey,github_repair:githubRepairAccess,queued:queued||0,blocked:blocked||0,awaiting_review:review||0});
   }
   if(action==="daily_report"){
