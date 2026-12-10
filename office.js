@@ -3,7 +3,8 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 const SUPABASE_URL = "https://oktbpyuyveqegukfeydy.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9rdGJweXV5dmVxZWd1a2ZleWR5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NzcwMDIsImV4cCI6MjExMTM1MzAwMn0.Z4OxloR_WEwTWBUSd9J4nyHMRCVjvql028xGHlWWaU4";
-const CEO_EMAIL = "alpintandjung@gmail.com";\nconst OFFICE_RUNTIME_URL = SUPABASE_URL + "/functions/v1/office-agent-runtime";
+const CEO_EMAIL = "alpintandjung@gmail.com";
+const OFFICE_RUNTIME_URL = SUPABASE_URL + "/functions/v1/office-agent-runtime";
 const roles = [
  {id:"coo",name:"Chief Operating Officer",short:"COO",initials:"CO",room:"Operations Hub",color:0x9a6bff,desc:"Mengatur operasional harian dan koordinasi seluruh karyawan AI."},
  {id:"crm",name:"Customer Relations Manager",short:"CRM",initials:"CR",room:"Customer Care",color:0x54a8ff,desc:"Menangani percakapan pelanggan, keluhan, dan kepuasan pelanggan."},
@@ -14,7 +15,8 @@ const roles = [
  {id:"bi",name:"Business Intelligence Analyst",short:"BI",initials:"BI",room:"Analytics Room",color:0x8fa7ff,desc:"Menganalisis transaksi, tren, dan performa bisnis."},
  {id:"qa",name:"Quality Assurance & Risk Manager",short:"QA",initials:"QA",room:"Quality & Risk",color:0xe18c75,desc:"Memeriksa kualitas kerja, risiko, dan kepatuhan SOP."}
 ];
-const accessScreen=document.getElementById("accessScreen");\nlet officeDb=null;
+const accessScreen=document.getElementById("accessScreen");
+let officeDb=null;
 async function authorize(){
  try{
   const {createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
@@ -40,13 +42,18 @@ async function loadOfficeData(sb){
  if(tasksRes.error) throw tasksRes.error;
  if(activityRes.error) throw activityRes.error;
  const staff=staffRes.data||[],tasks=tasksRes.data||[],activities=activityRes.data||[];
- const [meetingRes,memoryRes]=await Promise.all([sb.from("office_meetings").select("id,title,meeting_type,status,started_at,created_at").order("created_at",{ascending:false}).limit(12),sb.from("office_memory").select("id,category,content,importance,created_at").eq("memory_scope","shared").order("importance",{ascending:false}).limit(8)]);\n const byRole=new Map(staff.map(x=>[x.role_key,x]));
+ const [meetingRes,memoryRes]=await Promise.all([sb.from("office_meetings").select("id,title,meeting_type,status,started_at,created_at").order("created_at",{ascending:false}).limit(12),sb.from("office_memory").select("id,category,content,importance,created_at").eq("memory_scope","shared").order("importance",{ascending:false}).limit(8)]);
+ const byRole=new Map(staff.map(x=>[x.role_key,x]));
  roles.forEach(r=>{const row=byRole.get(roleKeyById[r.id]);if(row){r.dbId=row.id;r.displayName=row.display_name||"";r.personalityText=row.personality?.description||"";r.status=row.status;r.enabled=row.is_enabled;}});
  addStaffList();
  const active=staff.filter(x=>x.status==="working"||x.status==="meeting").length;
  const waiting=tasks.filter(x=>x.status==="backlog"||x.status==="queued").length;
  document.getElementById("workingCount").textContent=String(active);
- document.getElementById("waitingCount").textContent=String(waiting);\n populateEmployeeSelects(staff);\n renderTasks(tasks,staff);\n renderMeetings(meetingRes.data||[],staff);\n renderMemory(memoryRes.data||[]);
+ document.getElementById("waitingCount").textContent=String(waiting);
+ populateEmployeeSelects(staff);
+ renderTasks(tasks,staff);
+ renderMeetings(meetingRes.data||[],staff);
+ renderMemory(memoryRes.data||[]);
  const activityBox=document.querySelector(".activity-empty");
  if(activities.length){
   const staffNames=new Map(staff.map(x=>[x.id,x.display_name||x.title]));
@@ -149,7 +156,10 @@ async function loadChat(sb,employeeId){
  box.innerHTML=(data||[]).map(m=>`<div class="chat-bubble ${m.sender_type==="ceo"?"from-ceo":"from-agent"}"><small>${m.sender_type==="ceo"?"CEO":m.sender_type==="employee"?"Karyawan":"Sistem"}</small><p>${escapeHtml(m.body)}</p></div>`).join("")||'<p class="empty-note">Belum ada percakapan dengan karyawan ini.</p>';
  box.scrollTop=box.scrollHeight;
 }
-function bindOfficeControls(sb){\n officeDb=sb;\n document.getElementById("taskList").addEventListener("change",async e=>{const id=e.target.dataset.taskStatus;if(!id)return;const status=e.target.value;const patch={status,started_at:status==="in_progress"?new Date().toISOString():undefined,completed_at:status==="done"?new Date().toISOString():null};const {error}=await sb.from("office_tasks").update(patch).eq("id",id);if(error)alert("Gagal memperbarui tugas: "+error.message);await loadOfficeData(sb);});\n document.getElementById("meetingList").addEventListener("change",async e=>{const id=e.target.dataset.meetingStatus;if(!id)return;const status=e.target.value;const patch={status,started_at:status==="in_progress"?new Date().toISOString():undefined,ended_at:status==="completed"?new Date().toISOString():null};const {error}=await sb.from("office_meetings").update(patch).eq("id",id);if(error)alert("Gagal memperbarui rapat: "+error.message);await loadOfficeData(sb);});
+function bindOfficeControls(sb){
+ officeDb=sb;
+ document.getElementById("taskList").addEventListener("change",async e=>{const id=e.target.dataset.taskStatus;if(!id)return;const status=e.target.value;const patch={status,started_at:status==="in_progress"?new Date().toISOString():undefined,completed_at:status==="done"?new Date().toISOString():null};const {error}=await sb.from("office_tasks").update(patch).eq("id",id);if(error)alert("Gagal memperbarui tugas: "+error.message);await loadOfficeData(sb);});
+ document.getElementById("meetingList").addEventListener("change",async e=>{const id=e.target.dataset.meetingStatus;if(!id)return;const status=e.target.value;const patch={status,started_at:status==="in_progress"?new Date().toISOString():undefined,ended_at:status==="completed"?new Date().toISOString():null};const {error}=await sb.from("office_meetings").update(patch).eq("id",id);if(error)alert("Gagal memperbarui rapat: "+error.message);await loadOfficeData(sb);});
  document.getElementById("taskForm").addEventListener("submit",async e=>{
   e.preventDefault();const title=document.getElementById("taskTitle").value.trim(),assigned=document.getElementById("taskAssignee").value;
   if(!title||!assigned)return;
