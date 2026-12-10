@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>AL-STORE · Kantor Game Preview</title>
+<link rel="stylesheet" href="/office-game-preview.css">
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="c" width="960" height="540">Browser tidak mendukung Canvas.</canvas>
+    <div id="hud"><button id="btnInfo" aria-label="Info">📊</button><span id="pills"></span></div>
+    <div id="demoTag" hidden>DEMO · data simulasi, bukan sistem asli</div>
+  </div>
+  <button id="btnChat">💬 CHAT KANTOR</button>
+</div>
+<div id="modal" hidden>
+  <div class="sheet">
+    <header><div><b id="mTitle"></b><small id="mSub"></small></div><button id="mClose" aria-label="Tutup">✕</button></header>
+    <div id="mBody"></div>
+  </div>
+</div>
+<script>
+/* Isi sesuai backend lama (endpoint, auth). Contoh:
+window.OFFICE_CONFIG={base:'',statusPath:'/api/...',getToken:()=>localStorage.getItem('token')} */
+</script>
+<script type="module" src="/office-game-preview.js"></script>
+</body>
+</html>
