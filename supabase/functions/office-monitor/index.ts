@@ -98,6 +98,21 @@ Deno.serve(async(req:Request)=>{
       const {count}=await db.from("office_tasks").select("id",{count:"exact",head:true}).eq("assigned_to",emp.id).eq("status","in_progress");
       if(!count)await db.from("office_employees").update({status:"idle"}).eq("id",emp.id);
     }
+    const {data:failedJobs}=await db.from("office_tasks").select("id,title,result,assigned_to")
+      .eq("status","blocked").not("assigned_to","is",null).order("updated_at",{ascending:true}).limit(20);
+    let retryCount=0;
+    for(const failed of failedJobs||[]){
+      const failure=String(failed.result?.error||"");
+      const attempts=Number(failed.result?.retry_count||0);
+      const transient=/Provider HTTP (429|500|502|503|504)|fetch failed|timed out|network|Jawaban kosong|hasil kosong/i.test(failure);
+      if(!transient||attempts>=2)continue;
+      const {data:retryClaim}=await db.from("office_tasks").update({status:"queued",started_at:null,completed_at:null,result:{...failed.result,retry_count:attempts+1,last_retry_at:now.toISOString()}})
+        .eq("id",failed.id).eq("status","blocked").select("id").maybeSingle();
+      if(retryClaim){
+        retryCount++;
+        await db.from("office_activities").insert({task_id:failed.id,employee_id:failed.assigned_to,activity_type:"task_retry",summary:"Tugas otomatis dimasukkan ulang setelah kegagalan sementara",details:{retry_count:attempts+1}});
+      }
+    }
     const {count:queued}=await db.from("office_tasks").select("id",{count:"exact",head:true}).in("status",["queued","backlog"]);
     const {count:blocked}=await db.from("office_tasks").select("id",{count:"exact",head:true}).eq("status","blocked");
     let autoRunCount=0;
@@ -149,7 +164,7 @@ Deno.serve(async(req:Request)=>{
       }
     }
     const {count:review}=await db.from("office_tasks").select("id",{count:"exact",head:true}).eq("status","review");
-    return respond(200,{ok:true,checked_at:now.toISOString(),stale_tasks_moved:(stale||[]).length,auto_run_completed:autoRunCount,provider_configured:!!providerKey,queued:queued||0,blocked:blocked||0,awaiting_review:review||0});
+    return respond(200,{ok:true,checked_at:now.toISOString(),stale_tasks_moved:(stale||[]).length,retried_tasks:retryCount,auto_run_completed:autoRunCount,provider_configured:!!providerKey,queued:queued||0,blocked:blocked||0,awaiting_review:review||0});
   }
   if(action==="daily_report"){
     const since=new Date(now.getTime()-24*60*60*1000).toISOString();
