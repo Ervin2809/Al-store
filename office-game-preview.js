@@ -131,13 +131,13 @@ async function bootPreview() {
 function showPreviewLogin(sb) {
   const gate = document.createElement('div');
   gate.id = 'previewLoginGate';
-  gate.innerHTML = '<form><h2>Masuk ke Kantor Game</h2><p>Preview ini memakai akses CEO AL-STORE. Login dilakukan langsung ke Supabase; password tidak dikirim ke ChatGPT.</p><label>Email CEO</label><input name="email" type="email" autocomplete="username" value="' + CEO_EMAIL + '" required><label>Password</label><input name="password" type="password" autocomplete="current-password" required><button type="submit">Masuk ke preview</button><small role="status"></small></form>';
+  gate.innerHTML = '<form><h2>Masuk ke Kantor Game</h2><p>Gunakan akun Google yang biasa dipakai masuk ke AL-STORE.</p><button type="button" id="googleLogin">🔐 Masuk dengan Google</button><small role="status">Login aman melalui Google dan Supabase.</small></form>';
   Object.assign(gate.style,{position:'fixed',inset:'0',zIndex:'9999',background:'linear-gradient(135deg,#211444,#56338b)',display:'grid',placeItems:'center',padding:'20px',fontFamily:'system-ui'});
   const form=gate.querySelector('form');
-  Object.assign(form.style,{width:'min(100%,420px)',background:'#fff',color:'#222',padding:'24px',borderRadius:'20px',display:'grid',gap:'12px',boxShadow:'0 20px 60px #0005'});
-  form.querySelectorAll('input').forEach(i=>Object.assign(i.style,{padding:'14px',border:'1px solid #ccc',borderRadius:'10px',fontSize:'16px',width:'100%'}));
-  form.querySelector('button').style.cssText='padding:14px;border:0;border-radius:12px;background:#7447db;color:white;font-weight:800;font-size:16px';
-  form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('button'),note=form.querySelector('[role=status]');button.disabled=true;note.textContent='Memeriksa akses CEO…';try{const {data,error}=await sb.auth.signInWithPassword({email:form.email.value.trim(),password:form.password.value});if(error)throw error;if(data.user?.email?.toLowerCase()!==CEO_EMAIL){await sb.auth.signOut();throw new Error('Akun ini bukan akun CEO AL-STORE.');}gate.remove();startOfficePreview();}catch(err){note.textContent='Gagal login: '+err.message;}finally{button.disabled=false;}};
+  Object.assign(form.style,{width:'min(100%,420px)',background:'#fff',color:'#222',padding:'24px',borderRadius:'20px',display:'grid',gap:'14px',boxShadow:'0 20px 60px #0005'});
+  const button=form.querySelector('button');
+  button.style.cssText='padding:15px;border:0;border-radius:12px;background:#7447db;color:white;font-weight:800;font-size:16px;min-height:50px';
+  button.onclick=async()=>{const note=form.querySelector('[role=status]');button.disabled=true;note.textContent='Mengalihkan ke Google…';try{const {data,error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.href, queryParams:{prompt:'select_account'}}});if(error)throw error;}catch(err){note.textContent='Gagal membuka Google: '+err.message;button.disabled=false;}};
   document.body.append(gate);
 }
 function startOfficePreview() {
