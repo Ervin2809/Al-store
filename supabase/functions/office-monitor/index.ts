@@ -21,17 +21,6 @@ async function notifyOfficeEmail(text:string){
  try{const r=await fetch(url+"/functions/v1/office-email",{method:"POST",headers:{"Content-Type":"application/json","apikey":key,"Authorization":"Bearer "+key,"x-office-monitor-secret":cfg.value},body:JSON.stringify({subject:"Laporan harian AL-STORE OFFICIAL",text})});return r.ok;}catch{return false;}
 }
 
-async function sendTelegram(text:string){
- const token=Deno.env.get("OFFICE_TELEGRAM_BOT_TOKEN"),chat=Deno.env.get("OFFICE_TELEGRAM_CHAT_ID");
- if(!token||!chat)return {configured:false,ok:false};
- try{const r=await fetch(`https://api.telegram.org/bot${token}/sendMessage`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:chat,text,disable_web_page_preview:true})});return {configured:true,ok:r.ok};}catch{return {configured:true,ok:false};}
-}
-async function sendOfficeEmail(subject:string,text:string){
- const token=Deno.env.get("CF_EMAIL_API_TOKEN"),account=Deno.env.get("CF_ACCOUNT_ID"),to=Deno.env.get("OFFICE_EMAIL_TO"),from=Deno.env.get("OFFICE_EMAIL_FROM");
- if(!token||!account||!to||!from)return {configured:false,ok:false};
- try{const r=await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/email/sending/send`,{method:"POST",headers:{"Authorization":`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({to,from:{address:from,name:"AL-STORE OFFICIAL · Kantor CEO"},subject,text,html:`<div style="font-family:Arial,sans-serif;white-space:pre-wrap">${text.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")}</div>`})});return {configured:true,ok:r.ok};}catch{return {configured:true,ok:false};}
-}
-
 Deno.serve(async(req:Request)=>{
   if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
   if(req.method!=="POST")return respond(405,{error:"Method not allowed"});
@@ -54,7 +43,7 @@ Deno.serve(async(req:Request)=>{
       await db.from("office_activities").insert({employee_id:task.assigned_to,task_id:task.id,activity_type:"task_stale",summary:`Tugas "${task.title}" dipindahkan ke BLOCKED oleh monitor kantor`,details:{threshold_minutes:45}});
       await db.from("office_messages").insert({conversation_key:"main",sender_type:"system",body:`⚠️ Tugas "${task.title}" terdeteksi macet lebih dari 45 menit dan dipindahkan ke BLOCKED. Perlu ditinjau CEO.`,message_type:"system",metadata:{task_id:task.id,alert_type:"stale_task"}});
       await notifyOfficeTelegram(`⚠️ ALSTORE OFFICE\\nTugas "${task.title}" macet lebih dari 45 menit dan dipindahkan ke BLOCKED. Perlu ditinjau CEO.`);
-      await sendTelegram(`⚠️ ALSTORE OFFICE\\nTugas "${task.title}" macet lebih dari 45 menit dan dipindahkan ke BLOCKED. Perlu ditinjau CEO.`);
+
     }
     const {data:working}=await db.from("office_employees").select("id,display_name,title").eq("status","working");
     for(const emp of working||[]){
@@ -126,10 +115,9 @@ Deno.serve(async(req:Request)=>{
     const {error}=await db.from("office_messages").insert({conversation_key:"main",sender_type:"system",body:summary,message_type:"system",metadata:{report_date:now.toISOString().slice(0,10)}});
     if(error)return respond(500,{error:"Gagal menyimpan laporan harian."});
     await db.from("office_activities").insert({activity_type:"daily_report",summary:"Laporan harian kantor dibuat otomatis",details:{generated_at:now.toISOString()}});
-    const [telegramDelivery,emailDelivery]=await Promise.all([notifyOfficeTelegram(summary),notifyOfficeEmail(summary)]);
     const [telegramDelivery,emailDelivery]=await Promise.all([
-      sendTelegram(summary),
-      sendOfficeEmail("Laporan harian AL-STORE OFFICIAL",summary)
+      notifyOfficeTelegram(summary),
+      notifyOfficeEmail(summary)
     ]);
     return respond(200,{ok:true,report:summary,telegram_delivery:telegramDelivery,email_delivery:emailDelivery});
   }
