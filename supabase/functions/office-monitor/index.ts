@@ -179,7 +179,8 @@ Deno.serve(async(req:Request)=>{
       }
     }
     const {count:review}=await db.from("office_tasks").select("id",{count:"exact",head:true}).eq("status","review");
-    const githubRepairAccess=await checkGithubRepairAccess();\n    return respond(200,{ok:true,checked_at:now.toISOString(),stale_tasks_moved:(stale||[]).length,retried_tasks:retryCount,auto_run_completed:autoRunCount,provider_configured:!!providerKey,github_repair:githubRepairAccess,queued:queued||0,blocked:blocked||0,awaiting_review:review||0});
+    const githubRepairAccess=await checkGithubRepairAccess();
+    return respond(200,{ok:true,checked_at:now.toISOString(),stale_tasks_moved:(stale||[]).length,retried_tasks:retryCount,auto_run_completed:autoRunCount,provider_configured:!!providerKey,github_repair:githubRepairAccess,queued:queued||0,blocked:blocked||0,awaiting_review:review||0});
   }
   if(action==="daily_report"){
     const since=new Date(now.getTime()-24*60*60*1000).toISOString();
