@@ -104,7 +104,7 @@ Deno.serve(async (req: Request) => {
         `PRIORITAS: ${task.priority}`,
         `DESKRIPSI: ${task.description || "Tidak ada deskripsi tambahan."}`,
         wantsRepoChange
-          ? "MODE PERUBAHAN REPOSITORY: tugas ditandai [GITHUB_CHANGE]. Keluarkan HANYA JSON valid dengan properti filePath, title, description, content. content harus berisi isi lengkap satu file. Hanya boleh mengubah office.html, office.css, atau office.js. Perubahan akan langsung di-commit ke branch main dan memicu deployment produksi Cloudflare Pages. Jangan sentuh pembayaran, saldo, order, auth, secrets, database, migrations, workflows, atau konfigurasi infrastruktur."
+          ? "MODE PERUBAHAN REPOSITORY: tugas ditandai [GITHUB_CHANGE]. Keluarkan HANYA JSON valid dengan properti filePath, title, description, content. content harus berisi isi lengkap satu file. Hanya boleh mengubah office.html, office.css, atau office.js. Perubahan akan dibuat di branch terpisah sebagai Draft Pull Request. Tidak ada perubahan produksi sebelum CI, QA, dan persetujuan CEO. Jangan sentuh pembayaran, saldo, order, auth, secrets, database, migrations, workflows, atau konfigurasi infrastruktur."
           : "Kerjakan sesuai tanggung jawab jabatan. Berikan hasil konkret, langkah yang disarankan, risiko, dan data yang masih dibutuhkan.",
         "Jangan mengaku telah mengubah sistem eksternal. Jangan melakukan tindakan keuangan, saldo, pembayaran, order, autentikasi, atau keamanan."
       ].join("\n");
@@ -171,13 +171,14 @@ Deno.serve(async (req: Request) => {
         });
         const githubResult = await githubResponse.json();
         if (!githubResponse.ok || !githubResult?.ok) throw new Error(githubResult?.error || "Pengajuan perubahan GitHub gagal.");
-        output = `Draft Pull Request berhasil dibuat: ${githubResult.pullRequest.url}\\nBranch: ${githubResult.branch}\\nStatus: menunggu CI, QA, dan review CEO. Tidak ada perubahan yang digabung ke main.`;
+        output = `Draft Pull Request berhasil dibuat: ${githubResult.pullRequest?.url || "URL belum tersedia"}\\nBranch: ${githubResult.branch || "branch terpisah"}\\nStatus: menunggu CI, QA, dan review CEO. Tidak ada perubahan yang digabung ke main.`;
       }
       const conversationKey = `employee:${employee.id}`;
-      await admin.from("office_tasks").update({ status: "done", completed_at: new Date().toISOString(), result: { output: output.trim(), model: result.model || selectedModel, deployment_triggered: wantsRepoChange } }).eq("id", task.id);
+      const taskStatus = wantsRepoChange ? "review" : "done";
+      await admin.from("office_tasks").update({ status: taskStatus, completed_at: wantsRepoChange ? null : new Date().toISOString(), result: { output: output.trim(), model: result.model || selectedModel, deployment_triggered: false, review_required: wantsRepoChange } }).eq("id", task.id);
       await admin.from("office_messages").insert({ conversation_key: conversationKey, sender_type: "employee", sender_employee_id: employee.id, body: `Laporan tugas: ${task.title}\n\n${output.trim()}`, message_type: "handoff", metadata: { task_id: task.id, model: result.model || selectedModel } });
-      await admin.from("office_activities").insert({ employee_id: employee.id, task_id: task.id, activity_type: "task_report", summary: `${employee.display_name || employee.title} menyelesaikan tugas otomatis`, details: { model: result.model || selectedModel } });
-      return reply(200, { ok: true, taskId: task.id, status: "done", output: output.trim() });
+      await admin.from("office_activities").insert({ employee_id: employee.id, task_id: task.id, activity_type: "task_report", summary: wantsRepoChange ? `${employee.display_name || employee.title} mengajukan Draft PR; menunggu review CEO` : `${employee.display_name || employee.title} menyelesaikan tugas otomatis`, details: { model: result.model || selectedModel, review_required: wantsRepoChange, production_changed: false } });
+      return reply(200, { ok: true, taskId: task.id, status: taskStatus, output: output.trim() });
     } catch (error) {
       await admin.from("office_tasks").update({ status: "blocked", result: { error: String(error).slice(0, 300) } }).eq("id", task.id);
       return reply(502, { error: "Tugas gagal diproses AI dan dipindahkan ke status blocked." });
