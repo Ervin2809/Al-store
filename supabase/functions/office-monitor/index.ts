@@ -8,6 +8,21 @@ const cors = {
   "Content-Type": "application/json",
 };
 const respond=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:cors});
+async function checkGithubRepairAccess(){
+ const token=Deno.env.get("GITHUB_REPAIR_TOKEN");
+ if(!token)return {configured:false,repository_access:false,push_access:false,reason:"secret_missing"};
+ try{
+  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),7000);
+  const response=await fetch("https://api.github.com/repos/Ervin2809/Al-store",{
+   headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","User-Agent":"ALSTORE-Office-Monitor"},
+   signal:controller.signal
+  });clearTimeout(timer);
+  if(!response.ok)return {configured:true,repository_access:false,push_access:false,reason:"github_http_"+response.status};
+  const data=await response.json();
+  return {configured:true,repository_access:true,push_access:data.permissions?.push===true,reason:data.permissions?.push===true?"ready":"token_has_no_push_access"};
+ }catch(error){return {configured:true,repository_access:false,push_access:false,reason:"probe_failed:"+String(error).slice(0,100)};}
+}
+
 async function notifyOfficeTelegram(text:string){
  const url=Deno.env.get("SUPABASE_URL")!,key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
  const {data:cfg}=await createClient(url,key,{auth:{persistSession:false}}).from("ai_config").select("value").eq("key","webhook_secret").maybeSingle();
@@ -164,7 +179,7 @@ Deno.serve(async(req:Request)=>{
       }
     }
     const {count:review}=await db.from("office_tasks").select("id",{count:"exact",head:true}).eq("status","review");
-    return respond(200,{ok:true,checked_at:now.toISOString(),stale_tasks_moved:(stale||[]).length,retried_tasks:retryCount,auto_run_completed:autoRunCount,provider_configured:!!providerKey,queued:queued||0,blocked:blocked||0,awaiting_review:review||0});
+    const githubRepairAccess=await checkGithubRepairAccess();\n    return respond(200,{ok:true,checked_at:now.toISOString(),stale_tasks_moved:(stale||[]).length,retried_tasks:retryCount,auto_run_completed:autoRunCount,provider_configured:!!providerKey,github_repair:githubRepairAccess,queued:queued||0,blocked:blocked||0,awaiting_review:review||0});
   }
   if(action==="daily_report"){
     const since=new Date(now.getTime()-24*60*60*1000).toISOString();
