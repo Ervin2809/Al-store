@@ -7,6 +7,54 @@ const cors = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json",
 };
+
+
+
+// Normalize standard and BangunWeb compact OpenAI-compatible message envelopes.
+function extractProviderText(result: any): string {
+  const roots = [result, result?.data, result?.result, result?.response, result?.body];
+  for (const root of roots) {
+    const choice = root?.choices?.[0];
+    const message = choice?.message ?? choice?.m ?? choice?.delta;
+    const content = message?.content ?? message?.c ?? choice?.text;
+    if (typeof content === "string" && content.trim()) return content;
+    if (Array.isArray(content)) {
+      const joined = content.map((part: any) => typeof part === "string" ? part : (part?.text || part?.content || "")).join("\n");
+      if (joined.trim()) return joined;
+    }
+    if (typeof root?.output_text === "string" && root.output_text.trim()) return root.output_text;
+    if (Array.isArray(root?.output)) {
+      const joined = root.output.flatMap((item: any) => item?.content || []).map((part: any) => part?.text || "").join("\n");
+      if (joined.trim()) return joined;
+    }
+  }
+  return "";
+}
+function providerShape(result: any) {
+  const root = result?.data ?? result?.result ?? result?.response ?? result;
+  const choice = root?.choices?.[0];
+  const message = choice?.message ?? choice?.m ?? choice?.delta;
+  const content = message?.content ?? message?.c ?? choice?.text;
+  return {
+    topKeys: result && typeof result === "object" ? Object.keys(result).slice(0, 20) : [typeof result],
+    choiceKeys: choice && typeof choice === "object" ? Object.keys(choice).slice(0, 20) : [],
+    messageKeys: message && typeof message === "object" ? Object.keys(message).slice(0, 20) : [],
+    contentType: typeof content,
+    finishReason: choice?.finish_reason ?? null,
+    reasoningChars: typeof message?.reasoning_content === "string" ? message.reasoning_content.length : 0,
+    completionTokens: root?.usage?.completion_tokens ?? null,
+    contentArrayTypes: Array.isArray(content) ? content.map((x: any) => typeof x === "object" ? Object.keys(x).slice(0, 8) : typeof x) : []
+  };
+}
+async function readProviderJson(response: Response): Promise<any> {
+  const raw = await response.text();
+  let parsed: any;
+  try { parsed = JSON.parse(raw); }
+  catch { throw new Error(`Provider returned non-JSON (HTTP ${response.status}): ${raw.slice(0, 240)}`); }
+  if (!response.ok) throw new Error(parsed?.error?.message || parsed?.message || `Provider HTTP ${response.status}`);
+  return parsed;
+}
+
 function reply(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), { status, headers: cors });
 }
@@ -50,11 +98,14 @@ Deno.serve(async (req: Request) => {
     await admin.from("office_tasks").update({ status: "in_progress", started_at: new Date().toISOString() }).eq("id", task.id);
     await admin.from("office_employees").update({ status: "working" }).eq("id", employee.id);
     try {
+      const wantsRepoChange = employee.role_key === "cto" && /\[GITHUB_CHANGE\]/i.test(task.description || "");
       const taskPrompt = [
         `TUGAS: ${task.title}`,
         `PRIORITAS: ${task.priority}`,
         `DESKRIPSI: ${task.description || "Tidak ada deskripsi tambahan."}`,
-        "Kerjakan sesuai tanggung jawab jabatan. Berikan hasil konkret, langkah yang disarankan, risiko, dan data yang masih dibutuhkan.",
+        wantsRepoChange
+          ? "MODE PERUBAHAN REPOSITORY: tugas ditandai [GITHUB_CHANGE]. Keluarkan HANYA JSON valid dengan properti filePath, title, description, content. content harus berisi isi lengkap satu file. Hanya boleh mengubah office.html, office.css, atau office.js. Perubahan akan langsung di-commit ke branch main dan memicu deployment produksi Cloudflare Pages. Jangan sentuh pembayaran, saldo, order, auth, secrets, database, migrations, workflows, atau konfigurasi infrastruktur."
+          : "Kerjakan sesuai tanggung jawab jabatan. Berikan hasil konkret, langkah yang disarankan, risiko, dan data yang masih dibutuhkan.",
         "Jangan mengaku telah mengubah sistem eksternal. Jangan melakukan tindakan keuangan, saldo, pembayaran, order, autentikasi, atau keamanan."
       ].join("\n");
       const response = await fetch("https://router.bangunweb.com/v1/chat/completions", {
@@ -63,17 +114,70 @@ Deno.serve(async (req: Request) => {
         body: JSON.stringify({ model: selectedModel, messages: [
           { role: "system", content: `Kamu adalah ${employee.display_name || employee.title} di AL-STORE OFFICIAL. Jabatan: ${employee.title}. Karakter: ${JSON.stringify(employee.personality || {})}. Memori relevan: ${memoryContext || "Belum ada memori tersimpan."}. Gunakan Bahasa Indonesia natural, teliti, dan jujur. Minta persetujuan CEO untuk tindakan sensitif.` },
           { role: "user", content: taskPrompt }
-        ], temperature: 0.55, max_tokens: 1200 })
+        ], temperature: 0.55, max_tokens: 4096 })
       });
-      const result = await response.json();
+      const result = await readProviderJson(response);
       if (!response.ok) throw new Error(result?.error?.message || `Provider HTTP ${response.status}`);
-      const output = result?.choices?.[0]?.message?.content;
-      if (typeof output !== "string" || !output.trim()) throw new Error("Provider mengembalikan hasil kosong.");
+      let output = extractProviderText(result);
+      if (typeof output !== "string" || !output.trim()) {
+        const retryResponse = await fetch("https://router.bangunweb.com/v1/chat/completions", {
+          method: "POST",
+          headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ model: selectedModel, messages: [
+            { role: "system", content: `Kamu adalah ${employee.display_name || employee.title} di AL-STORE OFFICIAL. Berikan hasil kerja yang konkret dalam Bahasa Indonesia.` },
+            { role: "user", content: taskPrompt + "\\n\\nPercobaan sebelumnya kosong. Kerjakan sekarang dan jangan mengirim jawaban kosong." }
+          ], temperature: 0.2, max_tokens: 4096 })
+        });
+        const retryResult = await readProviderJson(retryResponse);
+        output = extractProviderText(retryResult);
+        if (!retryResponse.ok || typeof output !== "string" || !output.trim()) {
+          throw new Error(retryResult?.error?.message || `Provider tetap mengembalikan hasil kosong; schema=${JSON.stringify(providerShape(retryResult))}`);
+        }
+      }
+      if (wantsRepoChange) {
+        let proposal: any;
+        const parseProposal = (value: string) => {
+          const cleaned = value.trim().replace(/^\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}$/i, "");
+          try { return JSON.parse(cleaned); } catch {
+            const start = cleaned.indexOf("{");
+            const end = cleaned.lastIndexOf("}");
+            if (start >= 0 && end > start) return JSON.parse(cleaned.slice(start, end + 1));
+            throw new Error("JSON proposal tidak ditemukan.");
+          }
+        };
+        try {
+          proposal = parseProposal(output);
+        } catch {
+          const retryResponse = await fetch("https://router.bangunweb.com/v1/chat/completions", {
+            method: "POST",
+            headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ model: selectedModel, messages: [
+              { role: "system", content: "Kamu adalah CTO AI. Keluarkan HANYA satu objek JSON valid tanpa markdown atau teks tambahan." },
+              { role: "user", content: taskPrompt + "\\n\\nJawaban sebelumnya tidak valid. Ulangi sebagai JSON valid dengan properti filePath, title, description, content. Tanpa code fence." }
+            ], temperature: 0.1, max_tokens: 4096 })
+          });
+          const retryResult = await readProviderJson(retryResponse);
+          const retryOutput = extractProviderText(retryResult);
+          if (!retryResponse.ok || typeof retryOutput !== "string" || !retryOutput.trim()) {
+            throw new Error(retryResult?.error?.message || "Provider gagal mengulang JSON proposal.");
+          }
+          try { proposal = parseProposal(retryOutput); }
+          catch { throw new Error("CTO tetap tidak mengembalikan JSON proposal yang valid setelah satu kali perbaikan format."); }
+        }
+        const githubResponse = await fetch(`${url}/functions/v1/office-github-agent`, {
+          method: "POST",
+          headers: { "Authorization": `Bearer ${token}`, "apikey": anonKey, "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "propose_change", taskId: task.id, employeeId: employee.id, ...proposal })
+        });
+        const githubResult = await githubResponse.json();
+        if (!githubResponse.ok || !githubResult?.ok) throw new Error(githubResult?.error || "Pengajuan perubahan GitHub gagal.");
+        output = `Draft Pull Request berhasil dibuat: ${githubResult.pullRequest.url}\\nBranch: ${githubResult.branch}\\nStatus: menunggu CI, QA, dan review CEO. Tidak ada perubahan yang digabung ke main.`;
+      }
       const conversationKey = `employee:${employee.id}`;
-      await admin.from("office_tasks").update({ status: "review", result: { output: output.trim(), model: result.model || selectedModel } }).eq("id", task.id);
+      await admin.from("office_tasks").update({ status: "done", completed_at: new Date().toISOString(), result: { output: output.trim(), model: result.model || selectedModel, deployment_triggered: wantsRepoChange } }).eq("id", task.id);
       await admin.from("office_messages").insert({ conversation_key: conversationKey, sender_type: "employee", sender_employee_id: employee.id, body: `Laporan tugas: ${task.title}\n\n${output.trim()}`, message_type: "handoff", metadata: { task_id: task.id, model: result.model || selectedModel } });
-      await admin.from("office_activities").insert({ employee_id: employee.id, task_id: task.id, activity_type: "task_report", summary: `${employee.display_name || employee.title} menyelesaikan pekerjaan dan mengirim hasil untuk review`, details: { model: result.model || selectedModel } });
-      return reply(200, { ok: true, taskId: task.id, status: "review", output: output.trim() });
+      await admin.from("office_activities").insert({ employee_id: employee.id, task_id: task.id, activity_type: "task_report", summary: `${employee.display_name || employee.title} menyelesaikan tugas otomatis`, details: { model: result.model || selectedModel } });
+      return reply(200, { ok: true, taskId: task.id, status: "done", output: output.trim() });
     } catch (error) {
       await admin.from("office_tasks").update({ status: "blocked", result: { error: String(error).slice(0, 300) } }).eq("id", task.id);
       return reply(502, { error: "Tugas gagal diproses AI dan dipindahkan ke status blocked." });
@@ -104,12 +208,12 @@ Deno.serve(async (req: Request) => {
     const response = await fetch("https://router.bangunweb.com/v1/chat/completions", {
       method: "POST",
       headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: selectedModel, messages, temperature: 0.65, max_tokens: 900 })
+      body: JSON.stringify({ model: selectedModel, messages, temperature: 0.65, max_tokens: 2048 })
     });
-    const result = await response.json();
+    const result = await readProviderJson(response);
     if (!response.ok) throw new Error(result?.error?.message || `Provider HTTP ${response.status}`);
-    const answer = result?.choices?.[0]?.message?.content;
-    if (typeof answer !== "string" || !answer.trim()) throw new Error("Provider mengembalikan jawaban kosong.");
+    const answer = extractProviderText(result);
+    if (typeof answer !== "string" || !answer.trim()) throw new Error(`Provider mengembalikan jawaban kosong; schema=${JSON.stringify(providerShape(result))}.`);
     const { error: saveError } = await admin.from("office_messages").insert({ conversation_key: conversationKey, sender_type: "employee", sender_employee_id: employee.id, body: answer.trim(), message_type: "chat", metadata: { model: result.model || selectedModel } });
     await admin.from("office_activities").insert({ employee_id: employee.id, activity_type: "ceo_chat", summary: `${employee.display_name || employee.title} membalas pesan CEO`, details: { conversation_key: conversationKey } });
     if (saveError) throw saveError;
