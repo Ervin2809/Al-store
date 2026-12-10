@@ -79,6 +79,19 @@
       </div>
       <div class="tool-panel">
         <div class="panel-heading"><div><span class="eyebrow">COMPANY MEMORY</span><h2>Memori perusahaan</h2></div></div>
+        <form id="memoryForm" class="office-form memory-form">
+          <select id="memoryCategory" aria-label="Kategori memori">
+            <option value="company_profile">Profil perusahaan</option>
+            <option value="products">Produk & layanan</option>
+            <option value="operations">Operasional</option>
+            <option value="policy">Kebijakan & batas wewenang</option>
+            <option value="technology">Teknologi</option>
+            <option value="decision">Keputusan CEO</option>
+          </select>
+          <textarea id="memoryContent" rows="3" maxlength="2000" placeholder="Tulis fakta atau keputusan perusahaan yang harus diingat semua karyawan AI…" required></textarea>
+          <div class="form-row"><label for="memoryImportance">Prioritas memori</label><select id="memoryImportance"><option value="5">Sangat penting</option><option value="4">Penting</option><option value="3" selected>Normal</option><option value="2">Rendah</option><option value="1">Konteks tambahan</option></select></div>
+          <button class="office-button" type="submit">Simpan ke memori bersama</button>
+        </form>
         <div id="memoryList" class="data-list"><p class="empty-note">Memuat memori…</p></div>
       </div>
     </section>
