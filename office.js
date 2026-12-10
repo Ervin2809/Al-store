@@ -15,6 +15,7 @@ const roles = [
  {id:"bi",name:"Business Intelligence Analyst",short:"BI",initials:"BI",room:"Analytics Room",color:0x8fa7ff,desc:"Menganalisis transaksi, tren, dan performa bisnis."},
  {id:"qa",name:"Quality Assurance & Risk Manager",short:"QA",initials:"QA",room:"Quality & Risk",color:0xe18c75,desc:"Memeriksa kualitas kerja, risiko, dan kepatuhan SOP."}
 ];
+const avatarModels = new Map();
 const accessScreen=document.getElementById("accessScreen");
 let officeDb=null;
 async function authorize(){
@@ -34,7 +35,7 @@ const roleKeyById={coo:"coo",crm:"customer_relations",finance:"finance",product:
 const statusLabels={offline:"Offline",idle:"Siap",working:"Sedang bekerja",meeting:"Sedang rapat",break:"Istirahat",error:"Perlu perhatian"};
 async function loadOfficeData(sb){
  const [staffRes,tasksRes,activityRes]=await Promise.all([
-  sb.from("office_employees").select("id,role_key,title,department,display_name,status,is_enabled").order("created_at"),
+  sb.from("office_employees").select("id,role_key,title,department,display_name,personality,model_config,status,is_enabled").order("created_at"),
   sb.from("office_tasks").select("id,title,description,status,priority,assigned_to,result,created_at"),
   sb.from("office_activities").select("id,employee_id,summary,activity_type,occurred_at").order("occurred_at",{ascending:false}).limit(8)
  ]);
@@ -44,7 +45,8 @@ async function loadOfficeData(sb){
  const staff=staffRes.data||[],tasks=tasksRes.data||[],activities=activityRes.data||[];
  const [meetingRes,memoryRes]=await Promise.all([sb.from("office_meetings").select("id,title,meeting_type,status,started_at,created_at").order("created_at",{ascending:false}).limit(12),sb.from("office_memory").select("id,category,content,importance,created_at").eq("memory_scope","shared").order("importance",{ascending:false}).limit(8)]);
  const byRole=new Map(staff.map(x=>[x.role_key,x]));
- roles.forEach(r=>{const row=byRole.get(roleKeyById[r.id]);if(row){r.dbId=row.id;r.displayName=row.display_name||"";r.personalityText=row.personality?.description||"";r.status=row.status;r.enabled=row.is_enabled;}});
+ roles.forEach(r=>{const row=byRole.get(roleKeyById[r.id]);if(row){r.dbId=row.id;r.displayName=row.display_name||"";r.personalityText=row.personality?.description||"";r.modelConfig=row.model_config||{};r.status=row.status;r.enabled=row.is_enabled;}});
+ roles.forEach(r=>{const model=avatarModels.get(r.id);if(!model)return;model.userData.status=r.status||"offline";const halo=model.userData.halo;if(halo){const colors={working:0x54d99b,meeting:0x69aaff,error:0xff6d76,idle:0xc4a0ff};halo.material.color.setHex(colors[r.status]??0x777080);}});
  addStaffList();
  const active=staff.filter(x=>x.status==="working"||x.status==="meeting").length;
  const waiting=tasks.filter(x=>x.status==="backlog"||x.status==="queued").length;
@@ -95,6 +97,7 @@ function openStaff(id){
  document.getElementById("staffDetail").innerHTML=`<div class="detail-role">${r.short} · STRUKTUR ORGANISASI</div><h2>${escapeHtml(r.displayName||r.name)}</h2><p>${escapeHtml(r.desc)}</p><p><b>Ruang kerja:</b> ${escapeHtml(r.room)}</p><span class="detail-state">${escapeHtml(statusLabels[r.status]||"Menunggu konfigurasi agen AI")}</span>
  <form id="employeeIdentityForm" class="office-form identity-form">
   <label>Nama karyawan AI<input id="employeeDisplayName" maxlength="60" value="${escapeHtml(r.displayName||"")}" placeholder="Nama yang disetujui CEO" required></label>
+  <label>Model AI khusus (opsional)<input id="employeeModel" maxlength="100" value="${escapeHtml(r.modelConfig?.model||"")}" placeholder="Kosong = model default bw-swift"></label>
   <label>Kepribadian dan gaya komunikasi<textarea id="employeePersonality" rows="3" maxlength="600" placeholder="Contoh: tegas, teliti, komunikatif, humor seperlunya">${escapeHtml(r.personalityText||"")}</textarea></label>
   <label class="enable-label"><input id="employeeEnabled" type="checkbox" ${r.enabled?"checked":""}> Aktifkan agen AI setelah identitas disimpan</label>
   <button class="office-button" type="submit">Simpan identitas & status</button>
@@ -104,10 +107,12 @@ function openStaff(id){
   const display_name=document.getElementById("employeeDisplayName").value.trim();
   if(!display_name){alert("Nama karyawan wajib diisi.");return;}
   const personalityText=document.getElementById("employeePersonality").value.trim();
+  const modelName=document.getElementById("employeeModel").value.trim();
+  const modelConfig=modelName?{model:modelName}:{};
   const is_enabled=document.getElementById("employeeEnabled").checked;
-  const {error}=await officeDb.from("office_employees").update({display_name,personality:{description:personalityText,voice:"natural",approved_by:"ceo"},is_enabled,status:is_enabled?"idle":"offline"}).eq("id",r.dbId);
+  const {error}=await officeDb.from("office_employees").update({display_name,personality:{description:personalityText,voice:"natural",approved_by:"ceo"},model_config:modelConfig,is_enabled,status:is_enabled?"idle":"offline"}).eq("id",r.dbId);
   if(error){alert("Gagal menyimpan: "+error.message);return;}
-  r.displayName=display_name;r.personalityText=personalityText;r.enabled=is_enabled;r.status=is_enabled?"idle":"offline";
+  r.displayName=display_name;r.personalityText=personalityText;r.modelConfig=modelConfig;r.enabled=is_enabled;r.status=is_enabled?"idle":"offline";
   document.getElementById("staffModal").hidden=true;await loadOfficeData(officeDb);
  });
  document.getElementById("staffModal").hidden=false;
@@ -137,9 +142,9 @@ function startScene(){
  label("OPERATIONS",-8,-6,"#c7a4ff");label("CUSTOMER CARE",-2.7,-6);label("FINANCE",2.7,-6);label("PRODUCT",8,-6);label("MARKETING",-8,2);label("TECHNOLOGY",-2.7,2);label("BUSINESS INTELLIGENCE",2.7,2);label("QUALITY & RISK",8,2);
  function box(w,h,d,color,x,y,z,material=null){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material||mat(color));o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o;}
  function desk(x,z,color=0x5b426f){box(2,.16,1.1,color,x,1,z);for(const dx of [-.82,.82])for(const dz of [-.38,.38])box(.09,1,.09,0x372943,x+dx,.48,z+dz);box(.82,.06,.48,0x191624,x,1.12,z-.06);box(.18,.1,.12,0x8c69bf,x,1.2,z-.06);}
- function avatar(x,z,color,id,status="offline"){const group=new THREE.Group();group.position.set(x,0,z);const skin=mat(0xe4b995),shirt=mat(color),dark=mat(0x211a2b);const body=new THREE.Mesh(new THREE.CylinderGeometry(.28,.34,.72,12),shirt);body.position.y=1.05;body.castShadow=true;group.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.24,16,12),skin);head.position.y=1.62;head.castShadow=true;group.add(head);const hair=new THREE.Mesh(new THREE.SphereGeometry(.245,16,8,0,Math.PI*2,0,Math.PI*.48),dark);hair.position.y=1.7;group.add(hair);const legs=new THREE.Mesh(new THREE.BoxGeometry(.38,.48,.25),dark);legs.position.y=.45;group.add(legs);const statusColor=status==="working"?0x54d99b:status==="meeting"?0x69aaff:status==="error"?0xff6d76:status==="idle"?0xc4a0ff:0x777080;const halo=new THREE.Mesh(new THREE.TorusGeometry(.34,.035,8,24),new THREE.MeshBasicMaterial({color:statusColor}));halo.rotation.x=Math.PI/2;halo.position.y=.12;group.add(halo);group.userData.staffId=id;group.userData.status=status;scene.add(group);return group;}
+ function avatar(x,z,color,id,status="offline"){const group=new THREE.Group();group.position.set(x,0,z);const skin=mat(0xe4b995),shirt=mat(color),dark=mat(0x211a2b);const body=new THREE.Mesh(new THREE.CylinderGeometry(.28,.34,.72,12),shirt);body.position.y=1.05;body.castShadow=true;group.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.24,16,12),skin);head.position.y=1.62;head.castShadow=true;group.add(head);const hair=new THREE.Mesh(new THREE.SphereGeometry(.245,16,8,0,Math.PI*2,0,Math.PI*.48),dark);hair.position.y=1.7;group.add(hair);const legs=new THREE.Mesh(new THREE.BoxGeometry(.38,.48,.25),dark);legs.position.y=.45;group.add(legs);const statusColor=status==="working"?0x54d99b:status==="meeting"?0x69aaff:status==="error"?0xff6d76:status==="idle"?0xc4a0ff:0x777080;const halo=new THREE.Mesh(new THREE.TorusGeometry(.34,.035,8,24),new THREE.MeshBasicMaterial({color:statusColor}));halo.rotation.x=Math.PI/2;halo.position.y=.12;group.add(halo);group.userData.halo=halo;group.userData.staffId=id;group.userData.status=status;scene.add(group);return group;}
  const positions=[[-8,-4],[-2.7,-4],[2.7,-4],[8,-4],[-8,4],[-2.7,4],[2.7,4],[8,4]];
- roles.forEach((r,i)=>{const [x,z]=positions[i];desk(x,z,r.color);avatar(x,z+1.1,r.color,r.id,r.status);});
+ roles.forEach((r,i)=>{const [x,z]=positions[i];desk(x,z,r.color);const model=avatar(x,z+1.1,r.color,r.id,r.status);avatarModels.set(r.id,model);});
  // CEO desk and meeting table.
  box(3.2,.18,1.5,0x3b6a5d,0,1,7);for(let i=0;i<6;i++){const a=i*Math.PI/3;const chair=box(.45,.65,.45,0x477f70,Math.cos(a)*2,.45,7+Math.sin(a)*1.2);chair.rotation.y=-a;}
  // Plants and ambient markers.
