@@ -263,17 +263,21 @@ function bindOfficeControls(sb){
   await sb.from("office_audit_log").insert({actor_type:"ceo",action:"task_created",target_type:"office_task",target_id:createdTask.id,summary:"CEO membuat tugas dan mengirimkannya langsung ke AI",metadata:{priority,assigned_to:assigned,auto_deploy:autoDeploy}});
   e.currentTarget.reset();
   document.getElementById("taskAutoDeploy").checked=true;
-  feedback.textContent="Tugas dibuat. AI mulai bekerja sekarang…";
+  feedback.textContent="Tugas berhasil dibuat. Menghubungi karyawan AI…";
   await loadOfficeData(sb);
   try{
    const {data:{session}}=await sb.auth.getSession();
-   if(!session?.access_token)throw new Error("Sesi CEO tidak tersedia; tugas tetap masuk antrean otomatis.");
+   if(!session?.access_token)throw new Error("Sesi CEO tidak tersedia. Tugas tercatat, tetapi belum dikirim ke runtime AI.");
    const res=await fetch(OFFICE_RUNTIME_URL,{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({action:"run_task",taskId:createdTask.id,employeeId:assigned})});
-   const data=await res.json();
-   if(!res.ok)throw new Error(data.error||"Runtime AI belum dapat memproses tugas.");
-   feedback.textContent=autoDeploy?"✓ Perubahan kantor dikirim ke main. Deployment Cloudflare Pages otomatis dipicu.":"✓ AI menyelesaikan tugas tanpa perlu menekan Jalankan.";
+   const data=await res.json().catch(()=>({}));
+   if(!res.ok)throw new Error(data.error||"Runtime AI belum dapat memproses tugas (HTTP "+res.status+").");
+   if(autoDeploy){
+    feedback.textContent="✓ Draft Pull Request berhasil dibuat. Tidak ada merge ke main atau deploy produksi. "+(data.output||"");
+   }else{
+    feedback.textContent="✓ Karyawan AI menyelesaikan tugas. "+(data.output||"");
+   }
   }catch(err){
-   feedback.textContent=err.message+" Monitor otomatis akan mencoba antrean kembali.";
+   feedback.textContent="Tugas belum berhasil diselesaikan: "+(err?.message||"Kesalahan tidak diketahui")+". Periksa status tugas di daftar sebelum mencoba ulang.";
   }
   await loadOfficeData(sb);
  });
