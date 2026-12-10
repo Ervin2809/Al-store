@@ -126,73 +126,83 @@ document.getElementById("staffModal").addEventListener("click",e=>{if(e.target.i
 function startClock(){const el=document.getElementById("officeClock");const tick=()=>el.textContent=new Intl.DateTimeFormat("id-ID",{timeZone:"Asia/Makassar",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date());tick();setInterval(tick,1000);}
 function startScene(){
  const host=document.getElementById("officeScene");
- const scene=new THREE.Scene();scene.background=new THREE.Color(0x0c0816);scene.fog=new THREE.Fog(0x0c0816,24,42);
- const camera=new THREE.PerspectiveCamera(42,host.clientWidth/host.clientHeight,.1,100);camera.position.set(17,18,22);
- const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(host.clientWidth,host.clientHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;host.appendChild(renderer.domElement);
- const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.dampingFactor=.07;controls.minDistance=13;controls.maxDistance=35;controls.maxPolarAngle=Math.PI/2.08;controls.minPolarAngle=.35;
- scene.add(new THREE.HemisphereLight(0xb9a6ff,0x21152d,2));
- const key=new THREE.DirectionalLight(0xffe7d0,2.5);key.position.set(-8,16,10);key.castShadow=true;key.shadow.mapSize.set(2048,2048);scene.add(key);
- const fill=new THREE.PointLight(0x7e4bff,38,28);fill.position.set(7,7,-6);scene.add(fill);
- const mat=(color,rough=.75,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
- const floor=new THREE.Mesh(new THREE.BoxGeometry(22,.5,16),mat(0x211a30));floor.position.y=-.3;floor.receiveShadow=true;scene.add(floor);
- const grid=new THREE.GridHelper(22,22,0x47345f,0x302342);grid.position.y=-.04;scene.add(grid);
- const wallMat=mat(0x403052), glassMat=new THREE.MeshStandardMaterial({color:0x6d58a0,transparent:true,opacity:.28,roughness:.2});
- function wall(x,z,w,d,h=2.3,glass=false){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),glass?glassMat:wallMat);m.position.set(x,h/2,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);}
- // Perimeter walls are low enough to keep the full floor visible.
- wall(0,-8,22,.22,2.4);wall(-11,0,.22,16,2.4);wall(11,0,.22,16,2.4);
- // Room dividers.
- wall(-5.5,0,.13,16,1.8,true);wall(0,0,.13,16,1.8,true);wall(5.5,0,.13,16,1.8,true);wall(0,0,22,.13,1.8,true);
- function label(text,x,z,color="#e8d8ff"){const c=document.createElement("canvas");c.width=512;c.height=96;const ctx=c.getContext("2d");ctx.fillStyle="rgba(15,9,27,.88)";ctx.beginPath();ctx.roundRect(8,8,496,80,18);ctx.fill();ctx.fillStyle=color;ctx.font="bold 32px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(text,256,48);const tex=new THREE.CanvasTexture(c);const mesh=new THREE.Mesh(new THREE.PlaneGeometry(3.7,.7),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));mesh.rotation.x=-Math.PI/2;mesh.position.set(x,.03,z);scene.add(mesh);}
- label("OPERATIONS",-8,-6,"#c7a4ff");label("CUSTOMER CARE",-2.7,-6);label("FINANCE",2.7,-6);label("PRODUCT",8,-6);label("MARKETING",-8,2);label("TECHNOLOGY",-2.7,2);label("BUSINESS INTELLIGENCE",2.7,2);label("QUALITY & RISK",8,2);
- function box(w,h,d,color,x,y,z,material=null){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material||mat(color));o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o;}
- function desk(x,z,color=0x5b426f){box(2,.16,1.1,color,x,1,z);for(const dx of [-.82,.82])for(const dz of [-.38,.38])box(.09,1,.09,0x372943,x+dx,.48,z+dz);box(.82,.06,.48,0x191624,x,1.12,z-.06);box(.18,.1,.12,0x8c69bf,x,1.2,z-.06);}
- function avatar(x,z,color,id,status="offline"){const group=new THREE.Group();group.position.set(x,0,z);const skin=mat(0xe4b995),shirt=mat(color),dark=mat(0x211a2b);const body=new THREE.Mesh(new THREE.CylinderGeometry(.28,.34,.72,12),shirt);body.position.y=1.05;body.castShadow=true;group.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.24,16,12),skin);head.position.y=1.62;head.castShadow=true;group.add(head);const hair=new THREE.Mesh(new THREE.SphereGeometry(.245,16,8,0,Math.PI*2,0,Math.PI*.48),dark);hair.position.y=1.7;group.add(hair);const legs=new THREE.Mesh(new THREE.BoxGeometry(.38,.48,.25),dark);legs.position.y=.45;group.add(legs);const statusColor=status==="working"?0x54d99b:status==="meeting"?0x69aaff:status==="error"?0xff6d76:status==="idle"?0xc4a0ff:0x777080;const halo=new THREE.Mesh(new THREE.TorusGeometry(.34,.035,8,24),new THREE.MeshBasicMaterial({color:statusColor}));halo.rotation.x=Math.PI/2;halo.position.y=.12;group.add(halo);group.userData.halo=halo;group.userData.staffId=id;group.userData.status=status;scene.add(group);return group;}
- const positions=[[-8,-4],[-2.7,-4],[2.7,-4],[8,-4],[-8,4],[-2.7,4],[2.7,4],[8,4]];
- roles.forEach((r,i)=>{const [x,z]=positions[i];desk(x,z,r.color);const model=avatar(x,z+1.1,r.color,r.id,r.status);avatarModels.set(r.id,model);});
-
- // Area santai kantor: bar kopi dan sudut TV. Aktivitas ini hanya animasi saat agen idle.
- const loungeMat=mat(0x3a2948),woodMat=mat(0x805b3d),screenMat=new THREE.MeshStandardMaterial({color:0x17283a,emissive:0x234c72,emissiveIntensity:.8,roughness:.35});
- box(4.2,.18,1.1,0x6c4936,-7.5,1,6.1); // meja kopi
- for(let i=0;i<4;i++){const cup=new THREE.Mesh(new THREE.CylinderGeometry(.11,.13,.2,12),mat(0xe8d9c5));cup.position.set(-8.8+i*.85,1.2,6.05);scene.add(cup);}
- box(3.1,.22,.35,0x27202f,7.2,1.25,6.7);
- const tv=new THREE.Mesh(new THREE.BoxGeometry(2.5,1.45,.12),screenMat);tv.position.set(7.2,2.15,6.55);scene.add(tv);
- const tvStand=new THREE.Mesh(new THREE.BoxGeometry(2.9,.65,.55),woodMat);tvStand.position.set(7.2,.42,6.75);scene.add(tvStand);
- label("DAPUR & KOPI",-7.5,5.1,"#e6bd8b");label("LOUNGE · TV",7.2,5.1,"#8bc8ff");
- const leisureSpots=[[-8.7,5.0],[-7.1,5.0],[-5.6,5.0],[5.7,5.0],[7.2,5.0],[8.7,5.0],[0,5.7]];
- const leisureNames=["ngopi sebentar","ngobrol dengan rekan AI","menonton sebentar"];
- // CEO desk and meeting table.
- box(3.2,.18,1.5,0x3b6a5d,0,1,7);for(let i=0;i<6;i++){const a=i*Math.PI/3;const chair=box(.45,.65,.45,0x477f70,Math.cos(a)*2,.45,7+Math.sin(a)*1.2);chair.rotation.y=-a;}
- // Plants and ambient markers.
- function plant(x,z){const pot=new THREE.Mesh(new THREE.CylinderGeometry(.22,.28,.35,12),mat(0x77506d));pot.position.set(x,.18,z);scene.add(pot);const leaves=new THREE.Mesh(new THREE.SphereGeometry(.5,10,8),mat(0x397d65));leaves.position.set(x,.75,z);scene.add(leaves);}
- [[-10,-7],[10,-7],[-10,6],[10,6]].forEach(p=>plant(...p));
+ const scene=new THREE.Scene();scene.background=new THREE.Color(0x303536);scene.fog=new THREE.Fog(0x303536,42,72);
+ const camera=new THREE.PerspectiveCamera(34,host.clientWidth/host.clientHeight,.1,120);camera.position.set(23,31,34);
+ const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(host.clientWidth,host.clientHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;host.appendChild(renderer.domElement);
+ const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1,1);controls.enableDamping=true;controls.dampingFactor=.075;controls.minDistance=20;controls.maxDistance=58;controls.maxPolarAngle=Math.PI/2.12;controls.minPolarAngle=.35;
+ scene.add(new THREE.HemisphereLight(0xffffff,0x777064,2.1));
+ const sun=new THREE.DirectionalLight(0xfff0d7,3.1);sun.position.set(-12,26,16);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+ const fill=new THREE.PointLight(0xffdba6,35,36);fill.position.set(5,12,-5);scene.add(fill);
+ const mat=(color,rough=.82,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+ const box=(w,h,d,color,x,y,z,material=null)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material||mat(color));o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o;};
+ // Lantai utama dan halaman depan.
+ box(22,.65,29,0xd8d0b8,0,-.38,0);
+ box(20,.12,26,0xe8dfc9,0,-.02,-1.2);
+ const grass=mat(0x47764b);box(5,.16,27,0x47764b,13,-.18,-1);
+ // Ruang kerja 3 kolom x 4 baris, warna pastel seperti denah kantor referensi.
+ const rooms=[
+  {n:"STUDIO VIDEO",x:-6.1,z:-9.1,c:0xe9a9c5,t:"#d94f8b"},
+  {n:"MEDSOS",x:0,z:-9.1,c:0xc8b8ed,t:"#7654c7"},
+  {n:"IT & SERVER",x:6.1,z:-9.1,c:0x9bd9d5,t:"#168f91"},
+  {n:"CEO · NAKHODA",x:-6.1,z:-3.0,c:0x9fc5f4,t:"#286bd1"},
+  {n:"RUANG RAPAT",x:0,z:-3.0,c:0xe5d5ad,t:"#886b3b"},
+  {n:"LAYANAN PELANGGAN",x:6.1,z:-3.0,c:0xe7a8bb,t:"#d94f83"},
+  {n:"RUANG AJAR",x:-6.1,z:3.1,c:0xf1df91,t:"#bd8c19"},
+  {n:"MARKETING",x:0,z:3.1,c:0xf0b0a5,t:"#cf5a4c"},
+  {n:"SEO",x:6.1,z:3.1,c:0xb6d9a8,t:"#42964e"},
+  {n:"DAPUR & KOPI",x:-6.1,z:9.2,c:0xe2c39b,t:"#a66b36"},
+  {n:"LAB APLIKASI",x:0,z:9.2,c:0xf0b77e,t:"#d77a28"},
+  {n:"RUANG KOLABORASI",x:6.1,z:9.2,c:0xa8d8b5,t:"#32996d"}
+ ];
+ const wallMat=mat(0xf1e8d7),glass=new THREE.MeshStandardMaterial({color:0x9fc9d7,transparent:true,opacity:.32,roughness:.2});
+ function label(text,x,z,color="#fff"){const c=document.createElement("canvas");c.width=640;c.height=112;const ctx=c.getContext("2d");ctx.fillStyle="rgba(24,35,39,.88)";ctx.beginPath();ctx.roundRect(8,8,624,96,24);ctx.fill();ctx.fillStyle=color;ctx.font="bold 35px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(text,320,56);const tex=new THREE.CanvasTexture(c);const mesh=new THREE.Mesh(new THREE.PlaneGeometry(4.5,.78),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));mesh.rotation.x=-Math.PI/2;mesh.position.set(x,1.95,z-1.95);scene.add(mesh);}
+ function plant(x,z){const pot=new THREE.Mesh(new THREE.CylinderGeometry(.2,.26,.34,12),mat(0x9a704d));pot.position.set(x,.18,z);scene.add(pot);const leaves=new THREE.Mesh(new THREE.SphereGeometry(.48,12,10),mat(0x329b58));leaves.position.set(x,.75,z);scene.add(leaves);const leaf2=new THREE.Mesh(new THREE.SphereGeometry(.3,10,8),mat(0x55b96c));leaf2.position.set(x+.18,.95,z-.12);scene.add(leaf2);}
+ function desk(x,z,color=0xeee5d4){box(1.65,.16,.9,color,x,.95,z);for(const dx of [-.65,.65])for(const dz of [-.32,.32])box(.08,.9,.08,0x8c806d,x+dx,.48,z+dz);box(.58,.06,.36,0x252d36,x,.99,z-.05);box(.14,.08,.1,0x62c8e8,x,1.08,z-.05);}
+ function avatar(x,z,color,id,status="idle"){const g=new THREE.Group();g.position.set(x,0,z);const skin=mat(0xe6b995),shirt=mat(color),dark=mat(0x30343b);const body=new THREE.Mesh(new THREE.CylinderGeometry(.25,.31,.68,12),shirt);body.position.y=.94;body.castShadow=true;g.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.22,16,12),skin);head.position.y=1.47;head.castShadow=true;g.add(head);const hair=new THREE.Mesh(new THREE.SphereGeometry(.23,16,8,0,Math.PI*2,0,Math.PI*.48),dark);hair.position.y=1.55;g.add(hair);const legs=new THREE.Mesh(new THREE.BoxGeometry(.34,.42,.23),dark);legs.position.y=.38;g.add(legs);const halo=new THREE.Mesh(new THREE.TorusGeometry(.31,.035,8,24),new THREE.MeshBasicMaterial({color:status==="working"?0x31c984:status==="meeting"?0x4d9fff:0x8d8992}));halo.rotation.x=Math.PI/2;halo.position.y=.08;g.add(halo);g.userData.halo=halo;g.userData.staffId=id;g.userData.status=status;scene.add(g);return g;}
+ // Setiap ruangan punya lantai berbeda, partisi rendah, meja dan dekorasi.
+ rooms.forEach((r,i)=>{
+  box(5.8,.14,5.8,r.c,r.x,.02,r.z);
+  box(5.85,.16,.12,0xd8cbb8,r.x,.18,r.z-2.9);box(.12,.16,5.8,0xd8cbb8,r.x-2.9,.18,r.z);
+  box(5.8,.16,.12,0xd8cbb8,r.x,.18,r.z+2.9);
+  // partisi kaca rendah di sisi dalam ruangan
+  box(.08,1.1,5.65,0xa7a2a0,r.x+2.86,.66,r.z,glass);
+  label(r.n,r.x,r.z-2.12,r.t);
+  desk(r.x-1.05,r.z+.1,i%2?0xf5ead8:0xe7e1d5);desk(r.x+1.05,r.z+.1,0xe7e1d5);
+  if(i===4){const table=new THREE.Mesh(new THREE.CylinderGeometry(1.15,1.15,.24,32),mat(0x8b6842));table.position.set(r.x,1.05,r.z+.9);scene.add(table);}
+  if(i===9){const counter=box(3,.75,.6,0x8c5c3a,r.x, .5,r.z+1.8);for(let k=0;k<3;k++){const cup=new THREE.Mesh(new THREE.CylinderGeometry(.1,.12,.18,12),mat(0xf6ead5));cup.position.set(r.x-1+k,1.0,r.z+1.75);scene.add(cup);}}
+ });
+ // Koridor, halaman depan, meja resepsionis, sofa, parkiran, pepohonan.
+ box(18,.18,1.0,0xd4c8b1,0,.13,12.45);
+ box(8,.55,1.15,0x304c74,0,.38,14.0);label("SELAMAT DATANG",0,13.25,"#ffd66b");
+ box(3.6,.42,1.1,0x7589b5,-5,.28,14.2);box(3.6,.42,1.1,0x7589b5,5,.28,14.2);
+ box(18,.18,5,0x333b40,0,-.15,18.0);
+ for(let i=0;i<6;i++){box(.72,.05,3.2,[0xf2bd32,0x8aa8e5,0xe8e8e8][i%3],-7.5+i*3,-.02,18.0);}
+ for(let z of [-11,-5,1,7,12])plant(10.8,z);
+ plant(-10,13);plant(8,13);
+ // Ruang santai terbuka dengan sofa kecil dan layar TV.
+ box(3.5,.25,1.2,0x4f6b91,-8,.35,12.6);box(3.5,.25,1.2,0x4f6b91,-8,.35,14.0);
+ const tv=box(1.8,1.15,.12,0x1c2e42,8,1.8,12.4,new THREE.MeshStandardMaterial({color:0x1b3447,emissive:0x2d678a,emissiveIntensity:.8}));
+ label("LOUNGE & TV",8,11.25,"#8bd8ff");
+ const positions=[[-6.1,-7.7],[0,-7.7],[6.1,-7.7],[-6.1,-1.6],[0,-1.6],[6.1,-1.6],[-6.1,4.5],[0,4.5],[6.1,4.5],[-6.1,10.6],[0,10.6],[6.1,10.6]];
  const pickables=[];scene.traverse(o=>{if(o.userData.staffId)pickables.push(o);});
+ roles.forEach((r,i)=>{const [x,z]=positions[i];const model=avatar(x+(i%2?-.8:.8),z,r.color,r.id,r.status||"idle");avatarModels.set(r.id,model);});
+ // CEO area has a distinct executive desk and meeting chairs.
+ box(2.6,.18,1.25,0x355d53,-6.1,1.1,-1.0);for(let i=0;i<4;i++){const a=i*Math.PI/2;const chair=box(.42,.55,.42,0x456c63,-6.1+Math.cos(a)*1.7,.38,-1+Math.sin(a)*1.25);chair.rotation.y=-a;}
  const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
  renderer.domElement.addEventListener("pointerup",e=>{const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(pickables,true);if(hits.length){let o=hits[0].object;while(o&&!o.userData.staffId)o=o.parent;if(o?.userData.staffId)openStaff(o.userData.staffId);}});
  const resize=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);};new ResizeObserver(resize).observe(host);
- function animate(){
-  requestAnimationFrame(animate);
-  const t=performance.now()*.001;
-  for(const [id,model] of avatarModels){
-    const role=roles.find(r=>r.id===id);
-    if(!role)continue;
-    if(role.status==="working"){model.position.y=.04+Math.sin(t*2.4)*.025;continue;}
-    if(role.status==="idle"||role.status==="offline"){
-      if(!model.userData.nextLeisure||t>model.userData.nextLeisure){
-        const spot=leisureSpots[Math.floor(Math.random()*leisureSpots.length)];
-        model.userData.leisureTarget=new THREE.Vector3(spot[0],0,spot[1]);
-        model.userData.leisureType=leisureNames[Math.floor(Math.random()*leisureNames.length)];
-        model.userData.nextLeisure=t+7+Math.random()*10;
-      }
-      const target=model.userData.leisureTarget;
-      if(target){
-        const dx=target.x-model.position.x,dz=target.z-model.position.z,dist=Math.hypot(dx,dz);
-        if(dist>.12){model.position.x+=dx/dist*Math.min(dist,.012);model.position.z+=dz/dist*Math.min(dist,.012);model.rotation.y=Math.atan2(dx,dz);model.position.y=.025+Math.abs(Math.sin(t*7))*Math.min(.045,dist*.08);}
-        else model.position.y=.008+Math.sin(t*1.7+model.position.x)*.012;
-      }
-    }else if(role.status==="meeting"){model.position.y=.015+Math.sin(t*1.8)*.015;}
+ const leisure=[[-8.2,13.5],[-7.5,12.7],[7.8,12.8],[8.5,13.6],[-4.8,10.4],[4.8,10.4]];
+ function animate(){requestAnimationFrame(animate);const t=performance.now()*.001;
+  for(const [id,m] of avatarModels){const r=roles.find(x=>x.id===id);if(!r)continue;
+   if(r.status==="working"){m.position.y=.025+Math.sin(t*3)*.025;continue;}
+   if(r.status==="meeting"){m.position.y=.015+Math.sin(t*1.8)*.018;continue;}
+   if(["idle","offline","break"].includes(r.status)){
+    if(!m.userData.nextMove||t>m.userData.nextMove){const p=leisure[Math.floor(Math.random()*leisure.length)];m.userData.target=new THREE.Vector3(p[0],0,p[1]);m.userData.nextMove=t+9+Math.random()*9;}
+    const p=m.userData.target;if(p){const dx=p.x-m.position.x,dz=p.z-m.position.z,d=Math.hypot(dx,dz);if(d>.18){m.position.x+=dx/d*.012;m.position.z+=dz/d*.012;m.rotation.y=Math.atan2(dx,dz);m.position.y=.015+Math.abs(Math.sin(t*6))*.025;}else{m.position.y=.01+Math.sin(t*1.8+m.position.x)*.012;}}
+   }
   }
   controls.update();renderer.render(scene,camera);
-}animate();
+ }animate();
  document.getElementById("sceneLoading").remove();
 }
 async function loadChat(sb,employeeId){
