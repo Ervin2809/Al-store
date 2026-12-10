@@ -1,9 +1,11 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 
-const json=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json"}});
+const corsHeaders={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-telegram-bot-api-secret-token, x-office-monitor-secret","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
+const json=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:corsHeaders});
 const api=(token:string,method:string,body:Record<string,unknown>)=>fetch(`https://api.telegram.org/bot${token}/${method}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
 Deno.serve(async(req:Request)=>{
+ if(req.method==="OPTIONS")return new Response("ok",{status:200,headers:corsHeaders});
  if(req.method!=="POST")return json(405,{error:"POST only"});
  const token=Deno.env.get("OFFICE_TELEGRAM_BOT_TOKEN")||"";
  const webhookSecret=Deno.env.get("OFFICE_TELEGRAM_WEBHOOK_SECRET")||"";
