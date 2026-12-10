@@ -927,7 +927,7 @@ $('#btnMeeting').onclick = () => {
 $('#btnInfo').onclick = openInfo;
 const fullscreenBtn = $('#btnFullscreen');
 async function enterGameFullscreen(){
-  const target = $('#game-container');
+  const target = document.documentElement;
   try {
     if (!document.fullscreenElement) {
       if (!target?.requestFullscreen) throw new Error('Browser ini tidak menyediakan Fullscreen API. Buka halaman melalui Chrome Android.');
