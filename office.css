@@ -55,3 +55,6 @@
 .office-tools>.tool-panel,.side-panel,.scene-panel,.activity-panel{scroll-margin-top:130px}
 @media(max-width:900px){.office-nav{top:62px}.office-tools{grid-template-columns:1fr}.office-tools>.tool-panel,#emailTestPanel{grid-column:1}.office-scene{height:270px}}
 @media(max-width:560px){.office-nav{padding:8px 12px;gap:6px}.office-nav a{padding:8px 10px;font-size:10px}.office-main{padding:18px 12px}.office-scene{height:220px}.office-tools{gap:12px}.office-tools>.tool-panel{padding:13px}.task-row{align-items:flex-start;flex-direction:column}.task-actions{width:100%;display:flex}.task-actions .compact-select{max-width:none;width:100%}.activity-panel{margin-top:12px}}
+
+/* Expandable full task reports; keep long audit evidence readable on mobile. */
+.task-output-details{margin-top:8px;max-width:min(100%,720px);font-size:11px;color:#c9b9dd}.task-output-details summary{cursor:pointer;color:#c9a7ff;font-weight:800;padding:5px 0}.task-output-full{margin:7px 0 0;padding:12px;max-height:60vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;border:1px solid #3a2b52;border-radius:10px;background:#100c1a;color:#e8e0f1;font:11px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace}
