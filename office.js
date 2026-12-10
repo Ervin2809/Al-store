@@ -56,11 +56,15 @@ async function loadOfficeData(sb){
  renderTasks(tasks,staff);
  renderMeetings(meetingRes.data||[],staff);
  renderMemory(memoryRes.data||[]);
- const activityBox=document.querySelector(".activity-empty");
+ const activityBox=document.querySelector(".activity-empty, .activity-feed");
  if(activities.length){
   const staffNames=new Map(staff.map(x=>[x.id,x.display_name||x.title]));
-  activityBox.innerHTML=activities.map(a=>'<div class="office-activity-row"><strong>'+escapeHtml(a.summary)+'</strong><small>'+escapeHtml(staffNames.get(a.employee_id)||"Sistem")+' · '+new Date(a.occurred_at).toLocaleString("id-ID",{timeZone:"Asia/Makassar"})+'</small></div>').join("");
+  activityBox.className="activity-feed";
+  activityBox.setAttribute("aria-live","polite");
+  activityBox.innerHTML=activities.map(a=>'<article class="office-activity-row"><strong>'+escapeHtml(a.summary)+'</strong><small>'+escapeHtml(staffNames.get(a.employee_id)||"Sistem")+' · '+new Date(a.occurred_at).toLocaleString("id-ID",{timeZone:"Asia/Makassar"})+'</small></article>').join("");
  }else{
+  activityBox.className="activity-empty";
+  activityBox.removeAttribute("aria-live");
   activityBox.innerHTML='<span>◷</span><p>Belum ada aktivitas operasional yang tercatat.</p>';
  }
 }
