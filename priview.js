@@ -87,7 +87,7 @@ let officeClient = null;
 async function getOfficeClient(){
   if(officeClient) return officeClient;
   const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
-  officeClient=createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  officeClient=createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{storageKey:'sb-oktbpyuyveqegukfeydy-auth-token',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'implicit'}});
   return officeClient;
 }
 async function requireCEO(){
@@ -940,20 +940,32 @@ function animate(time) {
 
 function showGoogleLogin(sb){
   const gate=document.createElement('div'); gate.id='officeLoginGate';
-  gate.innerHTML='<form><h2>Masuk ke Kantor AI</h2><p>Gunakan akun Google CEO AL-STORE yang biasa dipakai.</p><button type="button" id="officeGoogleLogin">🔐 Masuk dengan Google</button><small role="status">Autentikasi melalui Google dan Supabase.</small></form>';
+  gate.innerHTML='<form><h2>Sesi AL STORE belum terbaca</h2><p>Kantor ini memakai sesi login yang sama dengan website AL STORE. Tidak perlu login Google dua kali.</p><button type="button" id="officeRefreshSession">🔄 Cek sesi login saya</button><a href="/" id="officeBackHome">Kembali ke AL STORE</a><small role="status">Pastikan akun CEO sudah login di halaman utama, lalu tekan Cek sesi login saya.</small></form>';
   Object.assign(gate.style,{position:'fixed',inset:'0',zIndex:'99999',background:'linear-gradient(135deg,#172554,#4338ca,#be185d)',display:'grid',placeItems:'center',padding:'20px',fontFamily:'system-ui'});
   const form=gate.querySelector('form'); Object.assign(form.style,{width:'min(100%,420px)',background:'#fff',color:'#172033',padding:'24px',borderRadius:'22px',display:'grid',gap:'14px',boxShadow:'0 20px 60px #0006'});
   const h=form.querySelector('h2'); h.style.margin='0'; const p=form.querySelector('p'); p.style.margin='0'; p.style.lineHeight='1.5';
   const btn=form.querySelector('button'); btn.style.cssText='padding:15px;border:0;border-radius:13px;background:#4338ca;color:white;font-weight:800;font-size:16px;min-height:52px';
-  btn.onclick=async()=>{const note=form.querySelector('[role=status]');btn.disabled=true;note.textContent='Mengalihkan ke Google…';try{const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.href,queryParams:{prompt:'select_account'}}});if(error)throw error;}catch(e){note.textContent='Login gagal: '+e.message;btn.disabled=false;}};
+  const link=form.querySelector('a'); link.style.cssText='text-align:center;color:#4338ca;font-weight:700;padding:8px';
+  const note=form.querySelector('[role=status]'); note.style.cssText='font-size:12px;line-height:1.5;color:#64748b;text-align:center';
+  btn.onclick=async()=>{btn.disabled=true;note.textContent='Memeriksa sesi AL STORE…';try{
+    const {data:{session},error}=await sb.auth.getSession();
+    if(error) throw error;
+    if(!session?.access_token) throw new Error('Sesi Supabase belum ditemukan. Buka AL STORE, login, lalu kembali ke halaman ini.');
+    const {data,error:ue}=await sb.auth.getUser();
+    if(ue||data?.user?.email?.toLowerCase()!==CEO_EMAIL) throw new Error('Akun yang aktif bukan akun CEO AL-STORE.');
+    gate.remove();await loadEmployees();await poll();setInterval(poll,CFG.pollMs);
+  }catch(e){note.textContent=e.message||'Sesi belum ditemukan.';btn.disabled=false;}};
   document.body.append(gate);
 }
 async function bootOffice(){
   const sb=await getOfficeClient();
-  const {data:{session}}=await sb.auth.getSession();
+  let {data:{session},error}=await sb.auth.getSession();
+  if(!session?.access_token&&!error){
+    try{const refreshed=await sb.auth.refreshSession();session=refreshed?.data?.session||null;}catch(_){}
+  }
   if(session?.access_token){
-    const {data,error}=await sb.auth.getUser();
-    if(!error&&data?.user?.email?.toLowerCase()===CEO_EMAIL){
+    const {data,error:ue}=await sb.auth.getUser();
+    if(!ue&&data?.user?.email?.toLowerCase()===CEO_EMAIL){
       $('#officeLoginGate')?.remove();
       await loadEmployees(); await poll(); setInterval(poll,CFG.pollMs); return;
     }
