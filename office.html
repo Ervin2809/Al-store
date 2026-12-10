@@ -7,7 +7,7 @@
 <title>Kantor Virtual — AL-STORE OFFICIAL</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/office.css?v=2">
+<link rel="stylesheet" href="/office.css?v=3">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
@@ -24,9 +24,9 @@
     </section>
     <section class="metric-grid" aria-label="Ringkasan kantor">
       <article class="metric"><span>PERSONEL AI</span><strong>08</strong><small>8 jabatan disetujui</small></article>
-      <article class="metric"><span>RUANG KANTOR</span><strong>06</strong><small>Area kerja virtual</small></article>
-      <article class="metric"><span>SEDANG BEKERJA</span><strong id="workingCount">0</strong><small>Runtime AI belum dihubungkan</small></article>
-      <article class="metric"><span>MENUNGGU TUGAS</span><strong id="waitingCount">08</strong><small>Belum ada agen aktif</small></article>
+      <article class="metric"><span>RUANG KANTOR</span><strong>08</strong><small>Divisi dan ruang kerja</small></article>
+      <article class="metric"><span>SEDANG BEKERJA</span><strong id="workingCount">0</strong><small>Status real-time dari backend</small></article>
+      <article class="metric"><span>MENUNGGU TUGAS</span><strong id="waitingCount">0</strong><small>Belum ada agen aktif</small></article>
     </section>
     <section class="workspace">
       <div class="scene-panel">
@@ -40,17 +40,49 @@
       </aside>
     </section>
     <section class="activity-panel">
-      <div class="activity-title"><div><span class="eyebrow">LIVE OPERATIONS</span><h2>Aktivitas kantor</h2></div><span class="runtime-pill"><i></i>Runtime belum terhubung</span></div>
-      <div class="runtime-notice"><div class="notice-icon">⌁</div><div><strong>Fondasi kantor sudah disiapkan</strong><p>Avatar dan ruang 3D sudah dapat dijelajahi. Aktivitas kerja, percakapan, rapat, dan status karyawan baru akan tampil setelah backend agen AI dihubungkan. Tidak ada aktivitas palsu yang ditampilkan.</p></div></div>
+      <div class="activity-title"><div><span class="eyebrow">LIVE OPERATIONS</span><h2>Aktivitas kantor</h2></div><span class="runtime-pill"><i></i>Runtime terpasang · menunggu secret AI</span></div>
+      <div class="runtime-notice"><div class="notice-icon">⌁</div><div><strong>Runtime kantor sudah terpasang</strong><p>Dashboard terhubung ke database dan runtime agen. Tambahkan secret provider BangunWeb di Supabase untuk mengaktifkan balasan AI. Karyawan tetap offline sampai identitas dan aktivasi disetujui CEO.</p></div></div>
       <div class="activity-empty"><span>◷</span><p>Belum ada aktivitas operasional yang tercatat.</p></div>
     </section>
-    <footer class="office-footer">AL-STORE OFFICIAL <span>•</span> CEO access only <span>•</span> Virtual Office Foundation v0.1</footer>
+
+    <section class="office-tools">
+      <div class="tool-panel">
+        <div class="panel-heading"><div><span class="eyebrow">TASK CONTROL</span><h2>Manajemen tugas</h2></div></div>
+        <form id="taskForm" class="office-form">
+          <input id="taskTitle" maxlength="120" placeholder="Judul tugas baru" required>
+          <textarea id="taskDescription" maxlength="1500" rows="2" placeholder="Deskripsi dan hasil yang diharapkan"></textarea>
+          <div class="form-row"><select id="taskAssignee" required><option value="">Pilih karyawan</option></select><select id="taskPriority"><option value="normal">Normal</option><option value="high">Tinggi</option><option value="urgent">Mendesak</option><option value="low">Rendah</option></select></div>
+          <button class="office-button" type="submit">Buat tugas</button>
+        </form>
+        <div id="taskList" class="data-list"><p class="empty-note">Memuat tugas…</p></div>
+      </div>
+      <div class="tool-panel">
+        <div class="panel-heading"><div><span class="eyebrow">CEO DIRECT LINE</span><h2>Chat karyawan AI</h2></div></div>
+        <div class="chat-toolbar"><select id="chatEmployee" aria-label="Pilih karyawan"><option value="">Pilih karyawan</option></select><span id="chatState">Runtime siap dikonfigurasi</span></div>
+        <div id="chatMessages" class="chat-messages"><p class="empty-note">Pilih karyawan untuk melihat percakapan.</p></div>
+        <form id="chatForm" class="chat-form"><textarea id="chatInput" rows="2" maxlength="4000" placeholder="Tulis instruksi atau pertanyaan ke karyawan…" required></textarea><button class="office-button" type="submit">Kirim</button></form>
+      </div>
+      <div class="tool-panel">
+        <div class="panel-heading"><div><span class="eyebrow">MEETING ROOM</span><h2>Rapat kantor</h2></div></div>
+        <form id="meetingForm" class="office-form">
+          <input id="meetingTitle" maxlength="120" placeholder="Agenda rapat" required>
+          <div class="form-row"><select id="meetingType"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="project" selected>Project</option><option value="emergency">Emergency</option><option value="spontaneous">Spontaneous</option></select><select id="meetingAttendee"><option value="">Semua divisi</option></select></div>
+          <button class="office-button" type="submit">Jadwalkan rapat</button>
+        </form>
+        <div id="meetingList" class="data-list"><p class="empty-note">Belum ada rapat.</p></div>
+      </div>
+      <div class="tool-panel">
+        <div class="panel-heading"><div><span class="eyebrow">COMPANY MEMORY</span><h2>Memori perusahaan</h2></div></div>
+        <div id="memoryList" class="data-list"><p class="empty-note">Memuat memori…</p></div>
+      </div>
+    </section>
+    <footer class="office-footer">AL-STORE OFFICIAL <span>•</span> CEO access only <span>•</span> Virtual Headquarters v0.2</footer>
   </main>
 </div>
 <div id="staffModal" class="staff-modal" hidden>
  <div class="staff-modal-card"><button id="closeStaff" class="close-staff" aria-label="Tutup">×</button><div id="staffDetail"></div></div>
 </div>
 <div id="accessScreen" class="access-screen" hidden><div class="access-card"><div class="brand-mark big">A</div><h1>Akses CEO diperlukan</h1><p>Kantor virtual hanya dapat dibuka oleh akun CEO ALSTORE yang sudah masuk.</p><a class="primary-link" href="/">Kembali ke ALSTORE untuk masuk</a></div></div>
-<script type="module" src="/office.js?v=2"></script>
+<script type="module" src="/office.js?v=3"></script>
 </body>
 </html>
