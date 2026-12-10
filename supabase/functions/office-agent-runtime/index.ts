@@ -33,6 +33,12 @@ Deno.serve(async (req: Request) => {
   if (payload.action === "run_task" && !payload.taskId) return reply(400, { error: "Task ID wajib diisi." });
   const { data: employee, error: employeeError } = await admin.from("office_employees").select("id,role_key,title,department,display_name,personality,is_enabled").eq("id", payload.employeeId || "").maybeSingle();
   if (employeeError || !employee || !employee.is_enabled) return reply(409, { error: "Karyawan ini belum diaktifkan CEO." });
+  const { data: memories } = await admin.from("office_memory")
+    .select("memory_scope,category,content,importance")
+    .or(`employee_id.is.null,employee_id.eq.${employee.id}`)
+    .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+    .order("importance", { ascending: false }).limit(12);
+  const memoryContext = (memories || []).map((m: {memory_scope:string;category:string;content:string}) => `[${m.memory_scope}/${m.category}] ${m.content}`).join("\\n");
   if (payload.action === "run_task") {
     const { data: task, error: taskError } = await admin.from("office_tasks")
       .select("id,title,description,status,priority,assigned_to,requires_ceo_approval")
@@ -54,7 +60,7 @@ Deno.serve(async (req: Request) => {
         method: "POST",
         headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
         body: JSON.stringify({ model: "bw-swift", messages: [
-          { role: "system", content: `Kamu adalah ${employee.display_name || employee.title} di AL-STORE OFFICIAL. Jabatan: ${employee.title}. Karakter: ${JSON.stringify(employee.personality || {})}. Gunakan Bahasa Indonesia natural, teliti, dan jujur. Minta persetujuan CEO untuk tindakan sensitif.` },
+          { role: "system", content: `Kamu adalah ${employee.display_name || employee.title} di AL-STORE OFFICIAL. Jabatan: ${employee.title}. Karakter: ${JSON.stringify(employee.personality || {})}. Memori relevan: ${memoryContext || "Belum ada memori tersimpan."}. Gunakan Bahasa Indonesia natural, teliti, dan jujur. Minta persetujuan CEO untuk tindakan sensitif.` },
           { role: "user", content: taskPrompt }
         ], temperature: 0.55, max_tokens: 1200 })
       });
@@ -74,12 +80,6 @@ Deno.serve(async (req: Request) => {
       await admin.from("office_employees").update({ status: "idle" }).eq("id", employee.id);
     }
   }
-  const { data: memories } = await admin.from("office_memory")
-    .select("memory_scope,category,content,importance")
-    .or(`employee_id.is.null,employee_id.eq.${employee.id}`)
-    .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
-    .order("importance", { ascending: false }).limit(12);
-  const memoryContext = (memories || []).map((m: {memory_scope:string;category:string;content:string}) => `[${m.memory_scope}/${m.category}] ${m.content}`).join("\\n");
   const conversationKey = (payload.conversationKey || `employee:${employee.id}`).slice(0, 100);
   const { data: history } = await admin.from("office_messages").select("sender_type,body").eq("conversation_key", conversationKey).order("created_at", { ascending: false }).limit(12);
   const systemPrompt = [
