@@ -8,6 +8,13 @@ const cors = {
   "Content-Type": "application/json",
 };
 const respond=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:cors});
+async function notifyOfficeTelegram(text:string){
+ const url=Deno.env.get("SUPABASE_URL")!,key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+ const {data:cfg}=await createClient(url,key,{auth:{persistSession:false}}).from("ai_config").select("value").eq("key","webhook_secret").maybeSingle();
+ if(!cfg?.value)return false;
+ try{const r=await fetch(url+"/functions/v1/office-telegram/notify",{method:"POST",headers:{"Content-Type":"application/json","apikey":key,"Authorization":"Bearer "+key,"x-office-monitor-secret":cfg.value},body:JSON.stringify({text})});return r.ok;}catch{return false;}
+}
+
 async function sendTelegram(text:string){
  const token=Deno.env.get("OFFICE_TELEGRAM_BOT_TOKEN"),chat=Deno.env.get("OFFICE_TELEGRAM_CHAT_ID");
  if(!token||!chat)return {configured:false,ok:false};
@@ -40,6 +47,7 @@ Deno.serve(async(req:Request)=>{
       if(task.assigned_to)await db.from("office_employees").update({status:"idle"}).eq("id",task.assigned_to);
       await db.from("office_activities").insert({employee_id:task.assigned_to,task_id:task.id,activity_type:"task_stale",summary:`Tugas "${task.title}" dipindahkan ke BLOCKED oleh monitor kantor`,details:{threshold_minutes:45}});
       await db.from("office_messages").insert({conversation_key:"main",sender_type:"system",body:`⚠️ Tugas "${task.title}" terdeteksi macet lebih dari 45 menit dan dipindahkan ke BLOCKED. Perlu ditinjau CEO.`,message_type:"system",metadata:{task_id:task.id,alert_type:"stale_task"}});
+      await notifyOfficeTelegram(`⚠️ ALSTORE OFFICE\\nTugas "${task.title}" macet lebih dari 45 menit dan dipindahkan ke BLOCKED. Perlu ditinjau CEO.`);
       await sendTelegram(`⚠️ ALSTORE OFFICE\\nTugas "${task.title}" macet lebih dari 45 menit dan dipindahkan ke BLOCKED. Perlu ditinjau CEO.`);
     }
     const {data:working}=await db.from("office_employees").select("id,display_name,title").eq("status","working");
@@ -112,6 +120,7 @@ Deno.serve(async(req:Request)=>{
     const {error}=await db.from("office_messages").insert({conversation_key:"main",sender_type:"system",body:summary,message_type:"system",metadata:{report_date:now.toISOString().slice(0,10)}});
     if(error)return respond(500,{error:"Gagal menyimpan laporan harian."});
     await db.from("office_activities").insert({activity_type:"daily_report",summary:"Laporan harian kantor dibuat otomatis",details:{generated_at:now.toISOString()}});
+    const telegramDelivery=await notifyOfficeTelegram(summary);
     const [telegramDelivery,emailDelivery]=await Promise.all([
       sendTelegram(summary),
       sendOfficeEmail("Laporan harian AL-STORE OFFICIAL",summary)
