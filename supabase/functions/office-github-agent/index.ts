@@ -78,11 +78,20 @@ Deno.serve(async (req: Request) => {
     const { data: task } = await admin.from("office_tasks").select("id,title,status,assigned_to,requires_ceo_approval").eq("id", taskId).maybeSingle();
     if (!task || task.assigned_to !== employeeId) return reply(404, { error: "Tugas tidak ditemukan atau bukan milik CTO ini." });
     if (!["queued", "backlog", "in_progress", "review"].includes(task.status) || task.requires_ceo_approval) return reply(409, { error: "Tugas belum memenuhi syarat untuk perubahan repository." });
+    // AI changes are isolated on a branch and submitted as a draft PR.
+    const mainBranch = await github("/branches/main", ghToken);
+    const baseSha = mainBranch.commit?.sha;
+    if (!baseSha) throw new Error("Tidak bisa membaca SHA branch main.");
+    const branch = "ai-office/task-" + taskId.replace(/[^a-zA-Z0-9-]/g, "").slice(0, 48);
+    await github("/git/refs", ghToken, {
+      method: "POST",
+      body: JSON.stringify({ ref: "refs/heads/" + branch, sha: baseSha }),
+    });
     const encoded = btoa(unescape(encodeURIComponent(content)));
     const apiPath = "/contents/" + filePath.split("/").map(encodeURIComponent).join("/");
     let existingSha: string | undefined;
     try {
-      const existing = await github(apiPath + "?ref=main", ghToken);
+      const existing = await github(apiPath + "?ref=" + encodeURIComponent(branch), ghToken);
       existingSha = existing.sha;
     } catch (error) {
       if (!String(error).includes("GitHub API 404")) throw error;
@@ -90,26 +99,48 @@ Deno.serve(async (req: Request) => {
     const saved = await github(apiPath, ghToken, {
       method: "PUT",
       body: JSON.stringify({
-        message: "AI office deploy: " + title.slice(0, 70),
+        message: "AI office proposal: " + title.slice(0, 70),
         content: encoded,
-        branch: "main",
+        branch,
         ...(existingSha ? { sha: existingSha } : {}),
       }),
     });
     const commitSha = saved.commit?.sha;
     if (!commitSha) throw new Error("GitHub tidak mengembalikan commit SHA.");
+    const pull = await github("/pulls", ghToken, {
+      method: "POST",
+      body: JSON.stringify({
+        title: "[AI Office] " + title.slice(0, 100),
+        body: [
+          "Perubahan otomatis dari AI Office AL-STORE.",
+          "",
+          "Tugas: " + taskId,
+          "Pemilik: CTO " + employeeId,
+          "File: " + filePath,
+          "",
+          "PR ini dibuat sebagai draft. Production belum diubah.",
+          "Periksa diff dan jalankan pengujian sebelum persetujuan/merge CEO.",
+          "",
+          description || "",
+        ].join("\n"),
+        head: branch,
+        base: "main",
+        draft: true,
+      }),
+    });
     await admin.from("office_activities").insert({
-      employee_id: employeeId, task_id: taskId, activity_type: "github_auto_deploy_commit",
-      summary: "CTO mengirim perubahan " + filePath + " ke main; Cloudflare Pages deploy otomatis dimulai",
-      details: { repository: REPO, branch: "main", path: filePath, commit_sha: commitSha, deployment_trigger: "cloudflare_pages_github_push" },
+      employee_id: employeeId, task_id: taskId, activity_type: "github_repair_draft_pr",
+      summary: "CTO membuat draft Pull Request untuk " + filePath + "; production belum diubah",
+      details: { repository: REPO, branch, base_branch: "main", path: filePath, commit_sha: commitSha, pull_request: pull.html_url, pull_request_number: pull.number, deployment_trigger: "none_until_merge" },
     });
     await admin.from("office_audit_log").insert({
       actor_type: "employee", actor_employee_id: employeeId, actor_user_id: auth.user.id,
-      action: "github_auto_deploy_commit", target_type: "commit", target_id: commitSha,
-      summary: "Perubahan " + filePath + " dikirim langsung ke main untuk deployment produksi.",
-      metadata: { repository: REPO, branch: "main", path: filePath, task_id: taskId, deployment_trigger: "cloudflare_pages_github_push" },
+      action: "github_repair_draft_pr", target_type: "pull_request", target_id: String(pull.number),
+      summary: "Perubahan " + filePath + " disiapkan di draft PR; belum masuk production.",
+      metadata: { repository: REPO, branch, base_branch: "main", path: filePath, task_id: taskId, commit_sha: commitSha, pull_request: pull.html_url },
     });
-    return reply(200, { ok: true, commitSha, branch: "main", path: filePath, status: "deploy_triggered", deployment: "Cloudflare Pages production deployment is triggered by the GitHub push." });
+    return reply(200, { ok: true, commitSha, branch, path: filePath, status: "draft_pr_created", pullRequest: pull.html_url, pullRequestNumber: pull.number, deployment: "Tidak ada deployment produksi sebelum PR di-merge." });
+
   } catch (error) {
     const message = String(error).slice(0, 500);
     await admin.from("office_audit_log").insert({
