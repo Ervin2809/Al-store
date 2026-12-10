@@ -49,7 +49,7 @@ Deno.serve(async (req: Request) => {
         `DESKRIPSI: ${task.description || "Tidak ada deskripsi tambahan."}`,
         "Kerjakan sesuai tanggung jawab jabatan. Berikan hasil konkret, langkah yang disarankan, risiko, dan data yang masih dibutuhkan.",
         "Jangan mengaku telah mengubah sistem eksternal. Jangan melakukan tindakan keuangan, saldo, pembayaran, order, autentikasi, atau keamanan."
-      ].join("\\n");
+      ].join("\n");
       const response = await fetch("https://router.bangunweb.com/v1/chat/completions", {
         method: "POST",
         headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
@@ -64,7 +64,7 @@ Deno.serve(async (req: Request) => {
       if (typeof output !== "string" || !output.trim()) throw new Error("Provider mengembalikan hasil kosong.");
       const conversationKey = `employee:${employee.id}`;
       await admin.from("office_tasks").update({ status: "review", result: { output: output.trim(), model: result.model || "bw-swift" } }).eq("id", task.id);
-      await admin.from("office_messages").insert({ conversation_key: conversationKey, sender_type: "employee", sender_employee_id: employee.id, body: `Laporan tugas: ${task.title}\\n\\n${output.trim()}`, message_type: "handoff", metadata: { task_id: task.id, model: result.model || "bw-swift" } });
+      await admin.from("office_messages").insert({ conversation_key: conversationKey, sender_type: "employee", sender_employee_id: employee.id, body: `Laporan tugas: ${task.title}\n\n${output.trim()}`, message_type: "handoff", metadata: { task_id: task.id, model: result.model || "bw-swift" } });
       await admin.from("office_activities").insert({ employee_id: employee.id, task_id: task.id, activity_type: "task_report", summary: `${employee.display_name || employee.title} menyelesaikan pekerjaan dan mengirim hasil untuk review`, details: { model: result.model || "bw-swift" } });
       return reply(200, { ok: true, taskId: task.id, status: "review", output: output.trim() });
     } catch (error) {
