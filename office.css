@@ -58,3 +58,30 @@
 
 /* Expandable full task reports; keep long audit evidence readable on mobile. */
 .task-output-details{margin-top:8px;max-width:min(100%,720px);font-size:11px;color:#c9b9dd}.task-output-details summary{cursor:pointer;color:#c9a7ff;font-weight:800;padding:5px 0}.task-output-full{margin:7px 0 0;padding:12px;max-height:60vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;border:1px solid #3a2b52;border-radius:10px;background:#100c1a;color:#e8e0f1;font:11px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace}
+
+/* Mobile usability: prevent Safari input auto-zoom and enlarge touch targets. */
+html{touch-action:pan-y; -webkit-text-size-adjust:100%}
+button,a,select,input,textarea{touch-action:manipulation}
+@media(max-width:760px){
+ .office-main{padding-left:14px;padding-right:14px}
+ .tool-panel{padding:18px}
+ .office-form input,.office-form textarea,.office-form select,.chat-form textarea,.chat-toolbar select,
+ .compact-select{font-size:16px!important;min-height:48px;padding:12px 14px}
+ .office-form textarea,.chat-form textarea{min-height:96px;line-height:1.5}
+ .office-button,.run-task-button,.staff-item,.office-nav a{min-height:48px;font-size:14px;padding:12px 16px}
+ .form-row{grid-template-columns:1fr}
+ .auto-deploy-option{padding:14px;min-height:56px}
+ .auto-deploy-option strong{font-size:14px}
+ .auto-deploy-option small{font-size:12px}
+ .task-feedback{font-size:13px;line-height:1.55}
+ .staff-copy strong{font-size:13px}
+ .staff-copy small{font-size:11px}
+}
+@media(max-width:560px){
+ .office-top{padding-left:12px;padding-right:12px}
+ .office-main{padding:16px 10px}
+ .office-nav a{font-size:12px}
+ .office-tools>.tool-panel{padding:16px}
+ .office-scene{touch-action:pan-y}
+ .office-form input,.office-form textarea,.office-form select,.chat-form textarea,.chat-toolbar select{font-size:16px!important}
+}
