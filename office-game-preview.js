@@ -64,7 +64,15 @@ async function runtimeAction(action, payload = {}) {
 async function call(path, opt = {}) {
   const sb = await getOfficeClient();
   const method = (opt.method || 'GET').toUpperCase();
-  if (path === CFG.statusPath) return {}; // status kesehatan belum memiliki endpoint publik yang terverifikasi; jangan tampilkan status palsu.
+  if (path === CFG.statusPath) {
+    const { data:{session}, error:sessionError } = await sb.auth.getSession();
+    if (sessionError || !session?.access_token) throw new Error('Sesi CEO tidak tersedia.');
+    const { data:userData, error:userError } = await sb.auth.getUser();
+    if (userError || userData?.user?.email?.toLowerCase() !== CEO_EMAIL) throw new Error('Akses hanya untuk akun CEO AL-STORE.');
+    const { error:dbError } = await sb.from('office_employees').select('id').limit(1);
+    if (dbError) throw dbError;
+    return {}; // Endpoint health terpisah belum terverifikasi; status sistem tetap tidak diklaim sehat.
+  }
   if (path === CFG.employeesPath) {
     const { data, error } = await sb.from('office_employees')
       .select('id,role_key,title,department,display_name,status,is_enabled')
