@@ -31,8 +31,9 @@ Deno.serve(async (req: Request) => {
   if (payload.action !== "chat" && payload.action !== "run_task") return reply(400, { error: "Action tidak dikenal." });
   if (payload.action === "chat" && (typeof payload.message !== "string" || !payload.message.trim() || payload.message.length > 4000)) return reply(400, { error: "Permintaan chat tidak valid." });
   if (payload.action === "run_task" && !payload.taskId) return reply(400, { error: "Task ID wajib diisi." });
-  const { data: employee, error: employeeError } = await admin.from("office_employees").select("id,role_key,title,department,display_name,personality,is_enabled").eq("id", payload.employeeId || "").maybeSingle();
+  const { data: employee, error: employeeError } = await admin.from("office_employees").select("id,role_key,title,department,display_name,personality,model_config,is_enabled").eq("id", payload.employeeId || "").maybeSingle();
   if (employeeError || !employee || !employee.is_enabled) return reply(409, { error: "Karyawan ini belum diaktifkan CEO." });
+  const selectedModel = employee.model_config?.model || Deno.env.get("BANGUNWEB_DEFAULT_MODEL") || "bw-swift";
   const { data: memories } = await admin.from("office_memory")
     .select("memory_scope,category,content,importance")
     .or(`employee_id.is.null,employee_id.eq.${employee.id}`)
@@ -59,7 +60,7 @@ Deno.serve(async (req: Request) => {
       const response = await fetch("https://router.bangunweb.com/v1/chat/completions", {
         method: "POST",
         headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "bw-swift", messages: [
+        body: JSON.stringify({ model: selectedModel, messages: [
           { role: "system", content: `Kamu adalah ${employee.display_name || employee.title} di AL-STORE OFFICIAL. Jabatan: ${employee.title}. Karakter: ${JSON.stringify(employee.personality || {})}. Memori relevan: ${memoryContext || "Belum ada memori tersimpan."}. Gunakan Bahasa Indonesia natural, teliti, dan jujur. Minta persetujuan CEO untuk tindakan sensitif.` },
           { role: "user", content: taskPrompt }
         ], temperature: 0.55, max_tokens: 1200 })
@@ -69,9 +70,9 @@ Deno.serve(async (req: Request) => {
       const output = result?.choices?.[0]?.message?.content;
       if (typeof output !== "string" || !output.trim()) throw new Error("Provider mengembalikan hasil kosong.");
       const conversationKey = `employee:${employee.id}`;
-      await admin.from("office_tasks").update({ status: "review", result: { output: output.trim(), model: result.model || "bw-swift" } }).eq("id", task.id);
-      await admin.from("office_messages").insert({ conversation_key: conversationKey, sender_type: "employee", sender_employee_id: employee.id, body: `Laporan tugas: ${task.title}\n\n${output.trim()}`, message_type: "handoff", metadata: { task_id: task.id, model: result.model || "bw-swift" } });
-      await admin.from("office_activities").insert({ employee_id: employee.id, task_id: task.id, activity_type: "task_report", summary: `${employee.display_name || employee.title} menyelesaikan pekerjaan dan mengirim hasil untuk review`, details: { model: result.model || "bw-swift" } });
+      await admin.from("office_tasks").update({ status: "review", result: { output: output.trim(), model: result.model || selectedModel } }).eq("id", task.id);
+      await admin.from("office_messages").insert({ conversation_key: conversationKey, sender_type: "employee", sender_employee_id: employee.id, body: `Laporan tugas: ${task.title}\n\n${output.trim()}`, message_type: "handoff", metadata: { task_id: task.id, model: result.model || selectedModel } });
+      await admin.from("office_activities").insert({ employee_id: employee.id, task_id: task.id, activity_type: "task_report", summary: `${employee.display_name || employee.title} menyelesaikan pekerjaan dan mengirim hasil untuk review`, details: { model: result.model || selectedModel } });
       return reply(200, { ok: true, taskId: task.id, status: "review", output: output.trim() });
     } catch (error) {
       await admin.from("office_tasks").update({ status: "blocked", result: { error: String(error).slice(0, 300) } }).eq("id", task.id);
@@ -103,13 +104,13 @@ Deno.serve(async (req: Request) => {
     const response = await fetch("https://router.bangunweb.com/v1/chat/completions", {
       method: "POST",
       headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "bw-swift", messages, temperature: 0.65, max_tokens: 900 })
+      body: JSON.stringify({ model: selectedModel, messages, temperature: 0.65, max_tokens: 900 })
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result?.error?.message || `Provider HTTP ${response.status}`);
     const answer = result?.choices?.[0]?.message?.content;
     if (typeof answer !== "string" || !answer.trim()) throw new Error("Provider mengembalikan jawaban kosong.");
-    const { error: saveError } = await admin.from("office_messages").insert({ conversation_key: conversationKey, sender_type: "employee", sender_employee_id: employee.id, body: answer.trim(), message_type: "chat", metadata: { model: result.model || "bw-swift" } });
+    const { error: saveError } = await admin.from("office_messages").insert({ conversation_key: conversationKey, sender_type: "employee", sender_employee_id: employee.id, body: answer.trim(), message_type: "chat", metadata: { model: result.model || selectedModel } });
     await admin.from("office_activities").insert({ employee_id: employee.id, activity_type: "ceo_chat", summary: `${employee.display_name || employee.title} membalas pesan CEO`, details: { conversation_key: conversationKey } });
     if (saveError) throw saveError;
     return reply(200, { answer: answer.trim(), employee: employee.display_name || employee.title, conversationKey });
