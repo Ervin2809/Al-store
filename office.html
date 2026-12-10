@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080612">
+<title>Kantor Virtual — AL-STORE OFFICIAL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/office.css?v=1">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div class="office-shell">
+  <header class="office-top">
+    <a class="back-link" href="/" aria-label="Kembali ke ALSTORE">← <span>ALSTORE</span></a>
+    <div class="office-brand"><span class="brand-mark">A</span><div><strong>AL-STORE OFFICIAL</strong><small>VIRTUAL HEADQUARTERS</small></div></div>
+    <div class="ceo-chip"><span class="online-dot"></span><span id="ceoLabel">CEO</span></div>
+  </header>
+  <main class="office-main">
+    <section class="welcome-row">
+      <div><div class="eyebrow">CEO COMMAND CENTER</div><h1>Kantor Virtual</h1><p>Pantau ruang kerja, struktur tim, dan kesiapan operasional AL-STORE OFFICIAL.</p></div>
+      <div class="clock-card"><span>WAKTU KANTOR</span><strong id="officeClock">--:--:--</strong><small>Waktu Indonesia Tengah (WITA)</small></div>
+    </section>
+    <section class="metric-grid" aria-label="Ringkasan kantor">
+      <article class="metric"><span>PERSONEL AI</span><strong>08</strong><small>8 jabatan disetujui</small></article>
+      <article class="metric"><span>RUANG KANTOR</span><strong>06</strong><small>Area kerja virtual</small></article>
+      <article class="metric"><span>SEDANG BEKERJA</span><strong id="workingCount">0</strong><small>Runtime AI belum dihubungkan</small></article>
+      <article class="metric"><span>MENUNGGU TUGAS</span><strong id="waitingCount">08</strong><small>Belum ada agen aktif</small></article>
+    </section>
+    <section class="workspace">
+      <div class="scene-panel">
+        <div class="scene-heading"><div><span class="eyebrow">3D OFFICE FLOOR</span><h2>Lantai operasional</h2></div><span class="scene-hint">Seret untuk memutar · cubit untuk zoom</span></div>
+        <div id="officeScene" class="office-scene"><div class="scene-loading" id="sceneLoading">Menyiapkan kantor 3D…</div></div>
+        <div class="scene-legend"><span><i class="legend-dot dot-purple"></i>Area CEO</span><span><i class="legend-dot dot-blue"></i>Area tim</span><span><i class="legend-dot dot-green"></i>Ruang kolaborasi</span></div>
+      </div>
+      <aside class="side-panel">
+        <div class="side-heading"><div><span class="eyebrow">ORGANISASI</span><h2>Tim AI</h2></div><span class="count-pill">08</span></div>
+        <div id="staffList" class="staff-list"></div>
+      </aside>
+    </section>
+    <section class="activity-panel">
+      <div class="activity-title"><div><span class="eyebrow">LIVE OPERATIONS</span><h2>Aktivitas kantor</h2></div><span class="runtime-pill"><i></i>Runtime belum terhubung</span></div>
+      <div class="runtime-notice"><div class="notice-icon">⌁</div><div><strong>Fondasi kantor sudah disiapkan</strong><p>Avatar dan ruang 3D sudah dapat dijelajahi. Aktivitas kerja, percakapan, rapat, dan status karyawan baru akan tampil setelah backend agen AI dihubungkan. Tidak ada aktivitas palsu yang ditampilkan.</p></div></div>
+      <div class="activity-empty"><span>◷</span><p>Belum ada aktivitas operasional yang tercatat.</p></div>
+    </section>
+    <footer class="office-footer">AL-STORE OFFICIAL <span>•</span> CEO access only <span>•</span> Virtual Office Foundation v0.1</footer>
+  </main>
+</div>
+<div id="staffModal" class="staff-modal" hidden>
+ <div class="staff-modal-card"><button id="closeStaff" class="close-staff" aria-label="Tutup">×</button><div id="staffDetail"></div></div>
+</div>
+<div id="accessScreen" class="access-screen" hidden><div class="access-card"><div class="brand-mark big">A</div><h1>Akses CEO diperlukan</h1><p>Kantor virtual hanya dapat dibuka oleh akun CEO ALSTORE yang sudah masuk.</p><a class="primary-link" href="/">Kembali ke ALSTORE untuk masuk</a></div></div>
+<script type="module" src="/office.js?v=1"></script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const SUPABASE_URL = "https://oktbpyuyveqegukfeydy.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9rdGJweXV5dmVxZWd1a2ZleWR5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NzcwMDIsImV4cCI6MjExMTM1MzAwMn0.Z4OxloR_WEwTWBUSd9J4nyHMRCVjvql028xGHlWWaU4";
+const CEO_EMAIL = "alpintandjung@gmail.com";
+const roles = [
+ {id:"coo",name:"Chief Operating Officer",short:"COO",initials:"CO",room:"Operations Hub",color:0x9a6bff,desc:"Mengatur operasional harian dan koordinasi seluruh karyawan AI."},
+ {id:"crm",name:"Customer Relations Manager",short:"CRM",initials:"CR",room:"Customer Care",color:0x54a8ff,desc:"Menangani percakapan pelanggan, keluhan, dan kepuasan pelanggan."},
+ {id:"finance",name:"Finance Manager",short:"FINANCE",initials:"FN",room:"Finance Office",color:0x51c99b,desc:"Memantau pembayaran, saldo, rekonsiliasi, dan laporan keuangan."},
+ {id:"product",name:"Product Manager",short:"PRODUCT",initials:"PM",room:"Product Lab",color:0xf0ae62,desc:"Mengelola katalog, key, top-up, dan riset produk baru."},
+ {id:"marketing",name:"Marketing Manager",short:"MARKETING",initials:"MK",room:"Creative Studio",color:0xe77bb4,desc:"Mengembangkan promosi, branding, dan strategi penjualan."},
+ {id:"cto",name:"Chief Technology Officer",short:"CTO",initials:"CT",room:"Technology Lab",color:0x62c6d8,desc:"Mengelola website, integrasi, keamanan, dan sistem AI."},
+ {id:"bi",name:"Business Intelligence Analyst",short:"BI",initials:"BI",room:"Analytics Room",color:0x8fa7ff,desc:"Menganalisis transaksi, tren, dan performa bisnis."},
+ {id:"qa",name:"Quality Assurance & Risk Manager",short:"QA",initials:"QA",room:"Quality & Risk",color:0xe18c75,desc:"Memeriksa kualitas kerja, risiko, dan kepatuhan SOP."}
+];
+const accessScreen=document.getElementById("accessScreen");
+async function authorize(){
+ try{
+  const {createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+  const sb=createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session?.user) return false;
+  const {data,error}=await sb.auth.getUser();
+  return !error && data?.user?.email?.toLowerCase()===CEO_EMAIL;
+ }catch(e){console.error("Office auth:",e);return false;}
+}
+function showAccess(){accessScreen.hidden=false;document.querySelector(".office-shell").setAttribute("aria-hidden","true");}
+function addStaffList(){
+ const list=document.getElementById("staffList");
+ list.innerHTML=roles.map(r=>`<button class="staff-item" type="button" data-staff="${r.id}"><span class="staff-avatar" style="background:#${r.color.toString(16).padStart(6,"0")}22;color:#${r.color.toString(16).padStart(6,"0")}">${r.initials}</span><span class="staff-copy"><strong>${r.name}</strong><small>${r.room} · Belum aktif</small></span><i class="staff-status"></i></button>`).join("");
+ list.addEventListener("click",e=>{const b=e.target.closest("[data-staff]");if(b)openStaff(b.dataset.staff);});
+}
+function openStaff(id){
+ const r=roles.find(x=>x.id===id);if(!r)return;
+ document.getElementById("staffDetail").innerHTML=`<div class="detail-role">${r.short} · STRUKTUR ORGANISASI</div><h2>${r.name}</h2><p>${r.desc}</p><p><b>Ruang kerja:</b> ${r.room}</p><span class="detail-state">Menunggu konfigurasi agen AI</span><p>Nama personal dan karakter karyawan akan ditetapkan bersama CEO sebelum agen diaktifkan.</p>`;
+ document.getElementById("staffModal").hidden=false;
+}
+document.getElementById("closeStaff").addEventListener("click",()=>document.getElementById("staffModal").hidden=true);
+document.getElementById("staffModal").addEventListener("click",e=>{if(e.target.id==="staffModal")e.currentTarget.hidden=true;});
+function startClock(){const el=document.getElementById("officeClock");const tick=()=>el.textContent=new Intl.DateTimeFormat("id-ID",{timeZone:"Asia/Makassar",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date());tick();setInterval(tick,1000);}
+function startScene(){
+ const host=document.getElementById("officeScene");
+ const scene=new THREE.Scene();scene.background=new THREE.Color(0x0c0816);scene.fog=new THREE.Fog(0x0c0816,24,42);
+ const camera=new THREE.PerspectiveCamera(42,host.clientWidth/host.clientHeight,.1,100);camera.position.set(17,18,22);
+ const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(host.clientWidth,host.clientHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;host.appendChild(renderer.domElement);
+ const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.dampingFactor=.07;controls.minDistance=13;controls.maxDistance=35;controls.maxPolarAngle=Math.PI/2.08;controls.minPolarAngle=.35;
+ scene.add(new THREE.HemisphereLight(0xb9a6ff,0x21152d,2));
+ const key=new THREE.DirectionalLight(0xffe7d0,2.5);key.position.set(-8,16,10);key.castShadow=true;key.shadow.mapSize.set(2048,2048);scene.add(key);
+ const fill=new THREE.PointLight(0x7e4bff,38,28);fill.position.set(7,7,-6);scene.add(fill);
+ const mat=(color,rough=.75,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+ const floor=new THREE.Mesh(new THREE.BoxGeometry(22,.5,16),mat(0x211a30));floor.position.y=-.3;floor.receiveShadow=true;scene.add(floor);
+ const grid=new THREE.GridHelper(22,22,0x47345f,0x302342);grid.position.y=-.04;scene.add(grid);
+ const wallMat=mat(0x403052), glassMat=new THREE.MeshStandardMaterial({color:0x6d58a0,transparent:true,opacity:.28,roughness:.2});
+ function wall(x,z,w,d,h=2.3,glass=false){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),glass?glassMat:wallMat);m.position.set(x,h/2,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);}
+ // Perimeter walls are low enough to keep the full floor visible.
+ wall(0,-8,22,.22,2.4);wall(-11,0,.22,16,2.4);wall(11,0,.22,16,2.4);
+ // Room dividers.
+ wall(-3.1,-3.1,.13,9,1.8,true);wall(3.5,-3.1,.13,9,1.8,true);wall(0,1.7,22,.13,1.8,true);
+ function label(text,x,z,color="#e8d8ff"){const c=document.createElement("canvas");c.width=512;c.height=96;const ctx=c.getContext("2d");ctx.fillStyle="rgba(15,9,27,.88)";ctx.beginPath();ctx.roundRect(8,8,496,80,18);ctx.fill();ctx.fillStyle=color;ctx.font="bold 32px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(text,256,48);const tex=new THREE.CanvasTexture(c);const mesh=new THREE.Mesh(new THREE.PlaneGeometry(3.7,.7),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));mesh.rotation.x=-Math.PI/2;mesh.position.set(x,.03,z);scene.add(mesh);}
+ label("CEO COMMAND CENTER",-7,-5,"#c7a4ff");label("OPERATIONS & CUSTOMER CARE",0,-5);label("PRODUCT · MARKETING · TECH",7,-5);label("MEETING ROOM",-7,3,"#8de1c1");label("ANALYTICS & QUALITY",3,3);
+ function box(w,h,d,color,x,y,z,material=null){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material||mat(color));o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o;}
+ function desk(x,z,color=0x5b426f){box(2,.16,1.1,color,x,1,z);for(const dx of [-.82,.82])for(const dz of [-.38,.38])box(.09,1,.09,0x372943,x+dx,.48,z+dz);box(.82,.06,.48,0x191624,x,1.12,z-.06);box(.18,.1,.12,0x8c69bf,x,1.2,z-.06);}
+ function avatar(x,z,color,id){const group=new THREE.Group();group.position.set(x,0,z);const skin=mat(0xe4b995),shirt=mat(color),dark=mat(0x211a2b);const body=new THREE.Mesh(new THREE.CylinderGeometry(.28,.34,.72,12),shirt);body.position.y=1.05;body.castShadow=true;group.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.24,16,12),skin);head.position.y=1.62;head.castShadow=true;group.add(head);const hair=new THREE.Mesh(new THREE.SphereGeometry(.245,16,8,0,Math.PI*2,0,Math.PI*.48),dark);hair.position.y=1.7;group.add(hair);const legs=new THREE.Mesh(new THREE.BoxGeometry(.38,.48,.25),dark);legs.position.y=.45;group.add(legs);group.userData.staffId=id;scene.add(group);return group;}
+ const positions=[[-7,-5],[-4,-5],[-1,-5],[2,-5],[5,-5],[8,-5],[-4,4],[3,4]];
+ roles.forEach((r,i)=>{const [x,z]=positions[i];desk(x,z,r.color);avatar(x,z+1.1,r.color,r.id);});
+ // CEO desk and meeting table.
+ desk(-8,-2,0x70518e);box(2.4,.18,1.2,0x3b6a5d,-7,1,3);for(let i=0;i<4;i++){const a=i*Math.PI/2;const chair=box(.45,.65,.45,0x477f70,-7+Math.cos(a)*1.8,.45,3+Math.sin(a)*1.2);chair.rotation.y=-a;}
+ // Plants and ambient markers.
+ function plant(x,z){const pot=new THREE.Mesh(new THREE.CylinderGeometry(.22,.28,.35,12),mat(0x77506d));pot.position.set(x,.18,z);scene.add(pot);const leaves=new THREE.Mesh(new THREE.SphereGeometry(.5,10,8),mat(0x397d65));leaves.position.set(x,.75,z);scene.add(leaves);}
+ [[-10,-7],[10,-7],[-10,6],[10,6]].forEach(p=>plant(...p));
+ const pickables=[];scene.traverse(o=>{if(o.userData.staffId)pickables.push(o);});
+ const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
+ renderer.domElement.addEventListener("pointerup",e=>{const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(pickables,true);if(hits.length){let o=hits[0].object;while(o&&!o.userData.staffId)o=o.parent;if(o?.userData.staffId)openStaff(o.userData.staffId);}});
+ const resize=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);};new ResizeObserver(resize).observe(host);
+ function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}animate();
+ document.getElementById("sceneLoading").remove();
+}
+(async()=>{const ok=await authorize();if(!ok){showAccess();return;}addStaffList();startClock();try{startScene();}catch(e){console.error("3D office:",e);document.getElementById("sceneLoading").textContent="Kantor 3D tidak dapat dimuat di perangkat ini.";} })();
