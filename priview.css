@@ -77,8 +77,10 @@ h4 { margin: 4px 0 0; font-size: 13px; color: #94a3b8; text-transform: uppercase
 
 /* Preview 16:9 game viewport */
 html,body{background:#111827;overscroll-behavior:none;touch-action:pan-y}
-#game-container{width:min(100vw,177.78vh);height:min(100dvh,56.25vw);margin:auto;position:absolute;inset:0}
+#game-container{width:min(100vw,177.78dvh);height:min(100dvh,56.25vw);margin:auto;position:fixed;inset:0}
+#btnFullscreen{white-space:nowrap}
+@media(orientation:portrait){#game-container{width:100vw;height:56.25vw;top:50%;left:0;right:auto;bottom:auto;transform:translateY(-50%)}#btnFullscreen{background:linear-gradient(135deg,#0ea5e9,#2563eb);border-color:transparent}}
 #c{width:100%;height:100%;touch-action:none}
 button,textarea,input{font-size:16px}
-@media(max-aspect-ratio:4/5){#game-container{width:100vw;height:56.25vw;top:50%;transform:translateY(-50%)}#controls-hint{display:none}#joystick-zone{width:92px;height:92px;left:12px;bottom:12px}#interact-prompt{right:12px;bottom:18px}#hud-top{left:6px;right:6px}.hud-btn-pill{padding:0 9px;font-size:12px}}
+@media(max-aspect-ratio:4/5){#game-container{width:100vw;height:56.25vw;top:50%;left:0;right:auto;bottom:auto;transform:translateY(-50%)}#controls-hint{display:none}#joystick-zone{width:92px;height:92px;left:12px;bottom:12px}#interact-prompt{right:12px;bottom:18px}#hud-top{left:6px;right:6px}.hud-btn-pill{padding:0 9px;font-size:12px}}
 .dot.unknown{background:#94a3b8;box-shadow:none}
