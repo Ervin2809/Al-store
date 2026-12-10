@@ -8,7 +8,7 @@ Deno.serve(async(req:Request)=>{
  const token=Deno.env.get("OFFICE_TELEGRAM_BOT_TOKEN")||"";
  const webhookSecret=Deno.env.get("OFFICE_TELEGRAM_WEBHOOK_SECRET")||"";
  const enrollmentCode=Deno.env.get("OFFICE_TELEGRAM_ENROLLMENT_CODE")||"";
- if(!token||!webhookSecret||!enrollmentCode)return json(503,{error:"Office Telegram belum dikonfigurasi. Tambahkan token bot, webhook secret, dan kode aktivasi."});
+ if(!token||!webhookSecret)return json(503,{error:"Office Telegram belum dikonfigurasi. Tambahkan token bot dan webhook secret."});
  const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
  const path=new URL(req.url).pathname;
  if(path.endsWith("/notify")){
@@ -46,7 +46,7 @@ Deno.serve(async(req:Request)=>{
  const send=async(value:string)=>api(token,"sendMessage",{chat_id:chatId,text:value,parse_mode:"HTML",disable_web_page_preview:true});
  if(!enrolled){
   const match=text.match(/^\/claim\s+(\S+)$/i);
-  if(!match||match[1]!==enrollmentCode){await send("Bot kantor belum diaktifkan. Kirim /claim KODE-AKTIVASI yang dibuat CEO.");return json(200,{ok:true,claim_required:true});}
+  if(!enrollmentCode||!match||match[1]!==enrollmentCode){await send("Bot kantor belum diaktifkan. Kirim /claim KODE-AKTIVASI yang dibuat CEO.");return json(200,{ok:true,claim_required:true});}
   const {error}=await db.from("ai_config").upsert({key:"office_telegram_chat_id",value:chatId,updated_at:new Date().toISOString()},{onConflict:"key"});
   if(error)return json(500,{error:"Gagal menyimpan chat CEO"});
   await send("✅ Telegram CEO berhasil dihubungkan ke AL-STORE OFFICIAL. Ketik /help untuk perintah.");
