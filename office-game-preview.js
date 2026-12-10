@@ -938,8 +938,29 @@ function animate(time) {
   renderer.render(scene, camera);
 }
 
+function showGoogleLogin(sb){
+  const gate=document.createElement('div'); gate.id='officeLoginGate';
+  gate.innerHTML='<form><h2>Masuk ke Kantor AI</h2><p>Gunakan akun Google CEO AL-STORE yang biasa dipakai.</p><button type="button" id="officeGoogleLogin">🔐 Masuk dengan Google</button><small role="status">Autentikasi melalui Google dan Supabase.</small></form>';
+  Object.assign(gate.style,{position:'fixed',inset:'0',zIndex:'99999',background:'linear-gradient(135deg,#172554,#4338ca,#be185d)',display:'grid',placeItems:'center',padding:'20px',fontFamily:'system-ui'});
+  const form=gate.querySelector('form'); Object.assign(form.style,{width:'min(100%,420px)',background:'#fff',color:'#172033',padding:'24px',borderRadius:'22px',display:'grid',gap:'14px',boxShadow:'0 20px 60px #0006'});
+  const h=form.querySelector('h2'); h.style.margin='0'; const p=form.querySelector('p'); p.style.margin='0'; p.style.lineHeight='1.5';
+  const btn=form.querySelector('button'); btn.style.cssText='padding:15px;border:0;border-radius:13px;background:#4338ca;color:white;font-weight:800;font-size:16px;min-height:52px';
+  btn.onclick=async()=>{const note=form.querySelector('[role=status]');btn.disabled=true;note.textContent='Mengalihkan ke Google…';try{const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.href,queryParams:{prompt:'select_account'}}});if(error)throw error;}catch(e){note.textContent='Login gagal: '+e.message;btn.disabled=false;}};
+  document.body.append(gate);
+}
+async function bootOffice(){
+  const sb=await getOfficeClient();
+  const {data:{session}}=await sb.auth.getSession();
+  if(session?.access_token){
+    const {data,error}=await sb.auth.getUser();
+    if(!error&&data?.user?.email?.toLowerCase()===CEO_EMAIL){
+      $('#officeLoginGate')?.remove();
+      await loadEmployees(); await poll(); setInterval(poll,CFG.pollMs); return;
+    }
+  }
+  showGoogleLogin(sb);
+}
 setupControls();
 hud();
-loadEmployees().then(poll);
-setInterval(poll, CFG.pollMs);
+bootOffice().catch(e=>{console.error(e);showBroadcast('Gagal memulai kantor: '+e.message,10000);});
 requestAnimationFrame(animate);
