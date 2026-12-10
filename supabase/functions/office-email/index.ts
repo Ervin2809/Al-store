@@ -7,9 +7,10 @@ Deno.serve(async(req:Request)=>{
  const db=createClient(url,service,{auth:{persistSession:false}});
  const {data:cfg}=await db.from("ai_config").select("value").eq("key","webhook_secret").maybeSingle();
  if(!cfg?.value||req.headers.get("x-office-monitor-secret")!==cfg.value)return json(401,{error:"Unauthorized"});
- const token=Deno.env.get("CF_EMAIL_API_TOKEN"),account=Deno.env.get("CF_ACCOUNT_ID");
+ const token=Deno.env.get("CF_EMAIL_API_TOKEN");
+ const account="808dd9085dafddaeda03d52e00093df3";
  const to=Deno.env.get("OFFICE_EMAIL_TO"),from=Deno.env.get("OFFICE_EMAIL_FROM")||"office@office-mail.al-store.biz.id";
- if(!token||!account||!to)return json(503,{error:"Cloudflare Email belum dikonfigurasi"});
+ if(!token||!to)return json(503,{error:"Cloudflare Email belum dikonfigurasi"});
  let payload:any;try{payload=await req.json()}catch{return json(400,{error:"Invalid JSON"})}
  const subject=String(payload?.subject||"Laporan kantor ALSTORE").slice(0,160);
  const text=String(payload?.text||"").slice(0,12000);
