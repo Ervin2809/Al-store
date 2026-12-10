@@ -175,6 +175,24 @@ function bindOfficeControls(sb){
  });
 
  officeDb=sb;
+ document.getElementById("memoryForm")?.addEventListener("submit",async e=>{
+  e.preventDefault();
+  const category=document.getElementById("memoryCategory").value;
+  const content=document.getElementById("memoryContent").value.trim();
+  const importance=Number(document.getElementById("memoryImportance").value);
+  if(!content)return;
+  const submit=e.currentTarget.querySelector("button[type=submit]");
+  submit.disabled=true;submit.textContent="Menyimpan…";
+  try{
+   const {data,error}=await sb.from("office_memory").insert({memory_scope:"shared",category,content,importance,employee_id:null}).select("id").single();
+   if(error)throw error;
+   await sb.from("office_audit_log").insert({actor_type:"ceo",action:"memory_created",target_type:"office_memory",target_id:data.id,summary:"CEO menambahkan memori perusahaan bersama",metadata:{category,importance}});
+   e.currentTarget.reset();
+   document.getElementById("memoryImportance").value="3";
+   await loadOfficeData(sb);
+  }catch(err){alert("Memori gagal disimpan: "+err.message);}
+  finally{submit.disabled=false;submit.textContent="Simpan ke memori bersama";}
+ });
  document.getElementById("taskList").addEventListener("click",async e=>{
   const btn=e.target.closest("[data-run-task]");if(!btn)return;
   const taskId=btn.dataset.runTask,employeeId=btn.dataset.employee;
