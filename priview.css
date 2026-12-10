@@ -84,3 +84,16 @@ html,body{background:#111827;overscroll-behavior:none;touch-action:pan-y}
 button,textarea,input{font-size:16px}
 @media(max-aspect-ratio:4/5){#game-container{width:100vw;height:56.25vw;top:50%;left:0;right:auto;bottom:auto;transform:translateY(-50%)}#controls-hint{display:none}#joystick-zone{width:92px;height:92px;left:12px;bottom:12px}#interact-prompt{right:12px;bottom:18px}#hud-top{left:6px;right:6px}.hud-btn-pill{padding:0 9px;font-size:12px}}
 .dot.unknown{background:#94a3b8;box-shadow:none}
+
+/* Landscape game mode: never squeeze the game into portrait */
+#rotateGate{display:none}
+@media(orientation:portrait){
+  #game-container{display:none!important}
+  #rotateGate{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 25%,#3346a8,#10172f 70%);color:#fff;text-align:center}
+  .rotate-card{width:min(100%,380px);display:flex;flex-direction:column;align-items:center;gap:14px}
+  .rotate-icon{font-size:64px;line-height:1;transform:rotate(90deg);color:#93c5fd}
+  .rotate-card h2{font-size:23px;margin:0}
+  .rotate-card p{font-size:15px;line-height:1.55;color:#dbeafe;margin:0}
+  #rotateFullscreen{margin-top:8px;min-height:52px;padding:0 22px;border:0;border-radius:14px;background:linear-gradient(135deg,#0ea5e9,#4f46e5);color:white;font-weight:800;font-size:16px}
+}
+@media(orientation:landscape){#rotateGate{display:none!important}}
