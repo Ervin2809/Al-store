@@ -263,7 +263,7 @@ function bindOfficeControls(sb){
   await sb.from("office_audit_log").insert({actor_type:"ceo",action:"task_created",target_type:"office_task",target_id:createdTask.id,summary:"CEO membuat tugas dan mengirimkannya langsung ke AI",metadata:{priority,assigned_to:assigned,auto_deploy:autoDeploy}});
   e.currentTarget.reset();
   document.getElementById("taskAutoDeploy").checked=true;
-  feedback.textContent="Tugas dibuat. AI mulai bekerja sekarang…";
+  feedback.textContent="Tugas masuk antrean. Menghubungi AI…";
   await loadOfficeData(sb);
   try{
    const {data:{session}}=await sb.auth.getSession();
@@ -271,9 +271,9 @@ function bindOfficeControls(sb){
    const res=await fetch(OFFICE_RUNTIME_URL,{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({action:"run_task",taskId:createdTask.id,employeeId:assigned})});
    const data=await res.json();
    if(!res.ok)throw new Error(data.error||"Runtime AI belum dapat memproses tugas.");
-   feedback.textContent=autoDeploy?"✓ Perubahan kantor dikirim ke main. Deployment Cloudflare Pages otomatis dipicu.":"✓ AI menyelesaikan tugas tanpa perlu menekan Jalankan.";
+   feedback.textContent=data.status==="done"?(autoDeploy?"✓ Maya menyelesaikan tugas dan membuat Draft PR. Periksa hasilnya sebelum review/merge.":"✓ AI menyelesaikan tugas. Laporan tersedia di daftar tugas."):"Permintaan diterima. Status: "+(data.status||"diproses")+". Periksa daftar tugas.";
   }catch(err){
-   feedback.textContent=err.message+" Monitor otomatis akan mencoba antrean kembali.";
+   const {data:latestTask}=await sb.from("office_tasks").select("status,result").eq("id",createdTask.id).maybeSingle();\n   const detail=latestTask?.result?.error||err.message;\n   feedback.textContent="Gagal memproses tugas ("+(latestTask?.status||"tidak diketahui")+"): "+detail;
   }
   await loadOfficeData(sb);
  });
