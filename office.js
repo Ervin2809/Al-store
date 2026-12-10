@@ -76,8 +76,9 @@ function addStaffList(){
 function populateEmployeeSelects(staff){
  ["taskAssignee","chatEmployee","meetingAttendee"].forEach(id=>{
   const el=document.getElementById(id),old=el.value;
-  el.innerHTML=(id==="meetingAttendee"?'<option value="">Semua divisi</option>':'<option value="">Pilih karyawan</option>')+
-   staff.map(s=>`<option value="${s.id}">${escapeHtml(s.display_name||s.title)} · ${escapeHtml(statusLabels[s.status]||"offline")}</option>`).join("");
+  const officeNames={coo:"COO",customer_relations:"Customer Service",finance:"Finance",product:"Product",marketing:"Marketing",cto:"CTO",business_intelligence:"Business Intelligence",qa_risk:"Quality Assurance"};
+  el.innerHTML=(id==="meetingAttendee"?'<option value="">Semua divisi</option>':'<option value="">Pilih kantor / karyawan</option>')+
+   staff.map(s=>{const office=officeNames[s.role_key]||s.department||s.title||"Tim";const person=s.display_name||s.title;return `<option value="${s.id}">${escapeHtml(person)} — Kantor ${escapeHtml(office)}</option>`;}).join("");
   if(old)el.value=old;
  });
 }
@@ -132,7 +133,7 @@ function startScene(){
  const scene=new THREE.Scene();scene.background=new THREE.Color(0x303536);scene.fog=new THREE.Fog(0x303536,42,72);
  const camera=new THREE.PerspectiveCamera(34,host.clientWidth/host.clientHeight,.1,120);camera.position.set(23,31,34);
  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(host.clientWidth,host.clientHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;host.appendChild(renderer.domElement);
- const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1,1);controls.enableDamping=true;controls.dampingFactor=.075;controls.minDistance=20;controls.maxDistance=58;controls.maxPolarAngle=Math.PI/2.12;controls.minPolarAngle=.35;
+ const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1,1);controls.enableZoom=false;controls.enableDamping=true;controls.dampingFactor=.075;controls.minDistance=20;controls.maxDistance=58;controls.maxPolarAngle=Math.PI/2.12;controls.minPolarAngle=.35;
  scene.add(new THREE.HemisphereLight(0xffffff,0x777064,2.1));
  const sun=new THREE.DirectionalLight(0xfff0d7,3.1);sun.position.set(-12,26,16);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
  const fill=new THREE.PointLight(0xffdba6,35,36);fill.position.set(5,12,-5);scene.add(fill);
@@ -270,34 +271,45 @@ function bindOfficeControls(sb){
  document.getElementById("meetingList").addEventListener("change",async e=>{const id=e.target.dataset.meetingStatus;if(!id)return;const status=e.target.value;const patch={status,started_at:status==="in_progress"?new Date().toISOString():undefined,ended_at:status==="completed"?new Date().toISOString():null};const {error}=await sb.from("office_meetings").update(patch).eq("id",id);if(error)alert("Gagal memperbarui rapat: "+error.message);await loadOfficeData(sb);});
  document.getElementById("taskForm").addEventListener("submit",async e=>{
   e.preventDefault();
-  const title=document.getElementById("taskTitle").value.trim(),assigned=document.getElementById("taskAssignee").value;
-  const feedback=document.getElementById("taskFeedback");
-  if(!title||!assigned)return;
+  const form=e.currentTarget,titleInput=document.getElementById("taskTitle"),descriptionInput=document.getElementById("taskDescription");
+  const title=titleInput.value.trim(),assigned=document.getElementById("taskAssignee").value;
+  const feedback=document.getElementById("taskFeedback"),submit=form.querySelector('button[type="submit"]');
+  if(!title){feedback.textContent="Isi judul tugas terlebih dahulu.";titleInput.focus();return;}
+  if(!assigned){feedback.textContent="Pilih kantor / karyawan yang akan menerima tugas.";document.getElementById("taskAssignee").focus();return;}
   const assignee=roles.find(r=>r.dbId===assigned);
   const autoDeploy=assignee?.id==="cto"&&document.getElementById("taskAutoDeploy").checked;
-  const rawDescription=document.getElementById("taskDescription").value.trim();
+  const rawDescription=descriptionInput.value.trim();
   const description=(autoDeploy?"[GITHUB_CHANGE]\\n":"")+rawDescription;
   const priority=document.getElementById("taskPriority").value;
-  const {data:createdTask,error}=await sb.from("office_tasks").insert({title,description,assigned_to:assigned,priority,created_by:"ceo",status:"queued",requires_ceo_approval:false}).select("id").single();
-  if(error){feedback.textContent="Tugas gagal dibuat: "+error.message;return;}
-  await sb.from("office_audit_log").insert({actor_type:"ceo",action:"task_created",target_type:"office_task",target_id:createdTask.id,summary:"CEO membuat tugas dan mengirimkannya langsung ke AI",metadata:{priority,assigned_to:assigned,auto_deploy:autoDeploy}});
-  e.currentTarget.reset();
-  document.getElementById("taskAutoDeploy").checked=true;
-  feedback.textContent="Tugas masuk antrean. Menghubungi AI…";
-  await loadOfficeData(sb);
+  submit.disabled=true;submit.textContent="Mengirim & menjalankan…";
+  feedback.textContent="Menyimpan tugas dan langsung memanggil "+(assignee?.displayName||assignee?.name||"karyawan AI")+"…";
+  let createdTask=null;
   try{
+   const {data,error}=await sb.from("office_tasks").insert({title,description,assigned_to:assigned,priority,created_by:"ceo",status:"queued",requires_ceo_approval:false}).select("id").single();
+   if(error)throw new Error("Tugas gagal disimpan: "+error.message);
+   createdTask=data;
+   await sb.from("office_audit_log").insert({actor_type:"ceo",action:"task_created",target_type:"office_task",target_id:createdTask.id,summary:"CEO membuat tugas dan memanggil runtime AI secara langsung",metadata:{priority,assigned_to:assigned,auto_deploy:autoDeploy}});
+   await loadOfficeData(sb);
    const {data:{session}}=await sb.auth.getSession();
-   if(!session?.access_token)throw new Error("Sesi CEO tidak tersedia; tugas tetap masuk antrean otomatis.");
+   if(!session?.access_token)throw new Error("Tugas sudah tersimpan, tetapi sesi CEO tidak tersedia untuk memulai runtime. Login ulang lalu jalankan tugas dari daftar.");
    const res=await fetch(OFFICE_RUNTIME_URL,{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({action:"run_task",taskId:createdTask.id,employeeId:assigned})});
    const data=await res.json();
-   if(!res.ok)throw new Error(data.error||"Runtime AI belum dapat memproses tugas.");
-   feedback.textContent=data.status==="done"?(autoDeploy?"✓ Maya menyelesaikan tugas dan membuat Draft PR. Periksa hasilnya sebelum review/merge.":"✓ AI menyelesaikan tugas. Laporan tersedia di daftar tugas."):"Permintaan diterima. Status: "+(data.status||"diproses")+". Periksa daftar tugas.";
+   if(!res.ok)throw new Error(data.details||data.error||"Runtime AI belum dapat memulai tugas.");
+   if(!["done","review","in_progress"].includes(data.status))throw new Error("Runtime merespons tetapi status tugas belum jelas: "+String(data.status||"tidak diketahui"));
+   form.reset();
+   document.getElementById("taskAutoDeploy").checked=true;
+   feedback.textContent=data.status==="review"?"✓ "+(assignee?.displayName||assignee?.name)+" menyelesaikan tugas dan membuat Draft PR. Periksa hasil sebelum review/merge.":data.status==="done"?"✓ "+(assignee?.displayName||assignee?.name)+" menyelesaikan tugas. Laporan lengkap ada di daftar tugas.":"✓ "+(assignee?.displayName||assignee?.name)+" sedang mengerjakan tugas sekarang.";
   }catch(err){
-   const {data:latestTask}=await sb.from("office_tasks").select("status,result").eq("id",createdTask.id).maybeSingle();
-   const detail=latestTask?.result?.error||err.message;
-   feedback.textContent="Gagal memproses tugas ("+(latestTask?.status||"tidak diketahui")+"): "+detail;
+   let statusText="";
+   if(createdTask){
+    const {data:latestTask}=await sb.from("office_tasks").select("status,result").eq("id",createdTask.id).maybeSingle();
+    statusText=" (ID tugas "+createdTask.id+" · status "+(latestTask?.status||"belum diketahui")+")";
+   }
+   feedback.textContent="Tugas tidak hilang dari sistem"+statusText+". "+(err?.message||"Gagal memulai tugas.");
+  }finally{
+   submit.disabled=false;submit.textContent="Kirim & jalankan sekarang";
+   await loadOfficeData(sb);
   }
-  await loadOfficeData(sb);
  });
  document.getElementById("chatEmployee").addEventListener("change",e=>{
   document.getElementById("chatState").textContent=e.target.value?"Siap mengirim pesan":"Pilih karyawan terlebih dahulu";
