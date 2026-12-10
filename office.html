@@ -44,7 +44,38 @@
       <div class="runtime-notice"><div class="notice-icon">⌁</div><div><strong>Fondasi kantor sudah disiapkan</strong><p>Avatar dan ruang 3D sudah dapat dijelajahi. Aktivitas kerja, percakapan, rapat, dan status karyawan baru akan tampil setelah backend agen AI dihubungkan. Tidak ada aktivitas palsu yang ditampilkan.</p></div></div>
       <div class="activity-empty"><span>◷</span><p>Belum ada aktivitas operasional yang tercatat.</p></div>
     </section>
-    <footer class="office-footer">AL-STORE OFFICIAL <span>•</span> CEO access only <span>•</span> Virtual Office Foundation v0.1</footer>
+
+    <section class="office-tools">
+      <div class="tool-panel">
+        <div class="panel-heading"><div><span class="eyebrow">TASK CONTROL</span><h2>Manajemen tugas</h2></div></div>
+        <form id="taskForm" class="office-form">
+          <input id="taskTitle" maxlength="120" placeholder="Judul tugas baru" required>
+          <textarea id="taskDescription" maxlength="1500" rows="2" placeholder="Deskripsi dan hasil yang diharapkan"></textarea>
+          <div class="form-row"><select id="taskAssignee" required><option value="">Pilih karyawan</option></select><select id="taskPriority"><option value="normal">Normal</option><option value="high">Tinggi</option><option value="urgent">Mendesak</option><option value="low">Rendah</option></select></div>
+          <button class="office-button" type="submit">Buat tugas</button>
+        </form>
+        <div id="taskList" class="data-list"><p class="empty-note">Memuat tugas…</p></div>
+      </div>
+      <div class="tool-panel">
+        <div class="panel-heading"><div><span class="eyebrow">CEO DIRECT LINE</span><h2>Chat karyawan AI</h2></div></div>
+        <div class="chat-toolbar"><select id="chatEmployee" aria-label="Pilih karyawan"><option value="">Pilih karyawan</option></select><span id="chatState">Runtime siap dikonfigurasi</span></div>
+        <div id="chatMessages" class="chat-messages"><p class="empty-note">Pilih karyawan untuk melihat percakapan.</p></div>
+        <form id="chatForm" class="chat-form"><textarea id="chatInput" rows="2" maxlength="4000" placeholder="Tulis instruksi atau pertanyaan ke karyawan…" required></textarea><button class="office-button" type="submit">Kirim</button></form>
+      </div>
+      <div class="tool-panel">
+        <div class="panel-heading"><div><span class="eyebrow">MEETING ROOM</span><h2>Rapat kantor</h2></div></div>
+        <form id="meetingForm" class="office-form">
+          <input id="meetingTitle" maxlength="120" placeholder="Agenda rapat" required>
+          <div class="form-row"><select id="meetingType"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="project" selected>Project</option><option value="emergency">Emergency</option><option value="spontaneous">Spontaneous</option></select><select id="meetingAttendee"><option value="">Semua divisi</option></select></div>
+          <button class="office-button" type="submit">Jadwalkan rapat</button>
+        </form>
+        <div id="meetingList" class="data-list"><p class="empty-note">Belum ada rapat.</p></div>
+      </div>
+      <div class="tool-panel">
+        <div class="panel-heading"><div><span class="eyebrow">COMPANY MEMORY</span><h2>Memori perusahaan</h2></div></div>
+        <div id="memoryList" class="data-list"><p class="empty-note">Memuat memori…</p></div>
+      </div>
+    </section>\n    <footer class="office-footer">AL-STORE OFFICIAL <span>•</span> CEO access only <span>•</span> Virtual Headquarters v0.2</footer>
   </main>
 </div>
 <div id="staffModal" class="staff-modal" hidden>
