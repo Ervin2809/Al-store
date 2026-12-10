@@ -83,12 +83,11 @@ function populateEmployeeSelects(staff){
 }
 function renderTasks(tasks,staff){
  const names=new Map(staff.map(s=>[s.id,s.display_name||s.title]));
- const enabled=new Map(staff.map(s=>[s.id,s.is_enabled]));
  document.getElementById("taskList").innerHTML=tasks.length?tasks.map(t=>{
-  const output=t.result?.output?String(t.result.output).slice(0,220):"";
-  const canRun=enabled.get(t.assigned_to)&&["backlog","queued"].includes(t.status);
-  return `<div class="data-row task-row"><div><strong>${escapeHtml(t.title)}</strong><small>${escapeHtml(names.get(t.assigned_to)||"Belum ditugaskan")} · ${escapeHtml(t.priority)}</small>${output?`<small class="task-output">${escapeHtml(output)}…</small>`:""}</div><div class="task-actions"><select class="compact-select" data-task-status="${t.id}"><option value="backlog" ${t.status==="backlog"?"selected":""}>Backlog</option><option value="queued" ${t.status==="queued"?"selected":""}>Queued</option><option value="in_progress" ${t.status==="in_progress"?"selected":""}>Dikerjakan</option><option value="blocked" ${t.status==="blocked"?"selected":""}>Blocked</option><option value="review" ${t.status==="review"?"selected":""}>Review</option><option value="done" ${t.status==="done"?"selected":""}>Selesai</option><option value="cancelled" ${t.status==="cancelled"?"selected":""}>Batal</option></select><button class="run-task-button" type="button" data-run-task="${t.id}" data-employee="${t.assigned_to}" ${canRun?"":"disabled"}>${canRun?"Jalankan":"AI belum siap"}</button></div></div>`;
- }).join(""):'<p class="empty-note">Belum ada tugas. Buat tugas pertama untuk tim.</p>';
+  const output=t.result?.output?String(t.result.output).slice(0,260):"";
+  const label={backlog:"Antrean",queued:"Menunggu AI",in_progress:"Sedang dikerjakan",blocked:"Terhambat",review:"Perlu ditinjau",done:"Selesai",cancelled:"Dibatalkan"}[t.status]||t.status;
+  return `<div class="data-row task-row"><div><strong>${escapeHtml(t.title)}</strong><small>${escapeHtml(names.get(t.assigned_to)||"Belum ditugaskan")} · ${escapeHtml(t.priority)}</small><small class="task-status-label">${escapeHtml(label)}</small>${output?`<small class="task-output">${escapeHtml(output)}…</small>`:""}</div><div class="task-actions"><select class="compact-select" data-task-status="${t.id}" aria-label="Status tugas"><option value="backlog" ${t.status==="backlog"?"selected":""}>Antrean</option><option value="queued" ${t.status==="queued"?"selected":""}>Menunggu AI</option><option value="in_progress" ${t.status==="in_progress"?"selected":""}>Dikerjakan</option><option value="blocked" ${t.status==="blocked"?"selected":""}>Terhambat</option><option value="review" ${t.status==="review"?"selected":""}>Ditinjau</option><option value="done" ${t.status==="done"?"selected":""}>Selesai</option><option value="cancelled" ${t.status==="cancelled"?"selected":""}>Batal</option></select></div></div>`;
+ }).join(""):'<p class="empty-note">Belum ada tugas. Kirim instruksi pertama kepada tim AI.</p>';
 }
 function renderMeetings(items,staff){
  document.getElementById("meetingList").innerHTML=items.length?items.map(m=>`<div class="data-row"><div><strong>${escapeHtml(m.title)}</strong><small>${escapeHtml(m.meeting_type)}</small></div><select class="compact-select" data-meeting-status="${m.id}"><option value="scheduled" ${m.status==="scheduled"?"selected":""}>Terjadwal</option><option value="in_progress" ${m.status==="in_progress"?"selected":""}>Berlangsung</option><option value="completed" ${m.status==="completed"?"selected":""}>Selesai</option><option value="cancelled" ${m.status==="cancelled"?"selected":""}>Batal</option></select></div>`).join(""):'<p class="empty-note">Belum ada rapat terjadwal.</p>';
@@ -203,24 +202,36 @@ function bindOfficeControls(sb){
   }catch(err){alert("Memori gagal disimpan: "+err.message);}
   finally{submit.disabled=false;submit.textContent="Simpan ke memori bersama";}
  });
- document.getElementById("taskList").addEventListener("click",async e=>{
-  const btn=e.target.closest("[data-run-task]");if(!btn)return;
-  const taskId=btn.dataset.runTask,employeeId=btn.dataset.employee;
-  const {data:{session}}=await sb.auth.getSession();if(!session?.access_token){alert("Sesi login habis. Login ulang.");return;}
-  btn.disabled=true;btn.textContent="Sedang dikerjakan…";
-  try{
-   const res=await fetch(OFFICE_RUNTIME_URL,{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({action:"run_task",taskId,employeeId})});
-   const data=await res.json();if(!res.ok)throw new Error(data.error||"Tugas gagal dijalankan.");
-   await loadOfficeData(sb);alert("Hasil tugas siap ditinjau. Status tugas: REVIEW.");
-  }catch(err){alert(err.message);await loadOfficeData(sb);}
- });
  document.getElementById("taskList").addEventListener("change",async e=>{const id=e.target.dataset.taskStatus;if(!id)return;const status=e.target.value;const patch={status,started_at:status==="in_progress"?new Date().toISOString():undefined,completed_at:status==="done"?new Date().toISOString():null};const {error}=await sb.from("office_tasks").update(patch).eq("id",id);if(error)alert("Gagal memperbarui tugas: "+error.message);else await sb.from("office_audit_log").insert({actor_type:"ceo",action:"task_status_changed",target_type:"office_task",target_id:id,summary:"CEO mengubah status tugas",metadata:{status}});await loadOfficeData(sb);});
  document.getElementById("meetingList").addEventListener("change",async e=>{const id=e.target.dataset.meetingStatus;if(!id)return;const status=e.target.value;const patch={status,started_at:status==="in_progress"?new Date().toISOString():undefined,ended_at:status==="completed"?new Date().toISOString():null};const {error}=await sb.from("office_meetings").update(patch).eq("id",id);if(error)alert("Gagal memperbarui rapat: "+error.message);await loadOfficeData(sb);});
  document.getElementById("taskForm").addEventListener("submit",async e=>{
-  e.preventDefault();const title=document.getElementById("taskTitle").value.trim(),assigned=document.getElementById("taskAssignee").value;
+  e.preventDefault();
+  const title=document.getElementById("taskTitle").value.trim(),assigned=document.getElementById("taskAssignee").value;
+  const feedback=document.getElementById("taskFeedback");
   if(!title||!assigned)return;
-  const {data:createdTask,error}=await sb.from("office_tasks").insert({title,description:document.getElementById("taskDescription").value.trim(),assigned_to:assigned,priority:document.getElementById("taskPriority").value,created_by:"ceo"}).select("id").single();
-  if(error){alert("Tugas gagal disimpan: "+error.message);return;}await sb.from("office_audit_log").insert({actor_type:"ceo",action:"task_created",target_type:"office_task",target_id:createdTask.id,summary:"CEO membuat tugas baru",metadata:{priority:document.getElementById("taskPriority").value,assigned_to:assigned}});e.target.reset();await loadOfficeData(sb);
+  const assignee=roles.find(r=>r.dbId===assigned);
+  const autoDeploy=assignee?.id==="cto"&&document.getElementById("taskAutoDeploy").checked;
+  const rawDescription=document.getElementById("taskDescription").value.trim();
+  const description=(autoDeploy?"[GITHUB_CHANGE]\\n":"")+rawDescription;
+  const priority=document.getElementById("taskPriority").value;
+  const {data:createdTask,error}=await sb.from("office_tasks").insert({title,description,assigned_to:assigned,priority,created_by:"ceo",status:"queued",requires_ceo_approval:false}).select("id").single();
+  if(error){feedback.textContent="Tugas gagal dibuat: "+error.message;return;}
+  await sb.from("office_audit_log").insert({actor_type:"ceo",action:"task_created",target_type:"office_task",target_id:createdTask.id,summary:"CEO membuat tugas dan mengirimkannya langsung ke AI",metadata:{priority,assigned_to:assigned,auto_deploy:autoDeploy}});
+  e.currentTarget.reset();
+  document.getElementById("taskAutoDeploy").checked=true;
+  feedback.textContent="Tugas dibuat. AI mulai bekerja sekarang…";
+  await loadOfficeData(sb);
+  try{
+   const {data:{session}}=await sb.auth.getSession();
+   if(!session?.access_token)throw new Error("Sesi CEO tidak tersedia; tugas tetap masuk antrean otomatis.");
+   const res=await fetch(OFFICE_RUNTIME_URL,{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({action:"run_task",taskId:createdTask.id,employeeId:assigned})});
+   const data=await res.json();
+   if(!res.ok)throw new Error(data.error||"Runtime AI belum dapat memproses tugas.");
+   feedback.textContent=autoDeploy?"✓ Perubahan kantor dikirim ke main. Deployment Cloudflare Pages otomatis dipicu.":"✓ AI menyelesaikan tugas tanpa perlu menekan Jalankan.";
+  }catch(err){
+   feedback.textContent=err.message+" Monitor otomatis akan mencoba antrean kembali.";
+  }
+  await loadOfficeData(sb);
  });
  document.getElementById("chatEmployee").addEventListener("change",e=>{
   document.getElementById("chatState").textContent=e.target.value?"Siap mengirim pesan":"Pilih karyawan terlebih dahulu";

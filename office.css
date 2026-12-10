@@ -28,3 +28,30 @@
 .office-activity-row strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:10px;line-height:1.4;}
 .office-activity-row small{font-size:8px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 @media(max-width:560px){.activity-feed{max-height:230px;padding:5px 10px 2px;}.office-activity-row{padding:6px 9px;margin-bottom:4px;}.office-activity-row strong{font-size:9px;line-height:1.35;}.office-activity-row small{font-size:8px;}}
+
+
+/* Virtual office refresh: clearer navigation, hierarchy and mobile-first workspace */
+.office-nav{position:sticky;top:72px;z-index:4;display:flex;gap:8px;overflow-x:auto;padding:10px max(14px,calc((100vw - 1440px)/2));background:#0b0714ed;border-bottom:1px solid #ffffff12;scrollbar-width:none}
+.office-nav::-webkit-scrollbar{display:none}
+.office-nav a{flex:none;padding:8px 12px;border:1px solid #33264a;border-radius:999px;color:#c9badc;text-decoration:none;font-size:11px;font-weight:700;white-space:nowrap}
+.office-nav a:hover,.office-nav a:focus-visible{background:#281a40;border-color:#8d5bd4;color:#fff;outline:none}
+.office-main{padding-top:24px}
+.office-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.office-tools>.tool-panel{min-width:0;margin:0}
+#taskPanel,#chatPanel{grid-column:span 1}
+#emailTestPanel{grid-column:1/-1}
+#taskPanel{border-color:#563b7a;box-shadow:0 10px 32px #0002}
+.office-scene{height:330px}
+.task-feedback{min-height:18px;margin:8px 0 0;color:#c6a8f4;font-size:11px;line-height:1.5}
+.auto-deploy-option{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid #3b2a54;border-radius:12px;background:#171127;color:#eee;cursor:pointer}
+.auto-deploy-option input{width:17px;height:17px;margin:2px 0 0;accent-color:#a56bff;flex:none}
+.auto-deploy-option strong,.auto-deploy-option small{display:block}
+.auto-deploy-option strong{font-size:11px}
+.auto-deploy-option small{margin-top:4px;color:#a99db8;font-size:10px;line-height:1.5}
+.task-row{gap:12px}
+.task-actions{min-width:120px}
+.task-actions .compact-select{max-width:150px}
+.activity-panel{scroll-margin-top:130px}
+.office-tools>.tool-panel,.side-panel,.scene-panel,.activity-panel{scroll-margin-top:130px}
+@media(max-width:900px){.office-nav{top:62px}.office-tools{grid-template-columns:1fr}.office-tools>.tool-panel,#emailTestPanel{grid-column:1}.office-scene{height:270px}}
+@media(max-width:560px){.office-nav{padding:8px 12px;gap:6px}.office-nav a{padding:8px 10px;font-size:10px}.office-main{padding:18px 12px}.office-scene{height:220px}.office-tools{gap:12px}.office-tools>.tool-panel{padding:13px}.task-row{align-items:flex-start;flex-direction:column}.task-actions{width:100%;display:flex}.task-actions .compact-select{max-width:none;width:100%}.activity-panel{margin-top:12px}}
