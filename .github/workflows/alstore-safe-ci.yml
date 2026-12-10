@@ -31,13 +31,13 @@ jobs:
         run: |
           set -euo pipefail
           mapfile -d '' files < <(
-            find . -type f \\( -name '*.js' -o -name '*.mjs' \\
-              -o -name '*.cjs' \\) \\
-              -not -path './.git/*' \\
-              -not -path './node_modules/*' \\
-              -not -path './dist/*' \\
-              -not -path './vendor/*' \\
-              -not -path './.wrangler/*' \\
+            find . -type f \( -name '*.js' -o -name '*.mjs' \
+              -o -name '*.cjs' \) \
+              -not -path './.git/*' \
+              -not -path './node_modules/*' \
+              -not -path './dist/*' \
+              -not -path './vendor/*' \
+              -not -path './.wrangler/*' \
               -print0
           )
           if (( ${#files[@]} == 0 )); then
