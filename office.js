@@ -14,7 +14,7 @@ const roles = [
  {id:"bi",name:"Business Intelligence Analyst",short:"BI",initials:"BI",room:"Analytics Room",color:0x8fa7ff,desc:"Menganalisis transaksi, tren, dan performa bisnis."},
  {id:"qa",name:"Quality Assurance & Risk Manager",short:"QA",initials:"QA",room:"Quality & Risk",color:0xe18c75,desc:"Memeriksa kualitas kerja, risiko, dan kepatuhan SOP."}
 ];
-const accessScreen=document.getElementById("accessScreen");
+const accessScreen=document.getElementById("accessScreen");\nlet officeDb=null;
 async function authorize(){
  try{
   const {createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
@@ -41,7 +41,7 @@ async function loadOfficeData(sb){
  if(activityRes.error) throw activityRes.error;
  const staff=staffRes.data||[],tasks=tasksRes.data||[],activities=activityRes.data||[];
  const [meetingRes,memoryRes]=await Promise.all([sb.from("office_meetings").select("id,title,meeting_type,status,started_at,created_at").order("created_at",{ascending:false}).limit(12),sb.from("office_memory").select("id,category,content,importance,created_at").eq("memory_scope","shared").order("importance",{ascending:false}).limit(8)]);\n const byRole=new Map(staff.map(x=>[x.role_key,x]));
- roles.forEach(r=>{const row=byRole.get(roleKeyById[r.id]);if(row){r.dbId=row.id;r.displayName=row.display_name||row.title;r.status=row.status;r.enabled=row.is_enabled;}});
+ roles.forEach(r=>{const row=byRole.get(roleKeyById[r.id]);if(row){r.dbId=row.id;r.displayName=row.display_name||"";r.personalityText=row.personality?.description||"";r.status=row.status;r.enabled=row.is_enabled;}});
  addStaffList();
  const active=staff.filter(x=>x.status==="working"||x.status==="meeting").length;
  const waiting=tasks.filter(x=>x.status==="backlog"||x.status==="queued").length;
@@ -70,17 +70,34 @@ function populateEmployeeSelects(staff){
 }
 function renderTasks(tasks,staff){
  const names=new Map(staff.map(s=>[s.id,s.display_name||s.title]));
- document.getElementById("taskList").innerHTML=tasks.length?tasks.map(t=>`<div class="data-row"><div><strong>${escapeHtml(t.title)}</strong><small>${escapeHtml(names.get(t.assigned_to)||"Belum ditugaskan")} · ${escapeHtml(t.priority)} · ${escapeHtml(t.status)}</small></div><span class="status-tag">${escapeHtml(t.status)}</span></div>`).join(""):'<p class="empty-note">Belum ada tugas. Buat tugas pertama untuk tim.</p>';
+ document.getElementById("taskList").innerHTML=tasks.length?tasks.map(t=>`<div class="data-row"><div><strong>${escapeHtml(t.title)}</strong><small>${escapeHtml(names.get(t.assigned_to)||"Belum ditugaskan")} · ${escapeHtml(t.priority)}</small></div><select class="compact-select" data-task-status="${t.id}"><option value="backlog" ${t.status==="backlog"?"selected":""}>Backlog</option><option value="queued" ${t.status==="queued"?"selected":""}>Queued</option><option value="in_progress" ${t.status==="in_progress"?"selected":""}>Dikerjakan</option><option value="blocked" ${t.status==="blocked"?"selected":""}>Blocked</option><option value="review" ${t.status==="review"?"selected":""}>Review</option><option value="done" ${t.status==="done"?"selected":""}>Selesai</option><option value="cancelled" ${t.status==="cancelled"?"selected":""}>Batal</option></select></div>`).join(""):'<p class="empty-note">Belum ada tugas. Buat tugas pertama untuk tim.</p>';
 }
 function renderMeetings(items,staff){
- document.getElementById("meetingList").innerHTML=items.length?items.map(m=>`<div class="data-row"><div><strong>${escapeHtml(m.title)}</strong><small>${escapeHtml(m.meeting_type)} · ${escapeHtml(m.status)}</small></div><span class="status-tag">${escapeHtml(m.status)}</span></div>`).join(""):'<p class="empty-note">Belum ada rapat terjadwal.</p>';
+ document.getElementById("meetingList").innerHTML=items.length?items.map(m=>`<div class="data-row"><div><strong>${escapeHtml(m.title)}</strong><small>${escapeHtml(m.meeting_type)}</small></div><select class="compact-select" data-meeting-status="${m.id}"><option value="scheduled" ${m.status==="scheduled"?"selected":""}>Terjadwal</option><option value="in_progress" ${m.status==="in_progress"?"selected":""}>Berlangsung</option><option value="completed" ${m.status==="completed"?"selected":""}>Selesai</option><option value="cancelled" ${m.status==="cancelled"?"selected":""}>Batal</option></select></div>`).join(""):'<p class="empty-note">Belum ada rapat terjadwal.</p>';
 }
 function renderMemory(items){
  document.getElementById("memoryList").innerHTML=items.length?items.map(m=>`<div class="data-row memory-row"><div><strong>${escapeHtml(m.category)}</strong><small>${escapeHtml(m.content)}</small></div><span class="status-tag">P${m.importance}</span></div>`).join(""):'<p class="empty-note">Memori bersama belum memiliki catatan.</p>';
 }
 function openStaff(id){
  const r=roles.find(x=>x.id===id);if(!r)return;
- document.getElementById("staffDetail").innerHTML=`<div class="detail-role">${r.short} · STRUKTUR ORGANISASI</div><h2>${escapeHtml(r.displayName||r.name)}</h2><p>${escapeHtml(r.desc)}</p><p><b>Ruang kerja:</b> ${escapeHtml(r.room)}</p><span class="detail-state">${escapeHtml(statusLabels[r.status]||"Menunggu konfigurasi agen AI")}</span><p>Nama personal dan karakter karyawan akan ditetapkan bersama CEO sebelum agen diaktifkan.</p>`;
+ document.getElementById("staffDetail").innerHTML=`<div class="detail-role">${r.short} · STRUKTUR ORGANISASI</div><h2>${escapeHtml(r.displayName||r.name)}</h2><p>${escapeHtml(r.desc)}</p><p><b>Ruang kerja:</b> ${escapeHtml(r.room)}</p><span class="detail-state">${escapeHtml(statusLabels[r.status]||"Menunggu konfigurasi agen AI")}</span>
+ <form id="employeeIdentityForm" class="office-form identity-form">
+  <label>Nama karyawan AI<input id="employeeDisplayName" maxlength="60" value="${escapeHtml(r.displayName||"")}" placeholder="Nama yang disetujui CEO" required></label>
+  <label>Kepribadian dan gaya komunikasi<textarea id="employeePersonality" rows="3" maxlength="600" placeholder="Contoh: tegas, teliti, komunikatif, humor seperlunya">${escapeHtml(r.personalityText||"")}</textarea></label>
+  <label class="enable-label"><input id="employeeEnabled" type="checkbox" ${r.enabled?"checked":""}> Aktifkan agen AI setelah identitas disimpan</label>
+  <button class="office-button" type="submit">Simpan identitas & status</button>
+ </form>`; 
+ document.getElementById("employeeIdentityForm").addEventListener("submit",async e=>{
+  e.preventDefault();if(!officeDb||!r.dbId)return;
+  const display_name=document.getElementById("employeeDisplayName").value.trim();
+  if(!display_name){alert("Nama karyawan wajib diisi.");return;}
+  const personalityText=document.getElementById("employeePersonality").value.trim();
+  const is_enabled=document.getElementById("employeeEnabled").checked;
+  const {error}=await officeDb.from("office_employees").update({display_name,personality:{description:personalityText,voice:"natural",approved_by:"ceo"},is_enabled,status:is_enabled?"idle":"offline"}).eq("id",r.dbId);
+  if(error){alert("Gagal menyimpan: "+error.message);return;}
+  r.displayName=display_name;r.personalityText=personalityText;r.enabled=is_enabled;r.status=is_enabled?"idle":"offline";
+  document.getElementById("staffModal").hidden=true;await loadOfficeData(officeDb);
+ });
  document.getElementById("staffModal").hidden=false;
 }
 document.getElementById("closeStaff").addEventListener("click",()=>document.getElementById("staffModal").hidden=true);
@@ -103,16 +120,16 @@ function startScene(){
  // Perimeter walls are low enough to keep the full floor visible.
  wall(0,-8,22,.22,2.4);wall(-11,0,.22,16,2.4);wall(11,0,.22,16,2.4);
  // Room dividers.
- wall(-3.1,-3.1,.13,9,1.8,true);wall(3.5,-3.1,.13,9,1.8,true);wall(0,1.7,22,.13,1.8,true);
+ wall(-5.5,0,.13,16,1.8,true);wall(0,0,.13,16,1.8,true);wall(5.5,0,.13,16,1.8,true);wall(0,0,22,.13,1.8,true);
  function label(text,x,z,color="#e8d8ff"){const c=document.createElement("canvas");c.width=512;c.height=96;const ctx=c.getContext("2d");ctx.fillStyle="rgba(15,9,27,.88)";ctx.beginPath();ctx.roundRect(8,8,496,80,18);ctx.fill();ctx.fillStyle=color;ctx.font="bold 32px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(text,256,48);const tex=new THREE.CanvasTexture(c);const mesh=new THREE.Mesh(new THREE.PlaneGeometry(3.7,.7),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));mesh.rotation.x=-Math.PI/2;mesh.position.set(x,.03,z);scene.add(mesh);}
- label("CEO COMMAND CENTER",-7,-5,"#c7a4ff");label("OPERATIONS & CUSTOMER CARE",0,-5);label("PRODUCT · MARKETING · TECH",7,-5);label("MEETING ROOM",-7,3,"#8de1c1");label("ANALYTICS & QUALITY",3,3);
+ label("OPERATIONS",-8,-6,"#c7a4ff");label("CUSTOMER CARE",-2.7,-6);label("FINANCE",2.7,-6);label("PRODUCT",8,-6);label("MARKETING",-8,2);label("TECHNOLOGY",-2.7,2);label("BUSINESS INTELLIGENCE",2.7,2);label("QUALITY & RISK",8,2);
  function box(w,h,d,color,x,y,z,material=null){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material||mat(color));o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o;}
  function desk(x,z,color=0x5b426f){box(2,.16,1.1,color,x,1,z);for(const dx of [-.82,.82])for(const dz of [-.38,.38])box(.09,1,.09,0x372943,x+dx,.48,z+dz);box(.82,.06,.48,0x191624,x,1.12,z-.06);box(.18,.1,.12,0x8c69bf,x,1.2,z-.06);}
  function avatar(x,z,color,id,status="offline"){const group=new THREE.Group();group.position.set(x,0,z);const skin=mat(0xe4b995),shirt=mat(color),dark=mat(0x211a2b);const body=new THREE.Mesh(new THREE.CylinderGeometry(.28,.34,.72,12),shirt);body.position.y=1.05;body.castShadow=true;group.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.24,16,12),skin);head.position.y=1.62;head.castShadow=true;group.add(head);const hair=new THREE.Mesh(new THREE.SphereGeometry(.245,16,8,0,Math.PI*2,0,Math.PI*.48),dark);hair.position.y=1.7;group.add(hair);const legs=new THREE.Mesh(new THREE.BoxGeometry(.38,.48,.25),dark);legs.position.y=.45;group.add(legs);const statusColor=status==="working"?0x54d99b:status==="meeting"?0x69aaff:status==="error"?0xff6d76:status==="idle"?0xc4a0ff:0x777080;const halo=new THREE.Mesh(new THREE.TorusGeometry(.34,.035,8,24),new THREE.MeshBasicMaterial({color:statusColor}));halo.rotation.x=Math.PI/2;halo.position.y=.12;group.add(halo);group.userData.staffId=id;group.userData.status=status;scene.add(group);return group;}
- const positions=[[-7,-5],[-4,-5],[-1,-5],[2,-5],[5,-5],[8,-5],[-4,4],[3,4]];
+ const positions=[[-8,-4],[-2.7,-4],[2.7,-4],[8,-4],[-8,4],[-2.7,4],[2.7,4],[8,4]];
  roles.forEach((r,i)=>{const [x,z]=positions[i];desk(x,z,r.color);avatar(x,z+1.1,r.color,r.id,r.status);});
  // CEO desk and meeting table.
- desk(-8,-2,0x70518e);box(2.4,.18,1.2,0x3b6a5d,-7,1,3);for(let i=0;i<4;i++){const a=i*Math.PI/2;const chair=box(.45,.65,.45,0x477f70,-7+Math.cos(a)*1.8,.45,3+Math.sin(a)*1.2);chair.rotation.y=-a;}
+ box(3.2,.18,1.5,0x3b6a5d,0,1,7);for(let i=0;i<6;i++){const a=i*Math.PI/3;const chair=box(.45,.65,.45,0x477f70,Math.cos(a)*2,.45,7+Math.sin(a)*1.2);chair.rotation.y=-a;}
  // Plants and ambient markers.
  function plant(x,z){const pot=new THREE.Mesh(new THREE.CylinderGeometry(.22,.28,.35,12),mat(0x77506d));pot.position.set(x,.18,z);scene.add(pot);const leaves=new THREE.Mesh(new THREE.SphereGeometry(.5,10,8),mat(0x397d65));leaves.position.set(x,.75,z);scene.add(leaves);}
  [[-10,-7],[10,-7],[-10,6],[10,6]].forEach(p=>plant(...p));
@@ -132,7 +149,7 @@ async function loadChat(sb,employeeId){
  box.innerHTML=(data||[]).map(m=>`<div class="chat-bubble ${m.sender_type==="ceo"?"from-ceo":"from-agent"}"><small>${m.sender_type==="ceo"?"CEO":m.sender_type==="employee"?"Karyawan":"Sistem"}</small><p>${escapeHtml(m.body)}</p></div>`).join("")||'<p class="empty-note">Belum ada percakapan dengan karyawan ini.</p>';
  box.scrollTop=box.scrollHeight;
 }
-function bindOfficeControls(sb){
+function bindOfficeControls(sb){\n officeDb=sb;\n document.getElementById("taskList").addEventListener("change",async e=>{const id=e.target.dataset.taskStatus;if(!id)return;const status=e.target.value;const patch={status,started_at:status==="in_progress"?new Date().toISOString():undefined,completed_at:status==="done"?new Date().toISOString():null};const {error}=await sb.from("office_tasks").update(patch).eq("id",id);if(error)alert("Gagal memperbarui tugas: "+error.message);await loadOfficeData(sb);});\n document.getElementById("meetingList").addEventListener("change",async e=>{const id=e.target.dataset.meetingStatus;if(!id)return;const status=e.target.value;const patch={status,started_at:status==="in_progress"?new Date().toISOString():undefined,ended_at:status==="completed"?new Date().toISOString():null};const {error}=await sb.from("office_meetings").update(patch).eq("id",id);if(error)alert("Gagal memperbarui rapat: "+error.message);await loadOfficeData(sb);});
  document.getElementById("taskForm").addEventListener("submit",async e=>{
   e.preventDefault();const title=document.getElementById("taskTitle").value.trim(),assigned=document.getElementById("taskAssignee").value;
   if(!title||!assigned)return;
