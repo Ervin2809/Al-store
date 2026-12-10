@@ -149,7 +149,7 @@ async function call(path,opt={}){
   }
   throw new Error('Operasi preview tidak dikenali: '+path);
 }
-\n// ---------- Setup Three.js 3D Indoor World ----------
+\n ---------- Setup Three.js 3D Indoor World ----------
 const canvas = $('#c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
