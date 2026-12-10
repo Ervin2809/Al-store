@@ -112,6 +112,7 @@ function openStaff(id){
   const is_enabled=document.getElementById("employeeEnabled").checked;
   const {error}=await officeDb.from("office_employees").update({display_name,personality:{description:personalityText,voice:"natural",approved_by:"ceo"},model_config:modelConfig,is_enabled,status:is_enabled?"idle":"offline"}).eq("id",r.dbId);
   if(error){alert("Gagal menyimpan: "+error.message);return;}
+  await officeDb.from("office_audit_log").insert({actor_type:"ceo",action:"employee_identity_updated",target_type:"office_employee",target_id:r.dbId,summary:"CEO memperbarui identitas dan status karyawan AI",metadata:{role_key:r.id,is_enabled,model_override:!!modelName}});
   r.displayName=display_name;r.personalityText=personalityText;r.modelConfig=modelConfig;r.enabled=is_enabled;r.status=is_enabled?"idle":"offline";
   document.getElementById("staffModal").hidden=true;await loadOfficeData(officeDb);
  });
@@ -209,13 +210,13 @@ function bindOfficeControls(sb){
    await loadOfficeData(sb);alert("Hasil tugas siap ditinjau. Status tugas: REVIEW.");
   }catch(err){alert(err.message);await loadOfficeData(sb);}
  });
- document.getElementById("taskList").addEventListener("change",async e=>{const id=e.target.dataset.taskStatus;if(!id)return;const status=e.target.value;const patch={status,started_at:status==="in_progress"?new Date().toISOString():undefined,completed_at:status==="done"?new Date().toISOString():null};const {error}=await sb.from("office_tasks").update(patch).eq("id",id);if(error)alert("Gagal memperbarui tugas: "+error.message);await loadOfficeData(sb);});
+ document.getElementById("taskList").addEventListener("change",async e=>{const id=e.target.dataset.taskStatus;if(!id)return;const status=e.target.value;const patch={status,started_at:status==="in_progress"?new Date().toISOString():undefined,completed_at:status==="done"?new Date().toISOString():null};const {error}=await sb.from("office_tasks").update(patch).eq("id",id);if(error)alert("Gagal memperbarui tugas: "+error.message);else await sb.from("office_audit_log").insert({actor_type:"ceo",action:"task_status_changed",target_type:"office_task",target_id:id,summary:"CEO mengubah status tugas",metadata:{status}});await loadOfficeData(sb);});
  document.getElementById("meetingList").addEventListener("change",async e=>{const id=e.target.dataset.meetingStatus;if(!id)return;const status=e.target.value;const patch={status,started_at:status==="in_progress"?new Date().toISOString():undefined,ended_at:status==="completed"?new Date().toISOString():null};const {error}=await sb.from("office_meetings").update(patch).eq("id",id);if(error)alert("Gagal memperbarui rapat: "+error.message);await loadOfficeData(sb);});
  document.getElementById("taskForm").addEventListener("submit",async e=>{
   e.preventDefault();const title=document.getElementById("taskTitle").value.trim(),assigned=document.getElementById("taskAssignee").value;
   if(!title||!assigned)return;
-  const {error}=await sb.from("office_tasks").insert({title,description:document.getElementById("taskDescription").value.trim(),assigned_to:assigned,priority:document.getElementById("taskPriority").value,created_by:"ceo"});
-  if(error){alert("Tugas gagal disimpan: "+error.message);return;}e.target.reset();await loadOfficeData(sb);
+  const {data:createdTask,error}=await sb.from("office_tasks").insert({title,description:document.getElementById("taskDescription").value.trim(),assigned_to:assigned,priority:document.getElementById("taskPriority").value,created_by:"ceo"}).select("id").single();
+  if(error){alert("Tugas gagal disimpan: "+error.message);return;}await sb.from("office_audit_log").insert({actor_type:"ceo",action:"task_created",target_type:"office_task",target_id:createdTask.id,summary:"CEO membuat tugas baru",metadata:{priority:document.getElementById("taskPriority").value,assigned_to:assigned}});e.target.reset();await loadOfficeData(sb);
  });
  document.getElementById("chatEmployee").addEventListener("change",e=>loadChat(sb,e.target.value));
  document.getElementById("chatForm").addEventListener("submit",async e=>{
@@ -233,8 +234,9 @@ function bindOfficeControls(sb){
  });
  document.getElementById("meetingForm").addEventListener("submit",async e=>{
   e.preventDefault();const attendee=document.getElementById("meetingAttendee").value;
-  const {error}=await sb.from("office_meetings").insert({title:document.getElementById("meetingTitle").value.trim(),meeting_type:document.getElementById("meetingType").value,attendee_ids:attendee?[attendee]:[]});
-  if(error){alert("Rapat gagal dijadwalkan: "+error.message);return;}e.target.reset();await loadOfficeData(sb);
+  const title=document.getElementById("meetingTitle").value.trim(),meeting_type=document.getElementById("meetingType").value;
+  const {data:createdMeeting,error}=await sb.from("office_meetings").insert({title,meeting_type,attendee_ids:attendee?[attendee]:[]}).select("id").single();
+  if(error){alert("Rapat gagal dijadwalkan: "+error.message);return;}await sb.from("office_audit_log").insert({actor_type:"ceo",action:"meeting_scheduled",target_type:"office_meeting",target_id:createdMeeting.id,summary:"CEO menjadwalkan rapat kantor",metadata:{meeting_type}});e.target.reset();await loadOfficeData(sb);
  });
 }
 (async()=>{
