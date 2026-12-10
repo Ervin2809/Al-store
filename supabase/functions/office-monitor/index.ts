@@ -137,6 +137,9 @@ Deno.serve(async(req:Request)=>{
         .in("status",["queued","backlog"]).eq("requires_ceo_approval",false).not("assigned_to","is",null)
         .order("created_at",{ascending:true}).limit(2);
       for(const task of queue||[]){
+        // Repository-change tasks must run through the CEO-authenticated office-agent-runtime,
+        // not the background monitor's report-only runner.
+        if(/\[GITHUB_CHANGE\]/i.test(task.description||""))continue;
         const {data:employee}=await db.from("office_employees").select("id,title,department,display_name,personality,model_config")
           .eq("id",task.assigned_to).eq("is_enabled",true).maybeSingle();
         if(!employee)continue;
