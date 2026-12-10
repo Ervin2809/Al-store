@@ -26,11 +26,54 @@ Deno.serve(async (req: Request) => {
   if (profileError || profile?.role !== "admin") return reply(403, { error: "Role CEO tidak terverifikasi." });
   const apiKey = Deno.env.get("BANGUNWEB_API_KEY");
   if (!apiKey) return reply(503, { error: "Runtime AI terpasang, tetapi secret BANGUNWEB_API_KEY belum disetel di Supabase Edge Function Secrets." });
-  let payload: { action?: string; employeeId?: string; message?: string; conversationKey?: string };
+  let payload: { action?: string; employeeId?: string; taskId?: string; message?: string; conversationKey?: string };
   try { payload = await req.json(); } catch { return reply(400, { error: "Body JSON tidak valid." }); }
-  if (payload.action !== "chat" || typeof payload.message !== "string" || !payload.message.trim() || payload.message.length > 4000) return reply(400, { error: "Permintaan chat tidak valid." });
+  if (payload.action !== "chat" && payload.action !== "run_task") return reply(400, { error: "Action tidak dikenal." });
+  if (payload.action === "chat" && (typeof payload.message !== "string" || !payload.message.trim() || payload.message.length > 4000)) return reply(400, { error: "Permintaan chat tidak valid." });
+  if (payload.action === "run_task" && !payload.taskId) return reply(400, { error: "Task ID wajib diisi." });
   const { data: employee, error: employeeError } = await admin.from("office_employees").select("id,role_key,title,department,display_name,personality,is_enabled").eq("id", payload.employeeId || "").maybeSingle();
   if (employeeError || !employee || !employee.is_enabled) return reply(409, { error: "Karyawan ini belum diaktifkan CEO." });
+  if (payload.action === "run_task") {
+    const { data: task, error: taskError } = await admin.from("office_tasks")
+      .select("id,title,description,status,priority,assigned_to,requires_ceo_approval")
+      .eq("id", payload.taskId!).maybeSingle();
+    if (taskError || !task || task.assigned_to !== employee.id) return reply(404, { error: "Tugas tidak ditemukan untuk karyawan ini." });
+    if (!["backlog","queued"].includes(task.status)) return reply(409, { error: "Tugas tidak berada dalam antrean." });
+    if (task.requires_ceo_approval) return reply(409, { error: "Tugas ini menunggu persetujuan CEO." });
+    await admin.from("office_tasks").update({ status: "in_progress", started_at: new Date().toISOString() }).eq("id", task.id);
+    await admin.from("office_employees").update({ status: "working" }).eq("id", employee.id);
+    try {
+      const taskPrompt = [
+        `TUGAS: ${task.title}`,
+        `PRIORITAS: ${task.priority}`,
+        `DESKRIPSI: ${task.description || "Tidak ada deskripsi tambahan."}`,
+        "Kerjakan sesuai tanggung jawab jabatan. Berikan hasil konkret, langkah yang disarankan, risiko, dan data yang masih dibutuhkan.",
+        "Jangan mengaku telah mengubah sistem eksternal. Jangan melakukan tindakan keuangan, saldo, pembayaran, order, autentikasi, atau keamanan."
+      ].join("\\n");
+      const response = await fetch("https://router.bangunweb.com/v1/chat/completions", {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "bw-swift", messages: [
+          { role: "system", content: `Kamu adalah ${employee.display_name || employee.title} di AL-STORE OFFICIAL. Jabatan: ${employee.title}. Karakter: ${JSON.stringify(employee.personality || {})}. Gunakan Bahasa Indonesia natural, teliti, dan jujur. Minta persetujuan CEO untuk tindakan sensitif.` },
+          { role: "user", content: taskPrompt }
+        ], temperature: 0.55, max_tokens: 1200 })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result?.error?.message || `Provider HTTP ${response.status}`);
+      const output = result?.choices?.[0]?.message?.content;
+      if (typeof output !== "string" || !output.trim()) throw new Error("Provider mengembalikan hasil kosong.");
+      const conversationKey = `employee:${employee.id}`;
+      await admin.from("office_tasks").update({ status: "review", result: { output: output.trim(), model: result.model || "bw-swift" } }).eq("id", task.id);
+      await admin.from("office_messages").insert({ conversation_key: conversationKey, sender_type: "employee", sender_employee_id: employee.id, body: `Laporan tugas: ${task.title}\\n\\n${output.trim()}`, message_type: "handoff", metadata: { task_id: task.id, model: result.model || "bw-swift" } });
+      await admin.from("office_activities").insert({ employee_id: employee.id, task_id: task.id, activity_type: "task_report", summary: `${employee.display_name || employee.title} menyelesaikan pekerjaan dan mengirim hasil untuk review`, details: { model: result.model || "bw-swift" } });
+      return reply(200, { ok: true, taskId: task.id, status: "review", output: output.trim() });
+    } catch (error) {
+      await admin.from("office_tasks").update({ status: "blocked", result: { error: String(error).slice(0, 300) } }).eq("id", task.id);
+      return reply(502, { error: "Tugas gagal diproses AI dan dipindahkan ke status blocked." });
+    } finally {
+      await admin.from("office_employees").update({ status: "idle" }).eq("id", employee.id);
+    }
+  }
   const conversationKey = (payload.conversationKey || `employee:${employee.id}`).slice(0, 100);
   const { data: history } = await admin.from("office_messages").select("sender_type,body").eq("conversation_key", conversationKey).order("created_at", { ascending: false }).limit(12);
   const systemPrompt = [
