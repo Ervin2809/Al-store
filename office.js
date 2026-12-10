@@ -184,8 +184,8 @@ function startScene(){
  const tv=box(1.8,1.15,.12,0x1c2e42,8,1.8,12.4,new THREE.MeshStandardMaterial({color:0x1b3447,emissive:0x2d678a,emissiveIntensity:.8}));
  label("LOUNGE & TV",8,11.25,"#8bd8ff");
  const positions=[[-6.1,-7.7],[0,-7.7],[6.1,-7.7],[-6.1,-1.6],[0,-1.6],[6.1,-1.6],[-6.1,4.5],[0,4.5],[6.1,4.5],[-6.1,10.6],[0,10.6],[6.1,10.6]];
- const pickables=[];scene.traverse(o=>{if(o.userData.staffId)pickables.push(o);});
- roles.forEach((r,i)=>{const [x,z]=positions[i];const model=avatar(x+(i%2?-.8:.8),z,r.color,r.id,r.status||"idle");avatarModels.set(r.id,model);});
+ const pickables=[];
+ roles.forEach((r,i)=>{const [x,z]=positions[i];const model=avatar(x+(i%2?-.8:.8),z,r.color,r.id,r.status||"idle");avatarModels.set(r.id,model);pickables.push(model);});
  // CEO area has a distinct executive desk and meeting chairs.
  box(2.6,.18,1.25,0x355d53,-6.1,1.1,-1.0);for(let i=0;i<4;i++){const a=i*Math.PI/2;const chair=box(.42,.55,.42,0x456c63,-6.1+Math.cos(a)*1.7,.38,-1+Math.sin(a)*1.25);chair.rotation.y=-a;}
  const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
