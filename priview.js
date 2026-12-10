@@ -94,8 +94,15 @@ async function requireCEO(){
   const sb=await getOfficeClient();
   const {data:{session},error:se}=await sb.auth.getSession();
   if(se||!session?.access_token) throw new Error('Sesi Google belum aktif. Muat ulang dan login kembali.');
-  const {data,error}=await sb.auth.getUser();
-  if(error||data?.user?.email?.toLowerCase()!==CEO_EMAIL) throw new Error('Akses hanya untuk akun CEO AL-STORE.');
+  let {data,error}=await sb.auth.getUser(session.access_token);
+  if(error||data?.user?.email?.toLowerCase()!==CEO_EMAIL){
+    const refreshed=await sb.auth.refreshSession();
+    if(refreshed.error||!refreshed.data?.session?.access_token) throw new Error('Sesi login perlu diperbarui: '+(refreshed.error?.message||error?.message||'token tidak valid'));
+    const freshSession=refreshed.data.session;
+    const verified=await sb.auth.getUser(freshSession.access_token);
+    if(verified.error||verified.data?.user?.email?.toLowerCase()!==CEO_EMAIL) throw new Error('Verifikasi akun gagal: '+(verified.error?.message||'email akun bukan CEO AL-STORE'));
+    return {sb,session:freshSession};
+  }
   return {sb,session};
 }
 async function runtimeAction(action,payload={}){
@@ -951,9 +958,14 @@ function showGoogleLogin(sb, detectedEmail=''){
     const {data:{session},error}=await sb.auth.getSession();
     if(error) throw error;
     if(!session?.access_token) throw new Error('Sesi Supabase belum ditemukan. Buka AL STORE, login, lalu kembali ke halaman ini.');
-    const {data,error:ue}=await sb.auth.getUser(session.access_token);
-    const actualEmail=String(data?.user?.email||session.user?.email||'tidak diketahui').toLowerCase();
-    if(ue||actualEmail!==CEO_EMAIL) throw new Error('Sesi Supabase terbaca sebagai: '+actualEmail+'. Akun admin yang benar: '+CEO_EMAIL+'. Pastikan login AL STORE memakai akun admin tersebut.');
+    let verified=await sb.auth.getUser(session.access_token);
+    if(verified.error||verified.data?.user?.email?.toLowerCase()!==CEO_EMAIL){
+      const refreshed=await sb.auth.refreshSession();
+      if(refreshed.error||!refreshed.data?.session?.access_token) throw new Error('Email sesi cocok ('+(session.user?.email||'')+'), tetapi token ditolak: '+(verified.error?.message||refreshed.error?.message||'perlu login ulang di AL STORE'));
+      const freshSession=refreshed.data.session;
+      verified=await sb.auth.getUser(freshSession.access_token);
+      if(verified.error||verified.data?.user?.email?.toLowerCase()!==CEO_EMAIL) throw new Error('Token sudah diperbarui tetapi verifikasi gagal: '+(verified.error?.message||'akun tidak cocok'));
+    }
     gate.remove();await loadEmployees();await poll();setInterval(poll,CFG.pollMs);
   }catch(e){note.textContent=e.message||'Sesi belum ditemukan.';btn.disabled=false;}};
   document.body.append(gate);
@@ -965,9 +977,15 @@ async function bootOffice(){
     try{const refreshed=await sb.auth.refreshSession();session=refreshed?.data?.session||null;}catch(_){}
   }
   if(session?.access_token){
-    const {data,error:ue}=await sb.auth.getUser(session.access_token);
-    const actualEmail=String(data?.user?.email||session.user?.email||'').toLowerCase();
-    if(!ue&&actualEmail===CEO_EMAIL){
+    let verified=await sb.auth.getUser(session.access_token);
+    if(verified.error||verified.data?.user?.email?.toLowerCase()!==CEO_EMAIL){
+      const refreshed=await sb.auth.refreshSession();
+      if(!refreshed.error&&refreshed.data?.session?.access_token){
+        session=refreshed.data.session;
+        verified=await sb.auth.getUser(session.access_token);
+      }
+    }
+    if(!verified.error&&verified.data?.user?.email?.toLowerCase()===CEO_EMAIL){
       $('#officeLoginGate')?.remove();
       await loadEmployees(); await poll(); setInterval(poll,CFG.pollMs); return;
     }
