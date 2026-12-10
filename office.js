@@ -62,7 +62,7 @@ function addStaffList(){
 }
 function openStaff(id){
  const r=roles.find(x=>x.id===id);if(!r)return;
- document.getElementById("staffDetail").innerHTML=`<div class="detail-role">${r.short} · STRUKTUR ORGANISASI</div><h2>${r.name}</h2><p>${r.desc}</p><p><b>Ruang kerja:</b> ${r.room}</p><span class="detail-state">Menunggu konfigurasi agen AI</span><p>Nama personal dan karakter karyawan akan ditetapkan bersama CEO sebelum agen diaktifkan.</p>`;
+ document.getElementById("staffDetail").innerHTML=`<div class="detail-role">${r.short} · STRUKTUR ORGANISASI</div><h2>${escapeHtml(r.displayName||r.name)}</h2><p>${escapeHtml(r.desc)}</p><p><b>Ruang kerja:</b> ${escapeHtml(r.room)}</p><span class="detail-state">${escapeHtml(statusLabels[r.status]||"Menunggu konfigurasi agen AI")}</span><p>Nama personal dan karakter karyawan akan ditetapkan bersama CEO sebelum agen diaktifkan.</p>`;
  document.getElementById("staffModal").hidden=false;
 }
 document.getElementById("closeStaff").addEventListener("click",()=>document.getElementById("staffModal").hidden=true);
@@ -109,6 +109,6 @@ function startScene(){
  const sb=await authorize();
  if(!sb){showAccess();return;}
  startClock();
- try{await loadOfficeData(sb);}catch(e){console.error("Office data:",e);addStaffList();}
+ try{await loadOfficeData(sb);sb.channel("alstore-office-live").on("postgres_changes",{event:"*",schema:"public",table:"office_employees"},()=>loadOfficeData(sb)).on("postgres_changes",{event:"*",schema:"public",table:"office_tasks"},()=>loadOfficeData(sb)).on("postgres_changes",{event:"*",schema:"public",table:"office_activities"},()=>loadOfficeData(sb)).subscribe();}catch(e){console.error("Office data:",e);addStaffList();}
  try{startScene();}catch(e){console.error("3D office:",e);document.getElementById("sceneLoading").textContent="Kantor 3D tidak dapat dimuat di perangkat ini.";}
 })();
