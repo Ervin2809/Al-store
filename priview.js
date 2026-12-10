@@ -80,7 +80,7 @@ const lg = t => { S.log.unshift({ ts: Date.now(), t: new Date().toLocaleTimeStri
 // ---------- Backend Adapter ----------
 // ---------- Supabase + AI Office Runtime adapter (preview only) ----------
 const SUPABASE_URL = 'https://oktbpyuyveqegukfeydy.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdWIiLCJyZWYiOiJva3RieXV5dmVxZWd1a2ZleWR5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NzcwMDIsImV4cCI6MjExMTM1MzAwMn0.Z4OxloR_WEwTWBUSd9J4nyHMRCVjvql028xGHlWWaU4';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9rdGJweXV5dmVxZWd1a2ZleWR5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NzcwMDIsImV4cCI6MjExMTM1MzAwMn0.Z4OxloR_WEwTWBUSd9J4nyHMRCVjvql028xGHlWWaU4';
 const CEO_EMAIL = 'alpintandjung@gmail.com';
 const RUNTIME_URL = SUPABASE_URL + '/functions/v1/office-agent-runtime';
 let officeClient = null;
