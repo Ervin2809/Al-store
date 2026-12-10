@@ -153,7 +153,7 @@ async function call(path,opt={}){
 // ---------- Setup Three.js 3D Indoor World ----------
 const canvas = $('#c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setSize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -544,8 +544,9 @@ const raycaster = new THREE.Raycaster();
 const pointerNDC = new THREE.Vector2();
 function handleTapCharacter(clientX, clientY) {
   if (S.openKey) return;
-  pointerNDC.x = (clientX / window.innerWidth) * 2 - 1;
-  pointerNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+  const rect = canvas.getBoundingClientRect();
+  pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(pointerNDC, camera);
 
   for (const c of S.chars) {
@@ -851,9 +852,9 @@ function openInfo() {
   openModal('Status Kantor 3D', S.conn ? 'Terhubung ke Database' : 'Mode Lokal / Offline', '📊', b => {
     const info = el('div', 'info');
     [
-      `🌐 Website: ${S.health.website || 'OK'}`,
-      `🖥️ Server: ${S.health.server || 'OK'}`,
-      `🗄️ Database: ${S.health.database || 'OK'}`,
+      `🌐 Website: ${S.health.website || 'Belum diperiksa'}`,
+      `🖥️ Server: ${S.health.server || 'Belum diperiksa'}`,
+      `🗄️ Database: ${S.health.database || 'Belum diperiksa'}`,
       `👥 Total Karakter: ${S.chars.length}/17`
     ].forEach(t => info.append(el('span', 'chip', t)));
     b.append(info);
@@ -920,9 +921,10 @@ $('#mClose').onclick = closeModal;
 $('#modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal') closeModal(); });
 
 window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+  const rect = canvas.getBoundingClientRect();
+  camera.aspect = rect.width / rect.height;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setSize(rect.width, rect.height);
 });
 
 // Main Render Loop
