@@ -162,6 +162,18 @@ async function loadChat(sb,employeeId){
  box.scrollTop=box.scrollHeight;
 }
 function bindOfficeControls(sb){
+ document.getElementById("connectOfficeTelegram")?.addEventListener("click",async()=>{
+  const button=document.getElementById("connectOfficeTelegram"),state=document.getElementById("telegramConnectState");
+  const {data:{session}}=await sb.auth.getSession();if(!session?.access_token){alert("Sesi CEO habis. Login ulang.");return;}
+  button.disabled=true;button.textContent="Menghubungkan…";
+  try{
+   const res=await fetch(SUPABASE_URL+"/functions/v1/office-telegram/setup",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:"{}"});
+   const data=await res.json();if(!res.ok)throw new Error(data.error||"Gagal menghubungkan Telegram");
+   state.textContent="Webhook Telegram berhasil dipasang. Buka bot khusus kantor dan kirim /start.";
+   button.textContent="Telegram Terhubung";
+  }catch(err){state.textContent=err.message;button.disabled=false;button.textContent="Coba Hubungkan Lagi";}
+ });
+
  officeDb=sb;
  document.getElementById("taskList").addEventListener("click",async e=>{
   const btn=e.target.closest("[data-run-task]");if(!btn)return;
