@@ -702,7 +702,8 @@ function updateSimulation(dt) {
   const camY = pPos.y + Math.sin(S.camPitch) * S.camDist + 1.5;
   const camZ = pPos.z + Math.cos(S.camYaw) * Math.cos(S.camPitch) * S.camDist;
   camera.position.lerp(new THREE.Vector3(camX, camY, camZ), 0.15);
-  // Keep the player visible while framing more of the full office instead of a tight close-up.\n  camera.lookAt(pPos.x * 0.55, pPos.y + 1.0, pPos.z * 0.55);
+  // Keep the player visible while framing the office.
+  camera.lookAt(pPos.x * 0.55, pPos.y + 1.0, pPos.z * 0.55);
 }
 
 // ---------- Sistem Chat UI Modern (Individual, Rapat, & Broadcast) ----------
