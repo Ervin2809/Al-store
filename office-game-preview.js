@@ -836,7 +836,8 @@ async function runAll(){
   }
   await poll();
 }
-\nfunction openCentral() {
+
+function openCentral() {
   openModal('Chat Kantor (Broadcast)', 'Kirim notifikasi & perintah ke semua orang', 'ALL', b => {
     chatView(b, 'central', { type: 'route', divisions: ['all'], all: true }, S.chars, { isCentral: true });
   });
