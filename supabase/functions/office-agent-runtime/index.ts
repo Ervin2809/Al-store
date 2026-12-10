@@ -62,20 +62,28 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply(405, { error: "Method not allowed" });
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
-  if (!token) return reply(401, { error: "Sesi CEO diperlukan." });
   const url = Deno.env.get("SUPABASE_URL")!;
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const userClient = createClient(url, anonKey, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
-  const { data: authData, error: authError } = await userClient.auth.getUser(token);
-  if (authError || !authData.user || authData.user.email?.toLowerCase() !== "alpintandjung@gmail.com") return reply(403, { error: "Akses hanya untuk CEO ALSTORE." });
-  const { data: profile, error: profileError } = await admin.from("profiles").select("role").eq("id", authData.user.id).maybeSingle();
-  if (profileError || profile?.role !== "admin") return reply(403, { error: "Role CEO tidak terverifikasi." });
-  const apiKey = Deno.env.get("BANGUNWEB_API_KEY");
-  if (!apiKey) return reply(503, { error: "Runtime AI terpasang, tetapi secret BANGUNWEB_API_KEY belum disetel di Supabase Edge Function Secrets." });
+  const { data: internalConfig } = await admin.from("ai_config").select("value").eq("key", "webhook_secret").maybeSingle();
+  const internalSecret = typeof internalConfig?.value === "string" ? internalConfig.value : String(internalConfig?.value ?? "").replace(/^"|"$/g, "");
+  const suppliedInternalSecret = req.headers.get("x-office-internal-secret") || "";
+  const isInternal = !!internalSecret && suppliedInternalSecret.length === internalSecret.length && suppliedInternalSecret === internalSecret;
   let payload: { action?: string; employeeId?: string; taskId?: string; message?: string; conversationKey?: string };
   try { payload = await req.json(); } catch { return reply(400, { error: "Body JSON tidak valid." }); }
+  if (isInternal) {
+    if (payload.action !== "run_task") return reply(403, { error: "Akses internal hanya boleh menjalankan tugas antrean." });
+  } else {
+    if (!token) return reply(401, { error: "Sesi CEO diperlukan." });
+    const userClient = createClient(url, anonKey, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
+    const { data: authData, error: authError } = await userClient.auth.getUser(token);
+    if (authError || !authData.user || authData.user.email?.toLowerCase() !== "alpintandjung@gmail.com") return reply(403, { error: "Akses hanya untuk CEO ALSTORE." });
+    const { data: profile, error: profileError } = await admin.from("profiles").select("role").eq("id", authData.user.id).maybeSingle();
+    if (profileError || profile?.role !== "admin") return reply(403, { error: "Role CEO tidak terverifikasi." });
+  }
+  const apiKey = Deno.env.get("BANGUNWEB_API_KEY");
+  if (!apiKey) return reply(503, { error: "Runtime AI terpasang, tetapi secret BANGUNWEB_API_KEY belum disetel di Supabase Edge Function Secrets." });
   if (payload.action !== "chat" && payload.action !== "run_task") return reply(400, { error: "Action tidak dikenal." });
   if (payload.action === "chat" && (typeof payload.message !== "string" || !payload.message.trim() || payload.message.length > 4000)) return reply(400, { error: "Permintaan chat tidak valid." });
   if (payload.action === "run_task" && !payload.taskId) return reply(400, { error: "Task ID wajib diisi." });
@@ -104,7 +112,7 @@ Deno.serve(async (req: Request) => {
         `PRIORITAS: ${task.priority}`,
         `DESKRIPSI: ${task.description || "Tidak ada deskripsi tambahan."}`,
         wantsRepoChange
-          ? "MODE PERUBAHAN REPOSITORY: tugas ditandai [GITHUB_CHANGE]. Keluarkan HANYA JSON valid dengan properti filePath, title, description, content. content harus berisi isi lengkap satu file. Hanya boleh mengubah office.html, office.css, atau office.js. Perubahan akan langsung di-commit ke branch main dan memicu deployment produksi Cloudflare Pages. Jangan sentuh pembayaran, saldo, order, auth, secrets, database, migrations, workflows, atau konfigurasi infrastruktur."
+          ? "MODE PERUBAHAN REPOSITORY: tugas ditandai [GITHUB_CHANGE]. Keluarkan HANYA JSON valid dengan properti filePath, title, description, content. content harus berisi isi lengkap satu file. Hanya boleh mengubah office.html, office.css, atau office.js. Perubahan akan dibuat di branch terpisah sebagai Draft Pull Request. Tidak ada perubahan produksi sebelum CI, QA, dan persetujuan CEO. Jangan sentuh pembayaran, saldo, order, auth, secrets, database, migrations, workflows, atau konfigurasi infrastruktur."
           : "Kerjakan sesuai tanggung jawab jabatan. Berikan hasil konkret, langkah yang disarankan, risiko, dan data yang masih dibutuhkan.",
         "Jangan mengaku telah mengubah sistem eksternal. Jangan melakukan tindakan keuangan, saldo, pembayaran, order, autentikasi, atau keamanan."
       ].join("\n");
@@ -164,20 +172,34 @@ Deno.serve(async (req: Request) => {
           try { proposal = parseProposal(retryOutput); }
           catch { throw new Error("CTO tetap tidak mengembalikan JSON proposal yang valid setelah satu kali perbaikan format."); }
         }
+        // Normalize common provider key variants before calling the GitHub agent.
+        // The GitHub endpoint requires exact camelCase fields.
+        const normalizedProposal = {
+          filePath: proposal?.filePath ?? proposal?.file_path ?? proposal?.path ?? proposal?.filename ?? "",
+          title: proposal?.title ?? proposal?.commitTitle ?? proposal?.commit_title ?? task.title,
+          description: proposal?.description ?? proposal?.summary ?? task.description ?? "",
+          content: proposal?.content ?? proposal?.fileContent ?? proposal?.file_content ?? proposal?.newContent ?? proposal?.new_content ?? proposal?.code ?? proposal?.contents ?? ""
+        };
+        if (typeof normalizedProposal.filePath !== "string" || !normalizedProposal.filePath.trim() ||
+            typeof normalizedProposal.content !== "string" || !normalizedProposal.content.trim()) {
+          throw new Error(`Proposal CTO tidak lengkap. Kunci diterima: ${Object.keys(proposal || {}).join(", ") || "tidak ada"}; wajib ada filePath dan content (atau padanan snake_case).`);
+        }
         const githubResponse = await fetch(`${url}/functions/v1/office-github-agent`, {
           method: "POST",
-          headers: { "Authorization": `Bearer ${token}`, "apikey": anonKey, "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "propose_change", taskId: task.id, employeeId: employee.id, ...proposal })
+          headers: { ...(isInternal ? { "x-office-internal-secret": internalSecret } : { "Authorization": `Bearer ${token}` }), "apikey": anonKey, "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "propose_change", taskId: task.id, employeeId: employee.id, ...normalizedProposal })
         });
         const githubResult = await githubResponse.json();
         if (!githubResponse.ok || !githubResult?.ok) throw new Error(githubResult?.error || "Pengajuan perubahan GitHub gagal.");
-        output = `Draft Pull Request berhasil dibuat: ${githubResult.pullRequest.url}\\nBranch: ${githubResult.branch}\\nStatus: menunggu CI, QA, dan review CEO. Tidak ada perubahan yang digabung ke main.`;
+        const pullRequestUrl = typeof githubResult.pullRequest === "string" ? githubResult.pullRequest : (githubResult.pullRequest?.url || githubResult.pull_request?.html_url || "URL belum tersedia");
+        output = `Draft Pull Request berhasil dibuat: ${pullRequestUrl}\\nBranch: ${githubResult.branch || "branch terpisah"}\\nStatus: menunggu CI, QA, dan review CEO. Tidak ada perubahan yang digabung ke main.`;
       }
       const conversationKey = `employee:${employee.id}`;
-      await admin.from("office_tasks").update({ status: "done", completed_at: new Date().toISOString(), result: { output: output.trim(), model: result.model || selectedModel, deployment_triggered: wantsRepoChange } }).eq("id", task.id);
+      const taskStatus = wantsRepoChange ? "review" : "done";
+      await admin.from("office_tasks").update({ status: taskStatus, completed_at: wantsRepoChange ? null : new Date().toISOString(), result: { output: output.trim(), model: result.model || selectedModel, deployment_triggered: false, review_required: wantsRepoChange } }).eq("id", task.id);
       await admin.from("office_messages").insert({ conversation_key: conversationKey, sender_type: "employee", sender_employee_id: employee.id, body: `Laporan tugas: ${task.title}\n\n${output.trim()}`, message_type: "handoff", metadata: { task_id: task.id, model: result.model || selectedModel } });
-      await admin.from("office_activities").insert({ employee_id: employee.id, task_id: task.id, activity_type: "task_report", summary: `${employee.display_name || employee.title} menyelesaikan tugas otomatis`, details: { model: result.model || selectedModel } });
-      return reply(200, { ok: true, taskId: task.id, status: "done", output: output.trim() });
+      await admin.from("office_activities").insert({ employee_id: employee.id, task_id: task.id, activity_type: "task_report", summary: wantsRepoChange ? `${employee.display_name || employee.title} mengajukan Draft PR; menunggu review CEO` : `${employee.display_name || employee.title} menyelesaikan tugas otomatis`, details: { model: result.model || selectedModel, review_required: wantsRepoChange, production_changed: false } });
+      return reply(200, { ok: true, taskId: task.id, status: taskStatus, output: output.trim() });
     } catch (error) {
       await admin.from("office_tasks").update({ status: "blocked", result: { error: String(error).slice(0, 300) } }).eq("id", task.id);
       return reply(502, { error: "Tugas gagal diproses AI dan dipindahkan ke status blocked." });

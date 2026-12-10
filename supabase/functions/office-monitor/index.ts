@@ -7,6 +7,54 @@ const cors = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json",
 };
+
+
+
+// Normalize standard and BangunWeb compact OpenAI-compatible message envelopes.
+function extractProviderText(result: any): string {
+  const roots = [result, result?.data, result?.result, result?.response, result?.body];
+  for (const root of roots) {
+    const choice = root?.choices?.[0];
+    const message = choice?.message ?? choice?.m ?? choice?.delta;
+    const content = message?.content ?? message?.c ?? choice?.text;
+    if (typeof content === "string" && content.trim()) return content;
+    if (Array.isArray(content)) {
+      const joined = content.map((part: any) => typeof part === "string" ? part : (part?.text || part?.content || "")).join("\n");
+      if (joined.trim()) return joined;
+    }
+    if (typeof root?.output_text === "string" && root.output_text.trim()) return root.output_text;
+    if (Array.isArray(root?.output)) {
+      const joined = root.output.flatMap((item: any) => item?.content || []).map((part: any) => part?.text || "").join("\n");
+      if (joined.trim()) return joined;
+    }
+  }
+  return "";
+}
+function providerShape(result: any) {
+  const root = result?.data ?? result?.result ?? result?.response ?? result;
+  const choice = root?.choices?.[0];
+  const message = choice?.message ?? choice?.m ?? choice?.delta;
+  const content = message?.content ?? message?.c ?? choice?.text;
+  return {
+    topKeys: result && typeof result === "object" ? Object.keys(result).slice(0, 20) : [typeof result],
+    choiceKeys: choice && typeof choice === "object" ? Object.keys(choice).slice(0, 20) : [],
+    messageKeys: message && typeof message === "object" ? Object.keys(message).slice(0, 20) : [],
+    contentType: typeof content,
+    finishReason: choice?.finish_reason ?? null,
+    reasoningChars: typeof message?.reasoning_content === "string" ? message.reasoning_content.length : 0,
+    completionTokens: root?.usage?.completion_tokens ?? null,
+    contentArrayTypes: Array.isArray(content) ? content.map((x: any) => typeof x === "object" ? Object.keys(x).slice(0, 8) : typeof x) : []
+  };
+}
+async function readProviderJson(response: Response): Promise<any> {
+  const raw = await response.text();
+  let parsed: any;
+  try { parsed = JSON.parse(raw); }
+  catch { throw new Error(`Provider returned non-JSON (HTTP ${response.status}): ${raw.slice(0, 240)}`); }
+  if (!response.ok) throw new Error(parsed?.error?.message || parsed?.message || `Provider HTTP ${response.status}`);
+  return parsed;
+}
+
 const respond=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:cors});
 async function checkGithubRepairAccess(){
  const token=Deno.env.get("GITHUB_REPAIR_TOKEN");
@@ -65,11 +113,16 @@ Deno.serve(async(req:Request)=>{
         if(!ok)errorText="HTTP "+status;
       }catch(error){errorText=String(error).slice(0,180);}
       finally{clearTimeout(timeout);}
-      healthResults.push({component:target.component,url:target.url,ok,status,error:errorText});
+      const accessBlocked=status===401||status===403;
+      const reachable=(status>=200&&status<500);
+      healthResults.push({component:target.component,url:target.url,ok,status,reachable,access_blocked:accessBlocked,error:errorText});
+      // A 401/403 proves the host responded; it is an access-control response,
+      // not evidence that the service is down. Never create an outage incident from it.
+      const actionableFailure=!ok&&!accessBlocked;
       const {data:openIncident}=await db.from("office_tasks").select("id")
         .eq("title","AUTOMATIC HEALTH INCIDENT: "+target.component)
         .in("status",["queued","backlog","in_progress","blocked","review"]).limit(1).maybeSingle();
-      if(!ok&&!openIncident){
+      if(actionableFailure&&!openIncident){
         const {data:owner}=await db.from("office_employees").select("id,display_name,title").eq("role_key","cto").eq("is_enabled",true).maybeSingle();
         const assignee=owner?.id||null;
         const {data:incident,error:incidentError}=await db.from("office_tasks").insert({
@@ -137,6 +190,23 @@ Deno.serve(async(req:Request)=>{
         .in("status",["queued","backlog"]).eq("requires_ceo_approval",false).not("assigned_to","is",null)
         .order("created_at",{ascending:true}).limit(2);
       for(const task of queue||[]){
+        if(/\[GITHUB_CHANGE\]/i.test(task.description||"")){
+          try {
+            const runtimeResponse = await fetch(url + "/functions/v1/office-agent-runtime", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "apikey": Deno.env.get("SUPABASE_ANON_KEY") || "", "x-office-internal-secret": expected },
+              body: JSON.stringify({ action: "run_task", taskId: task.id, employeeId: task.assigned_to })
+            });
+            const runtimeResult = await runtimeResponse.json();
+            if (!runtimeResponse.ok || !runtimeResult?.ok) throw new Error(runtimeResult?.error || "Runtime gagal menjalankan tugas CTO.");
+            autoRunCount++;
+          } catch (error) {
+            const reason = String(error).slice(0, 300);
+            await db.from("office_tasks").update({ status: "blocked", result: { error: reason, source: "office-monitor" } }).eq("id", task.id).in("status", ["queued","backlog"]);
+            await db.from("office_activities").insert({ task_id: task.id, employee_id: task.assigned_to, activity_type: "task_runtime_error", summary: "Runtime CTO gagal dipanggil oleh monitor", details: { error: reason } });
+          }
+          continue;
+        }
         const {data:employee}=await db.from("office_employees").select("id,title,department,display_name,personality,model_config")
           .eq("id",task.assigned_to).eq("is_enabled",true).maybeSingle();
         if(!employee)continue;
@@ -155,10 +225,10 @@ Deno.serve(async(req:Request)=>{
             body:JSON.stringify({model,messages:[
               {role:"system",content:`Kamu adalah ${employee.display_name||employee.title}, ${employee.title} di AL-STORE OFFICIAL. Divisi: ${employee.department}. Karakter: ${JSON.stringify(employee.personality||{})}. Memori: ${memory||"Belum ada"}. Jawab dalam Bahasa Indonesia. Kerjakan analisis dan hasil konkret. Jangan mengaku mengubah sistem eksternal. Jangan menyentuh saldo, pembayaran, order, autentikasi, atau keamanan. Tindakan sensitif harus menunggu CEO.`},
               {role:"user",content:`TUGAS: ${task.title}\\nPRIORITAS: ${task.priority}\\nDESKRIPSI: ${task.description||"Tidak ada"}\\nBerikan hasil, rekomendasi, risiko, dan langkah berikutnya.`}
-            ],temperature:0.55,max_tokens:1200})
+            ],temperature:0.55,max_tokens:4096})
           });
-          const result=await response.json();if(!response.ok)throw new Error(result?.error?.message||`Provider HTTP ${response.status}`);
-          const output=result?.choices?.[0]?.message?.content;if(typeof output!=="string"||!output.trim())throw new Error("Jawaban kosong");
+          const result=await readProviderJson(response);
+          const output=extractProviderText(result);if(!output.trim())throw new Error("Jawaban kosong; schema="+JSON.stringify(providerShape(result)));
           await db.from("office_tasks").update({status:"review",result:{output:output.trim(),model:result.model||model}}).eq("id",task.id);
           await db.from("office_messages").insert({conversation_key:"main",sender_type:"employee",sender_employee_id:employee.id,body:`Laporan tugas: ${task.title}\\n\\n${output.trim()}`,message_type:"handoff",metadata:{task_id:task.id,model:result.model||model}});
           await db.from("office_activities").insert({employee_id:employee.id,task_id:task.id,activity_type:"task_report",summary:`${employee.display_name||employee.title} menyelesaikan tugas otomatis dan mengirim hasil untuk review CEO`,details:{model:result.model||model}});

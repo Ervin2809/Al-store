@@ -271,7 +271,7 @@ function bindOfficeControls(sb){
    const res=await fetch(OFFICE_RUNTIME_URL,{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({action:"run_task",taskId:createdTask.id,employeeId:assigned})});
    const data=await res.json();
    if(!res.ok)throw new Error(data.error||"Runtime AI belum dapat memproses tugas.");
-   feedback.textContent=autoDeploy?"✓ Perubahan kantor dikirim ke main. Deployment Cloudflare Pages otomatis dipicu.":"✓ AI menyelesaikan tugas tanpa perlu menekan Jalankan.";
+   feedback.textContent=data.status==="review"?(data.output||"✓ Draft PR dibuat; menunggu review CEO."):"✓ AI menyelesaikan tugas.";
   }catch(err){
    feedback.textContent=err.message+" Monitor otomatis akan mencoba antrean kembali.";
   }
