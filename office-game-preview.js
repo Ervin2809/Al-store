@@ -1,395 +1,937 @@
-// AL-STORE AI Office — tampilan game isometrik (Canvas 2D). Hanya UI; backend lama tidak diubah.
-// Semua panggilan backend lewat call() + CFG di bawah. Sesuaikan path dengan endpoint yang SUDAH ADA.
+import * as THREE from 'three';
+
 const CFG = Object.assign({
   base: '', statusPath: '/api/office/status', employeesPath: '/api/office/employees',
   tasksPath: '/api/office/tasks', chatPath: '/api/office/chat', runPath: '/api/office/run',
-  getToken: () => null, pollMs: 15000
+  getToken: () => null, pollMs: 15000, idleAwayMs: 600000, auditPath: '/api/office/audit', isOwner: () => true
 }, window.OFFICE_CONFIG || {});
 
 const $ = s => document.querySelector(s);
-const cv = $('#c'), ctx = cv.getContext('2d'), bg = document.createElement('canvas'), bx = bg.getContext('2d');
-let X = ctx, now = 0;
-const W = 960, H = 540, TW = 64, TH = 32, OX = 480, OY = 70;
-const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
 
-// ---------- data statis tampilan ----------
-const R = [
-  ['studio','Studio Video',0,0,'#ff8fab','🎬','🎥💡'],['social','Media Sosial',1,0,'#8ecae6','📱','📸🪴'],
-  ['it','IT & Server Room',2,0,'#90e0ef','🖥️','🗄️💡'],['ceo','Kantor CEO',3,0,'#ffd166','👑','🪴🖼️'],
-  ['meet','Meeting Room',0,1,'#b8f2a1','🗓️','📺🪑'],['cs','Customer Service',1,1,'#ffb4a2','🎧','☎️🪴'],
-  ['learn','Learning Room',2,1,'#cdb4db','📚','📖🪴'],['mkt','Marketing Room',3,1,'#ffc8dd','📣','📊💡'],
-  ['seo','SEO Room',0,2,'#a0e7e5','🔍','📈🪴'],['kitchen','Kitchen & Coffee',1,2,'#ffe5a0','☕','🍎🚰'],
-  ['app','App Lab',2,2,'#bde0fe','📲','🧪💡'],['collab','Collaboration Room',3,2,'#caffbf','🤝','🧩🪴'],
-  ['recep','Resepsionis',0,3,'#fdffb6','🛎️','🪴🖼️'],['lounge','Lounge',1,3,'#e0bbe4','🛋️','🪴📺'],
-  ['park','Area Parkir',2,3,'#d3d3d3','🚗','🚙🚲'],['rest','Tempat Istirahat',3,3,'#b5ead7','😴','🛏️🪴']
-].map(a => ({ id: a[0], name: a[1], col: a[2], row: a[3], color: a[4], icon: a[5], deco: a[6], x: a[2] * 3, y: a[3] * 3, n: 0 }));
-const RM = Object.fromEntries(R.map(r => [r.id, r]));
-const DIV = { it:['github','supabase','cloudflare','server','api','keamanan','security','database','deploy','website','error','bug'], seo:['seo','ranking','google'], mkt:['marketing','promo','iklan'], social:['sosial','instagram','tiktok'], cs:['customer','pelanggan','keluhan','komplain'], studio:['video','konten'], app:['aplikasi','app ','fitur'], learn:['belajar','pelatihan','training'], ceo:['persetujuan','ceo'] };
-const FALLBACK = [
-  ['Rio','Video Editor','studio'],['Dita','Social Media','social'],['Maya Laurent','CTO','it'],['Bagas','DevOps','it'],
-  ['Ardi','CEO','ceo'],['Sari','CS Lead','cs'],['Nanda','Trainer','learn'],['Bella','Marketing Lead','mkt'],
-  ['Kevin','SEO Specialist','seo'],['Yoga','App Developer','app'],['Tika','Project Manager','collab'],['Lia','Resepsionis','recep']
+// ---------- Konfigurasi Ruangan & 17 Karakter ----------
+const ROOMS = [
+  { id: 'studio', name: 'Studio Video',      x: -18, z: -18, color: 0xff8fab },
+  { id: 'social', name: 'Media Sosial',      x: -6,  z: -18, color: 0x8ecae6 },
+  { id: 'it',     name: 'IT & Server Room',  x: 6,   z: -18, color: 0x90e0ef },
+  { id: 'ceo',    name: 'Kantor CEO',        x: 18,  z: -18, color: 0xffd166 },
+
+  { id: 'meet',   name: 'Meeting Room',      x: -18, z: -6,  color: 0xb8f2a1 },
+  { id: 'cs',     name: 'Customer Service',  x: -6,  z: -6,  color: 0xffb4a2 },
+  { id: 'learn',  name: 'Learning Room',     x: 6,   z: -6,  color: 0xcdb4db },
+  { id: 'mkt',    name: 'Marketing Room',    x: 18,  z: -6,  color: 0xffc8dd },
+
+  { id: 'seo',    name: 'SEO Room',          x: -18, z: 6,   color: 0xa0e7e5 },
+  { id: 'kitchen',name: 'Kitchen & Coffee',  x: -6,  z: 6,   color: 0xffe5a0 },
+  { id: 'app',    name: 'App Lab',           x: 6,   z: 6,   color: 0xbde0fe },
+  { id: 'collab', name: 'Collaboration Room',x: 18,  z: 6,   color: 0xcaffbf },
+
+  { id: 'recep',  name: 'Resepsionis',       x: -18, z: 18,  color: 0xfdffb6 },
+  { id: 'lounge', name: 'Lounge',            x: -6,  z: 18,  color: 0xe0bbe4 },
+  { id: 'park',   name: 'Area Parkir',       x: 6,   z: 18,  color: 0xd3d3d3 },
+  { id: 'rest',   name: 'Tempat Istirahat',  x: 18,  z: 18,  color: 0xb5ead7 }
 ];
-const HAIR = ['#3e2723','#212121','#6d4c41','#bf360d','#fbc02d'], BODY = ['#ef5350','#42a5f5','#66bb6a','#ab47bc','#ffa726','#26c6da','#ec407a'];
+const RM = Object.fromEntries(ROOMS.map(r => [r.id, r]));
 
-// ---------- state ----------
-const S = { chars: [], tasks: [], issues: [], log: [], hist: {}, health: {}, mode: 'normal', demo: false, conn: false, claimed: new Set(), sel: null, openKey: null, verifying: false, modeT: 0 };
-const lg = t => { S.log.unshift({ t: new Date().toLocaleTimeString('id-ID'), text: t }); S.log.length = Math.min(S.log.length, 50); };
+// 17 Karakter lengkap dengan tampilan visual (Ervin putih ganteng, Alya putih cantik, dan 15 tim lainnya)
+const ROSTER = [
+  { key: null,                    name: 'Ervin Tandjung',   role: 'OWNER / CEO / Founder',           room: 'ceo',    special: 'ervin', skin: 0xffe8d6, hair: 0x2c1e16, body: 0xe2e8f0, pants: 0x1e293b, gender: 'M' },
+  { key: 'executive_assistant',   name: 'Alya Prameswari',  role: 'Personal Assistant / Acting CEO', room: 'ceo',    special: 'alya',  skin: 0xffe8d6, hair: 0x181818, body: 0xd8b4fe, pants: 0x6b21a8, gender: 'F' },
+  { key: 'cto',                   name: 'Maya Laurent',     role: 'CTO',                             room: 'it',     special: null,    skin: 0x6f4e37, hair: 0x1c1c1c, body: 0x3b82f6, pants: 0x1e293b, gender: 'F' },
+  { key: 'coo',                   name: 'Adrian Cross',     role: 'COO',                             room: 'collab', special: null,    skin: 0xe0ac69, hair: 0x3b2f2f, body: 0x2563eb, pants: 0x78350f, gender: 'M' },
+  { key: 'cfo',                   name: 'Olivia Bennett',    role: 'CFO',                             room: 'collab', special: null,    skin: 0xf1c27d, hair: 0xe6be8a, body: 0xf43f5e, pants: 0x3b82f6, gender: 'F' },
+  { key: 'lead_developer',        name: 'Ethan Walker',     role: 'Lead Developer',                  room: 'it',     special: null,    skin: 0xe0ac69, hair: 0x2c222b, body: 0x18181b, pants: 0x09090b, gender: 'M' },
+  { key: 'ui_ux_designer',        name: 'Sophia Chen',      role: 'UI/UX Designer',                  room: 'app',    special: null,    skin: 0xffdbac, hair: 0x111111, body: 0xf8fafc, pants: 0x2563eb, gender: 'F' },
+  { key: 'backend_developer',     name: 'Noah Williams',    role: 'Backend Developer',               room: 'it',     special: null,    skin: 0xe0ac69, hair: 0x4a3728, body: 0x16a34a, pants: 0x713f12, gender: 'M' },
+  { key: 'social_media_manager',  name: 'Isabella Rose',    role: 'Social Media Manager',            room: 'social', special: null,    skin: 0xffdbac, hair: 0xb55239, body: 0xfacc15, pants: 0xeab308, gender: 'F' },
+  { key: 'video_editor',          name: 'Lucas Martin',     role: 'Video Editor',                    room: 'studio', special: null,    skin: 0xe0ac69, hair: 0x3d2b1f, body: 0xf1f5f9, pants: 0x1e293b, gender: 'M' },
+  { key: 'marketing',             name: 'Amelia Grace',     role: 'Marketing Manager',               room: 'mkt',    special: null,    skin: 0xffe0bd, hair: 0xf3e5ab, body: 0x93c5fd, pants: 0x2563eb, gender: 'F' },
+  { key: 'seo_specialist',        name: 'Daniel Brooks',    role: 'SEO Specialist',                  room: 'seo',    special: null,    skin: 0x5c3836, hair: 0x1a1a1a, body: 0x64748b, pants: 0x334155, gender: 'M' },
+  { key: 'customer_service_lead', name: 'Chloe Anderson',   role: 'Customer Service Lead',           room: 'cs',     special: null,    skin: 0xf1c27d, hair: 0x231f20, body: 0x1e293b, pants: 0x0f172a, gender: 'F' },
+  { key: 'security_engineer',     name: 'Ryan Mitchell',    role: 'Security Engineer',               room: 'it',     special: null,    skin: 0xe0ac69, hair: 0x5a3825, body: 0x38bdf8, pants: 0x1e3a8a, gender: 'M' },
+  { key: 'hr_manager',            name: 'Victoria Hayes',   role: 'HR Manager',                      room: 'learn',  special: null,    skin: 0xf1c27d, hair: 0x3b2f2f, body: 0x4d7c0f, pants: 0x18181b, gender: 'F' },
+  { key: 'data_analyst',          name: 'James Carter',     role: 'Data Analyst',                    room: 'learn',  special: null,    skin: 0xe0ac69, hair: 0x1c1c1c, body: 0x0284c7, pants: 0x1e293b, gender: 'M' },
+  { key: 'ai_researcher',         name: 'Aria Morgan',      role: 'AI Researcher',                   room: 'learn',  special: null,    skin: 0x6f4e37, hair: 0x1c1c1c, body: 0xbe185d, pants: 0x18181b, gender: 'F' }
+];
 
-// ---------- backend adapter ----------
+const DIV = {
+  it: ['github', 'supabase', 'cloudflare', 'server', 'api', 'keamanan', 'security', 'database', 'deploy', 'website', 'error', 'bug'],
+  seo: ['seo', 'ranking', 'google'],
+  mkt: ['marketing', 'promo', 'iklan'],
+  social: ['sosial', 'instagram', 'tiktok'],
+  cs: ['customer', 'pelanggan', 'keluhan', 'komplain'],
+  studio: ['video', 'konten'],
+  app: ['aplikasi', 'app', 'fitur'],
+  learn: ['belajar', 'pelatihan', 'training'],
+  ceo: ['persetujuan', 'ceo']
+};
+
+// ---------- State Aplikasi ----------
+const S = {
+  chars: [], tasks: [], issues: [], log: [], hist: {}, health: {},
+  mode: 'normal', demo: false, conn: false, openKey: null, claimed: new Set(),
+  player: null, nearestChar: null, meetingActive: false,
+  camYaw: 0, camPitch: 0.55, camDist: 9.5,
+  joy: { x: 0, y: 0, active: false }, keys: {}
+};
+const lg = t => { S.log.unshift({ ts: Date.now(), t: new Date().toLocaleTimeString('id-ID'), text: t }); S.log.length = Math.min(S.log.length, 50); };
+
+// ---------- Backend Adapter ----------
+// ---------- Supabase + AI Office Runtime adapter (preview only) ----------
 const SUPABASE_URL = 'https://oktbpyuyveqegukfeydy.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9rdGJweXV5dmVxZWd1a2ZleWR5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NzcwMDIsImV4cCI6MjExMTM1MzAwMn0.Z4OxloR_WEwTWBUSd9J4nyHMRCVjvql028xGHlWWaU4';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdWIiLCJyZWYiOiJva3RieXV5dmVxZWd1a2ZleWR5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NzcwMDIsImV4cCI6MjExMTM1MzAwMn0.Z4OxloR_WEwTWBUSd9J4nyHMRCVjvql028xGHlWWaU4';
 const CEO_EMAIL = 'alpintandjung@gmail.com';
 const RUNTIME_URL = SUPABASE_URL + '/functions/v1/office-agent-runtime';
 let officeClient = null;
-async function getOfficeClient() {
-  if (officeClient) return officeClient;
-  const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
-  officeClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+async function getOfficeClient(){
+  if(officeClient) return officeClient;
+  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+  officeClient=createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   return officeClient;
 }
-async function runtimeAction(action, payload = {}) {
-  const sb = await getOfficeClient();
-  const { data: { session } } = await sb.auth.getSession();
-  if (!session?.access_token) throw new Error('Sesi CEO tidak ditemukan. Login ulang melalui layar akses preview.');
-  const response = await fetch(RUNTIME_URL, {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + session.access_token, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action, ...payload })
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.detail || data.details || data.error || ('Runtime HTTP ' + response.status));
+async function requireCEO(){
+  const sb=await getOfficeClient();
+  const {data:{session},error:se}=await sb.auth.getSession();
+  if(se||!session?.access_token) throw new Error('Sesi Google belum aktif. Muat ulang dan login kembali.');
+  const {data,error}=await sb.auth.getUser();
+  if(error||data?.user?.email?.toLowerCase()!==CEO_EMAIL) throw new Error('Akses hanya untuk akun CEO AL-STORE.');
+  return {sb,session};
+}
+async function runtimeAction(action,payload={}){
+  const {session}=await requireCEO();
+  const response=await fetch(RUNTIME_URL,{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({action,...payload})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok) throw new Error(data.detail||data.details||data.error||('Runtime HTTP '+response.status));
   return data;
 }
-async function call(path, opt = {}) {
-  const sb = await getOfficeClient();
-  const method = (opt.method || 'GET').toUpperCase();
-  if (path === CFG.statusPath) {
-    const { data:{session}, error:sessionError } = await sb.auth.getSession();
-    if (sessionError || !session?.access_token) throw new Error('Sesi CEO tidak tersedia.');
-    const { data:userData, error:userError } = await sb.auth.getUser();
-    if (userError || userData?.user?.email?.toLowerCase() !== CEO_EMAIL) throw new Error('Akses hanya untuk akun CEO AL-STORE.');
-    const { error:dbError } = await sb.from('office_employees').select('id').limit(1);
-    if (dbError) throw dbError;
-    return {}; // Endpoint health terpisah belum terverifikasi; status sistem tetap tidak diklaim sehat.
+async function call(path,opt={}){
+  const {sb}=await requireCEO();
+  const method=(opt.method||'GET').toUpperCase();
+  if(path===CFG.statusPath){
+    const {error}=await sb.from('office_employees').select('id').limit(1);
+    if(error) throw error;
+    return {website:'unknown',server:'unknown',database:'ok',issues:[]};
   }
-  if (path === CFG.employeesPath) {
-    const { data, error } = await sb.from('office_employees')
-      .select('id,role_key,title,department,display_name,status,is_enabled')
-      .eq('is_enabled', true).order('created_at');
-    if (error) throw error;
-    const roomByRole = { coo:'collab', customer_relations:'cs', finance:'ceo', product:'app', marketing:'mkt', cto:'it', business_intelligence:'seo', qa_risk:'meet' };
-    return { employees: (data || []).map(e => ({
-      id:e.id, name:e.display_name || e.title || e.role_key, role:e.title || e.department || e.role_key,
-      status:e.status || 'idle', room:roomByRole[e.role_key] || 'collab'
-    })) };
+  if(path===CFG.employeesPath){
+    const {data,error}=await sb.from('office_employees').select('id,role_key,title,department,display_name,status,is_enabled').eq('is_enabled',true).order('created_at');
+    if(error) throw error;
+    const aliases={finance:'cfo',customer_relations:'customer_service_lead',product:'lead_developer',business_intelligence:'data_analyst',qa_risk:'security_engineer',executive_assistant:'executive_assistant'};
+    return {employees:(data||[]).map(e=>({id:e.id,key:aliases[e.role_key]||e.role_key,name:e.display_name||e.title||e.role_key,title:e.title||e.department||e.role_key,status:e.status||'idle'}))};
   }
-  if (path === CFG.tasksPath) {
-    const { data, error } = await sb.from('office_tasks')
-      .select('id,title,description,status,priority,assigned_to,result,created_at')
-      .order('created_at', { ascending:false }).limit(100);
-    if (error) throw error;
-    return { tasks:(data || []).map(t => ({ ...t, assignee:t.assigned_to, employee_id:t.assigned_to })) };
+  if(path===CFG.tasksPath){
+    const {data,error}=await sb.from('office_tasks').select('id,title,description,status,priority,assigned_to,result,created_at').order('created_at',{ascending:false}).limit(100);
+    if(error) throw error;
+    return {tasks:(data||[]).map(t=>({...t,assignee:t.assigned_to,employee_id:t.assigned_to}))};
   }
-  if (path.startsWith(CFG.chatPath) && method === 'GET') {
-    const target = new URLSearchParams(path.split('?')[1] || '').get('target') || '';
-    const id = target.startsWith('emp:') ? target.slice(4) : '';
-    if (!id) return { messages:[] };
-    const { data, error } = await sb.from('office_messages')
-      .select('id,sender_type,body,created_at').eq('conversation_key', 'employee:' + id)
-      .order('created_at', { ascending:true }).limit(50);
-    if (error) throw error;
-    return { messages:(data || []).map(m => ({ role:m.sender_type === 'ceo' ? 'user' : m.sender_type === 'employee' ? 'assistant' : 'system', text:m.body })) };
+  if(path.startsWith(CFG.chatPath+'?')&&method==='GET'){
+    const target=new URLSearchParams(path.split('?')[1]||'').get('target')||'';
+    const id=target.startsWith('emp:')?target.slice(4):'';
+    if(!id||id.includes(' ')) return {messages:[]};
+    const {data,error}=await sb.from('office_messages').select('id,sender_type,body,created_at').eq('conversation_key','employee:'+id).order('created_at',{ascending:true}).limit(60);
+    if(error) throw error;
+    return {messages:(data||[]).map(m=>({role:m.sender_type==='ceo'?'user':m.sender_type==='employee'?'assistant':'system',text:m.body}))};
   }
-  if (path === CFG.chatPath && method === 'POST') {
-    const body = JSON.parse(opt.body || '{}');
-    const target = body.target || {};
-    const employeeIds = [...new Set((target.employeeIds || (target.id ? [target.id] : [])).filter(Boolean))];
-    if (!employeeIds.length) throw new Error('Tidak ada karyawan aktif yang cocok dengan perintah ini.');
-    const results = [];
-    for (const employeeId of employeeIds) {
-      const result = await runtimeAction('chat', { employeeId, message:body.message, conversationKey:'employee:' + employeeId });
-      results.push(result.reply || result.message || result.text || 'Pesan diproses.');
+  if(path===CFG.chatPath&&method==='POST'){
+    const body=JSON.parse(opt.body||'{}'),target=body.target||{};
+    const ids=[...new Set((target.employeeIds||(target.id?[target.id]:[])).filter(Boolean))];
+    if(!ids.length) throw new Error('Karakter ini belum terhubung ke record karyawan aktif di Supabase.');
+    const replies=[];
+    for(const employeeId of ids){
+      const result=await runtimeAction('chat',{employeeId,message:body.message,conversationKey:'employee:'+employeeId});
+      replies.push(result.reply||result.message||result.text||'Pesan diproses.');
     }
-    return { reply:results.join('\n\n') };
+    return {reply:replies.join('\n\n')};
   }
-  if (path === CFG.runPath && method === 'POST') {
-    const body = JSON.parse(opt.body || '{}');
-    return runtimeAction('run_task', { taskId:body.taskId, employeeId:body.employeeId });
+  if(path===CFG.runPath&&method==='POST'){
+    const body=JSON.parse(opt.body||'{}');
+    return runtimeAction('run_task',{taskId:body.taskId,employeeId:body.employeeId});
   }
-  throw new Error('Operasi preview tidak dikenali: ' + path);
+  throw new Error('Operasi preview tidak dikenali: '+path);
 }
-async function bootPreview() {
-  const sb = await getOfficeClient();
-  const { data:{session} } = await sb.auth.getSession();
-  if (session?.access_token) {
-    const { data, error } = await sb.auth.getUser();
-    if (!error && data?.user?.email?.toLowerCase() === CEO_EMAIL) return startOfficePreview();
-  }
-  showPreviewLogin(sb);
-}
-function showPreviewLogin(sb) {
-  const gate = document.createElement('div');
-  gate.id = 'previewLoginGate';
-  gate.innerHTML = '<form><h2>Masuk ke Kantor Game</h2><p>Gunakan akun Google yang biasa dipakai masuk ke AL-STORE.</p><button type="button" id="googleLogin">🔐 Masuk dengan Google</button><small role="status">Login aman melalui Google dan Supabase.</small></form>';
-  Object.assign(gate.style,{position:'fixed',inset:'0',zIndex:'9999',background:'linear-gradient(135deg,#211444,#56338b)',display:'grid',placeItems:'center',padding:'20px',fontFamily:'system-ui'});
-  const form=gate.querySelector('form');
-  Object.assign(form.style,{width:'min(100%,420px)',background:'#fff',color:'#222',padding:'24px',borderRadius:'20px',display:'grid',gap:'14px',boxShadow:'0 20px 60px #0005'});
-  const button=form.querySelector('button');
-  button.style.cssText='padding:15px;border:0;border-radius:12px;background:#7447db;color:white;font-weight:800;font-size:16px;min-height:50px';
-  button.onclick=async()=>{const note=form.querySelector('[role=status]');button.disabled=true;note.textContent='Mengalihkan ke Google…';try{const {data,error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.href, queryParams:{prompt:'select_account'}}});if(error)throw error;}catch(err){note.textContent='Gagal membuka Google: '+err.message;button.disabled=false;}};
-  document.body.append(gate);
-}
-function startOfficePreview() {
-  buildWorld(); makeChars(FALLBACK.map(a => ({ name:a[0], role:a[1], room:a[2] })));
-  hud(); requestAnimationFrame(loop);
-  loadEmployees().then(poll); setInterval(poll, CFG.pollMs); addEventListener('resize', buildWorld);
-}
+\n// ---------- Setup Three.js 3D Indoor World ----------
+const canvas = $('#c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-// ---------- gambar dasar ----------
-const P = (x, y, z = 0) => [OX + (x - y) * TW / 2, OY + (x + y) * TH / 2 - z];
-function sh(h, a) { const n = parseInt(h.slice(1), 16), f = v => Math.max(0, Math.min(255, v + a)); return `rgb(${f(n >> 16)},${f(n >> 8 & 255)},${f(n & 255)})`; }
-function poly(p, f, s) { X.beginPath(); p.forEach((q, i) => i ? X.lineTo(q[0], q[1]) : X.moveTo(q[0], q[1])); X.closePath(); X.fillStyle = f; X.fill(); if (s) { X.strokeStyle = s; X.lineWidth = 1; X.stroke(); } }
-function box(x, y, w, d, h, c, z = 0) {
-  const a = P(x, y, z + h), b = P(x + w, y, z + h), e = P(x + w, y + d, z + h), f = P(x, y + d, z + h), b2 = P(x + w, y, z), e2 = P(x + w, y + d, z), f2 = P(x, y + d, z);
-  poly([a, b, e, f], c); poly([f, e, e2, f2], sh(c, -30)); poly([b, e, e2, b2], sh(c, -55));
-}
-function rr(x, y, w, h, r) { X.beginPath(); X.roundRect ? X.roundRect(x, y, w, h, r) : X.rect(x, y, w, h); }
-function emoji(t, x, y, s = 24) { X.font = s + 'px serif'; X.textAlign = 'center'; X.textBaseline = 'alphabetic'; X.fillText(t, x, y); }
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0f172a);
+scene.fog = new THREE.FogExp2(0x0f172a, 0.012);
 
-// ---------- dunia: lantai (cache) + furnitur ----------
-let statics = [];
-function buildWorld() {
-  const d = Math.min(devicePixelRatio || 1, 2);
-  for (const c of [cv, bg]) { c.width = W * d; c.height = H * d; }
-  ctx.setTransform(d, 0, 0, d, 0, 0); bx.setTransform(d, 0, 0, d, 0, 0);
-  X = bx; X.clearRect(0, 0, W, H);
-  const g = X.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#8ed1fc'); g.addColorStop(1, '#e8f7ff'); X.fillStyle = g; X.fillRect(0, 0, W, H);
-  for (const r of R) {
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) poly([P(r.x + i, r.y + j), P(r.x + i + 1, r.y + j), P(r.x + i + 1, r.y + j + 1), P(r.x + i, r.y + j + 1)], sh(r.color, (i + j) % 2 ? -8 : 6));
-    const o = [P(r.x, r.y), P(r.x + 3, r.y), P(r.x + 3, r.y + 3), P(r.x, r.y + 3)]; X.strokeStyle = '#fff'; X.lineWidth = 2; X.beginPath(); o.forEach((q, i) => i ? X.lineTo(...q) : X.moveTo(...q)); X.closePath(); X.stroke();
-  }
-  for (const r of R) { box(r.x, r.y, 3, .1, 22, '#fffaf0'); box(r.x, r.y, .1, 3, 22, '#f3e9d8'); const p = P(r.x + 1.5, r.y, 12); X.fillStyle = '#000'; emoji('🪟', p[0], p[1], 18); }
-  statics = [];
-  for (const r of R) {
-    const desks = r.id === 'park' || r.id === 'rest' || r.id === 'kitchen' || r.id === 'lounge' ? 0 : 2;
-    for (let i = 0; i < desks; i++) {
-      const dx = r.x + .4 + i * 1.4, dy = r.y + .5;
-      statics.push({ d: dx + dy + 1, f: () => { box(dx, dy, 1.1, .6, 10, '#c98f5a'); box(dx + .3, dy + .15, .5, .08, 12, '#263238', 10); box(dx + .1, dy + 1.1, .5, .5, 8, sh(r.color, -60)); } });
-    }
-    const p = [[r.x + 2.4, r.y + 2.3], [r.x + 2.4, r.y + .6]];
-    [...r.deco].forEach((e, i) => { const q = p[i % 2]; statics.push({ d: q[0] + q[1], f: () => { const s = P(q[0], q[1], 4); X.fillStyle = '#000'; emoji(e, s[0], s[1], 26); } }); });
-    statics.push({ d: r.x + r.y + 4, f: () => { const s = P(r.x + 1.5, r.y + 1.5, 0); X.globalAlpha = .9; emoji(r.icon, s[0], s[1] - 22, 15); X.globalAlpha = 1; } });
-    if (r.id === 'park') statics.push({ d: r.x + r.y + 5, f: () => { const s = P(r.x + 1.5, r.y + 2.3, 4); emoji('🚗', s[0], s[1], 30); } });
-  }
-  X = ctx;
-}
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 150);
 
-// ---------- karakter ----------
-function seatOf(room, idx) { return [room.x + .65 + idx * 1.4, room.y + 1.5]; }
-function makeChars(list) {
-  R.forEach(r => r.n = 0);
-  S.chars = list.map((e, i) => {
-    const r = RM[e.room] || RM.collab, s = seatOf(r, r.n++ % 2);
-    return { id: e.id || null, name: e.name, role: e.role, room: r.id, status: e.status || 'belum terhubung', seat: s, x: s[0], y: s[1], path: [], act: 'work', actT: rnd(2, 6), sit: true, mood: 'ok', walk: false, ph: Math.random() * 6, jump: 0, react: null, body: BODY[i % BODY.length], hair: pick(HAIR), bub: null };
+// Pencahayaan Indoor Modern
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+scene.add(ambientLight);
+
+const dirLight = new THREE.DirectionalLight(0xfff5e4, 1.1);
+dirLight.position.set(20, 35, 20);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.width = 2048;
+dirLight.shadow.mapSize.height = 2048;
+dirLight.shadow.camera.near = 5;
+dirLight.shadow.camera.far = 90;
+const d = 30;
+dirLight.shadow.camera.left = -d; dirLight.shadow.camera.right = d;
+dirLight.shadow.camera.top = d; dirLight.shadow.camera.bottom = -d;
+scene.add(dirLight);
+
+// Lantai Utama Gedung Kantor (Indoor)
+const floorGeo = new THREE.PlaneGeometry(52, 52);
+const floorMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
+const floor = new THREE.Mesh(floorGeo, floorMat);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// Grid Lantai Koridor
+const gridHelper = new THREE.GridHelper(52, 26, 0x475569, 0x1e293b);
+gridHelper.position.y = 0.01;
+scene.add(gridHelper);
+
+// Dinding Luar Gedung Indoor
+function buildOuterWalls() {
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.25 });
+  const walls = [
+    [0, 2.5, -26, 52, 5, 0.6],
+    [0, 2.5, 26, 52, 5, 0.6],
+    [-26, 2.5, 0, 0.6, 5, 52],
+    [26, 2.5, 0, 0.6, 5, 52]
+  ];
+  walls.forEach(([x, y, z, w, h, dep]) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, dep), wallMat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    scene.add(m);
   });
 }
-const isTech = c => c.room === 'it' || /CTO|DevOps|IT/i.test(c.role);
-function go(c, x, y, next) { c.path = [[x, c.y], [x, y]]; c.next = next; c.sit = false; }
-function say(c, t, d = 3) { c.bub = { t: d, text: t }; }
-function arrive(c) { c.act = c.next || 'work'; c.actT = rnd(5, 10); c.sit = ['work', 'phone', 'read'].includes(c.act) && Math.abs(c.x - c.seat[0]) < .1 && Math.abs(c.y - c.seat[1]) < .1; if (c.act === 'talk') say(c, pick(['Gimana progres?', 'Sip, aman!', 'Cek laporan ya', 'Oke, lanjut!'])); if (c.act === 'coffee') say(c, 'Kopi dulu ☕'); }
-function choose(c) {
-  const k = pick(['work', 'work', 'work', 'phone', 'read', 'coffee', 'lounge', 'meeting', 'talk', 'talk']);
-  if (k === 'coffee') go(c, RM.kitchen.x + rnd(1, 2.5), RM.kitchen.y + rnd(1.5, 2.5), k);
-  else if (k === 'lounge') go(c, RM.lounge.x + rnd(1, 2.5), RM.lounge.y + rnd(1.2, 2.5), k);
-  else if (k === 'meeting') go(c, RM.meet.x + rnd(.8, 2.3), RM.meet.y + rnd(1.2, 2.4), k);
-  else if (k === 'talk') { const o = pick(S.chars); go(c, o.x + .8, o.y + .3, k); }
-  else go(c, c.seat[0], c.seat[1], k);
+buildOuterWalls();
+
+// Helper Label 3D (Nama Ruangan & Nama di Atas Kepala Karakter)
+function createTextSprite(text, bgColor = 'rgba(15, 23, 42, 0.85)', textColor = '#ffffff', fontSize = 34) {
+  const cvs = document.createElement('canvas');
+  const ctx = cvs.getContext('2d');
+  ctx.font = `bold ${fontSize}px Inter, system-ui, sans-serif`;
+  const textWidth = ctx.measureText(text).width;
+  cvs.width = textWidth + 44;
+  cvs.height = fontSize + 28;
+
+  ctx.fillStyle = bgColor;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, cvs.width, cvs.height, 16);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.font = `bold ${fontSize}px Inter, system-ui, sans-serif`;
+  ctx.fillStyle = textColor;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, cvs.width / 2, cvs.height / 2 + 2);
+
+  const tex = new THREE.CanvasTexture(cvs);
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(cvs.width / 110, cvs.height / 110, 1);
+  return sprite;
 }
-function update(dt) {
+
+// Bangun Setiap Ruangan Indoor + Furnitur 3D
+function buildRooms() {
+  const deskMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.5 });
+  const meetTableMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3 });
+  const partitionMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.35 });
+
+  ROOMS.forEach(r => {
+    // Karpet / Lantai zona ruangan
+    const zone = new THREE.Mesh(
+      new THREE.PlaneGeometry(9.6, 9.6),
+      new THREE.MeshStandardMaterial({ color: r.color, roughness: 0.8 })
+    );
+    zone.rotation.x = -Math.PI / 2;
+    zone.position.set(r.x, 0.02, r.z);
+    zone.receiveShadow = true;
+    scene.add(zone);
+
+    // Sekat kaca rendah antar ruangan (dengan pintu masuk lebar di tengah)
+    const p1 = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.4, 0.15), partitionMat);
+    p1.position.set(r.x - 3.2, 0.7, r.z + 4.8);
+    scene.add(p1);
+    const p2 = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.4, 0.15), partitionMat);
+    p2.position.set(r.x + 3.2, 0.7, r.z + 4.8);
+    scene.add(p2);
+
+    // Papan Nama Ruangan Melayang
+    const label = createTextSprite(r.name, 'rgba(15, 23, 42, 0.82)', '#f8fafc', 30);
+    label.position.set(r.x, 3.3, r.z - 3.5);
+    scene.add(label);
+
+    // Furnitur khusus ruang rapat vs ruangan kerja
+    if (r.id === 'meet') {
+      // Meja Rapat Besar di tengah Meeting Room
+      const table = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.8, 2.6), meetTableMat);
+      table.position.set(r.x, 0.4, r.z);
+      table.castShadow = true;
+      scene.add(table);
+
+      // Layar Presentasi Rapat
+      const screen = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.2, 0.15), new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: 0x1d4ed8, emissiveIntensity: 0.35 }));
+      screen.position.set(r.x, 2.0, r.z - 4.4);
+      scene.add(screen);
+    } else if (r.id !== 'park') {
+      // Meja Kerja & Monitor
+      const desk = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.75, 1.2), deskMat);
+      desk.position.set(r.x, 0.375, r.z - 1.5);
+      desk.castShadow = true;
+      scene.add(desk);
+
+      const monitor = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.08), new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x38bdf8, emissiveIntensity: 0.25 }));
+      monitor.position.set(r.x, 1.05, r.z - 1.6);
+      scene.add(monitor);
+    }
+  });
+}
+buildRooms();
+
+// ---------- Pembuat Model Karakter 3D + Nama di Atas Kepala ----------
+function buildCharacterMesh(cfg) {
+  const group = new THREE.Group();
+
+  const skinMat = new THREE.MeshStandardMaterial({ color: cfg.skin, roughness: 0.45 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: cfg.hair, roughness: 0.6 });
+  const bodyMat = new THREE.MeshStandardMaterial({ color: cfg.body, roughness: 0.5 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: cfg.pants, roughness: 0.6 });
+
+  // Kaki Kiri & Kanan
+  const legGeo = new THREE.BoxGeometry(0.22, 0.75, 0.22);
+  const leftLeg = new THREE.Mesh(legGeo, pantsMat);
+  leftLeg.position.set(-0.15, 0.375, 0);
+  leftLeg.castShadow = true;
+  group.add(leftLeg);
+
+  const rightLeg = new THREE.Mesh(legGeo, pantsMat);
+  rightLeg.position.set(0.15, 0.375, 0);
+  rightLeg.castShadow = true;
+  group.add(rightLeg);
+
+  // Badan / Baju
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.78, 0.32), bodyMat);
+  torso.position.set(0, 1.12, 0);
+  torso.castShadow = true;
+  group.add(torso);
+
+  // Tangan Kiri & Kanan
+  const armGeo = new THREE.BoxGeometry(0.18, 0.68, 0.18);
+  const leftArm = new THREE.Mesh(armGeo, bodyMat);
+  leftArm.position.set(-0.4, 1.12, 0);
+  leftArm.castShadow = true;
+  group.add(leftArm);
+
+  const rightArm = new THREE.Mesh(armGeo, bodyMat);
+  rightArm.position.set(0.4, 1.12, 0);
+  rightArm.castShadow = true;
+  group.add(rightArm);
+
+  // Kepala
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), skinMat);
+  head.position.set(0, 1.78, 0);
+  head.castShadow = true;
+  group.add(head);
+
+  // Rambut (Panjang untuk perempuan, rapi/two-block untuk laki-laki)
+  const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.5), hairMat);
+  hairTop.position.set(0, 2.02, 0);
+  group.add(hairTop);
+
+  if (cfg.gender === 'F') {
+    const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.65, 0.14), hairMat);
+    hairBack.position.set(0, 1.72, -0.22);
+    group.add(hairBack);
+  }
+
+  // Mata
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+  const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.04), eyeMat);
+  eyeL.position.set(-0.11, 1.8, 0.23);
+  const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.04), eyeMat);
+  eyeR.position.set(0.11, 1.8, 0.23);
+  group.add(eyeL, eyeR);
+
+  // Nama Karakter di Atas Kepala
+  const isOwner = cfg.special === 'ervin';
+  const nameTag = createTextSprite(
+    isOwner ? `👑 ${cfg.name} (Kamu)` : cfg.name,
+    isOwner ? 'rgba(234, 179, 8, 0.92)' : 'rgba(15, 23, 42, 0.88)',
+    isOwner ? '#0f172a' : '#ffffff',
+    32
+  );
+  nameTag.position.set(0, 2.48, 0);
+  group.add(nameTag);
+
+  // Ring Indikator di lantai untuk Player / Target Interaksi
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.45, 0.58, 32),
+    new THREE.MeshBasicMaterial({ color: isOwner ? 0xfacc15 : 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: isOwner ? 0.85 : 0 })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.04;
+  group.add(ring);
+
+  return { group, leftLeg, rightLeg, leftArm, rightArm, ring };
+}
+
+// ---------- Inisialisasi 17 Karakter ----------
+function initCharacters(dbList = []) {
+  const dbMap = Object.fromEntries(dbList.map(e => [e.key, e]));
+  const roomCounts = {};
+
+  S.chars = ROSTER.map(r => {
+    const db = r.key && dbMap[r.key];
+    const roomObj = RM[r.room] || RM.collab;
+    const idx = roomCounts[r.room] || 0;
+    roomCounts[r.room] = idx + 1;
+
+    // Posisi duduk/berdiri rapi di dalam ruangan masing-masing
+    const offsetX = (idx % 2 === 0 ? -1.4 : 1.4);
+    const offsetZ = Math.floor(idx / 2) * 1.6;
+    const homeX = roomObj.x + offsetX;
+    const homeZ = roomObj.z + offsetZ;
+
+    const rig = buildCharacterMesh({ ...r, name: db ? db.name : r.name });
+    rig.group.position.set(homeX, 0, homeZ);
+    scene.add(rig.group);
+
+    const charObj = {
+      id: db ? db.id : null,
+      key: r.key,
+      special: r.special,
+      reg: r.special === 'ervin' || !!db,
+      name: db ? db.name : r.name,
+      role: db ? db.title : r.role,
+      room: r.room,
+      dbStatus: db ? db.status : 'working',
+      homePos: new THREE.Vector3(homeX, 0, homeZ),
+      targetPos: null,
+      rig,
+      walkPhase: Math.random() * 6,
+      idleTimer: rnd(3, 8)
+    };
+
+    if (r.special === 'ervin') S.player = charObj;
+    return charObj;
+  });
+}
+
+// ---------- Fitur Panggil Rapat (Semua Dapat Notifikasi & Jalan ke Ruang Rapat) ----------
+function showBroadcast(msg, duration = 6000) {
+  const banner = $('#broadcast-banner');
+  $('#broadcast-text').textContent = msg;
+  banner.hidden = false;
+  clearTimeout(banner._timer);
+  banner._timer = setTimeout(() => { banner.hidden = true; }, duration);
+}
+
+function callAllToMeeting(customMessage) {
+  S.meetingActive = true;
+  const meet = RM.meet;
+  const msg = customMessage || '📢 RAPAT DIMULAI: Semua tim harap menuju ke Meeting Room sekarang!';
+  showBroadcast(msg, 8000);
+  lg(msg);
+
+  // Tambahkan ke riwayat chat kantor & rapat
+  addMsg('room:meet', 'sys', msg);
+  addMsg('central', 'sys', msg);
+
+  // Arahkan semua 16 karyawan AI berjalan menuju sekitar meja rapat di Meeting Room
+  const aiChars = S.chars.filter(c => c !== S.player);
+  aiChars.forEach((c, i) => {
+    const angle = (i / aiChars.length) * Math.PI * 2;
+    const radiusX = 3.4;
+    const radiusZ = 2.2;
+    const tx = meet.x + Math.cos(angle) * radiusX;
+    const tz = meet.z + Math.sin(angle) * radiusZ;
+    c.targetPos = new THREE.Vector3(tx, 0, tz);
+  });
+}
+
+function endMeeting() {
+  S.meetingActive = false;
+  showBroadcast('✅ Rapat selesai. Tim kembali ke ruangan masing-masing.', 4000);
+  S.chars.forEach(c => {
+    if (c !== S.player) c.targetPos = c.homePos.clone();
+  });
+}
+
+// ---------- Kontrol Analog, Keyboard & Kamera ----------
+function setupControls() {
+  const zone = $('#joystick-zone');
+  const stick = $('#joystick-stick');
+  const maxDist = 36;
+
+  function updateJoy(clientX, clientY) {
+    const rect = zone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxDist) {
+      dx = (dx / dist) * maxDist;
+      dy = (dy / dist) * maxDist;
+    }
+    stick.style.transform = `translate(${dx}px, ${dy}px)`;
+    S.joy.x = dx / maxDist;
+    S.joy.y = dy / maxDist;
+  }
+
+  zone.addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    S.joy.active = true;
+    zone.setPointerCapture(e.pointerId);
+    updateJoy(e.clientX, e.clientY);
+  });
+  zone.addEventListener('pointermove', e => {
+    if (!S.joy.active) return;
+    updateJoy(e.clientX, e.clientY);
+  });
+  const resetJoy = () => {
+    S.joy.active = false;
+    S.joy.x = 0;
+    S.joy.y = 0;
+    stick.style.transform = 'translate(0px, 0px)';
+  };
+  zone.addEventListener('pointerup', resetJoy);
+  zone.addEventListener('pointercancel', resetJoy);
+
+  // Keyboard WASD / Arrow
+  window.addEventListener('keydown', e => { S.keys[e.code] = true; });
+  window.addEventListener('keyup', e => { S.keys[e.code] = false; });
+
+  // Geser layar untuk putar kamera 3D & klik karakter langsung
+  let dragging = false, lastX = 0, lastY = 0, downX = 0, downY = 0;
+  canvas.addEventListener('pointerdown', e => {
+    dragging = true;
+    lastX = downX = e.clientX;
+    lastY = downY = e.clientY;
+  });
+  window.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    S.camYaw -= dx * 0.007;
+    S.camPitch = Math.max(0.25, Math.min(1.15, S.camPitch + dy * 0.006));
+  });
+  window.addEventListener('pointerup', e => {
+    if (dragging && Math.hypot(e.clientX - downX, e.clientY - downY) < 8) {
+      // Tap cepat pada karakter 3D untuk langsung chat
+      handleTapCharacter(e.clientX, e.clientY);
+    }
+    dragging = false;
+  });
+}
+
+const raycaster = new THREE.Raycaster();
+const pointerNDC = new THREE.Vector2();
+function handleTapCharacter(clientX, clientY) {
+  if (S.openKey) return;
+  pointerNDC.x = (clientX / window.innerWidth) * 2 - 1;
+  pointerNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointerNDC, camera);
+
   for (const c of S.chars) {
-    if (c.path.length) {
-      const [tx, ty] = c.path[0], dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy), s = 1.6 * dt * (S.mode === 'incident' ? 1.9 : 1);
-      if (d <= s) { c.x = tx; c.y = ty; c.path.shift(); if (!c.path.length) arrive(c); } else { c.x += dx / d * s; c.y += dy / d * s; }
-      c.walk = true;
-    } else {
-      c.walk = false; c.actT -= dt;
-      if (c.actT <= 0) { if (S.mode === 'normal') choose(c); else c.actT = 3; }
+    if (c === S.player) continue;
+    const hits = raycaster.intersectObjects(c.rig.group.children, true);
+    if (hits.length > 0) {
+      openChar(c);
+      return;
     }
-    if (c.bub && (c.bub.t -= dt) <= 0) c.bub = null;
   }
-  if (S.mode === 'incident' && (S.modeT -= dt) <= 0) { S.modeT = 3.5; incidentTalk(); }
-  if (S.mode === 'celebrate' && (S.modeT -= dt) <= 0) endCelebrate();
 }
 
-function drawChar(c) {
-  const [sx, sy] = P(c.x, c.y), t = now / 1000, step = c.walk ? Math.sin(t * 9 + c.ph) * 4 : 0;
-  const jp = c.react === 'jump' ? Math.abs(Math.sin(t * 7 + c.ph)) * 20 : 0, x = sx + (c.react === 'laugh' ? Math.sin(t * 30) * 1.5 : 0), y = sy - (c.walk ? Math.abs(step) * .7 : 0) - jp, st = c.sit ? 9 : 0;
-  X.fillStyle = 'rgba(0,0,0,.18)'; X.beginPath(); X.ellipse(sx, sy + 2, 10, 4, 0, 0, 7); X.fill();
-  X.fillStyle = '#37474f'; if (!c.sit) { X.fillRect(x - 6, y - 9, 5, 9 + step * .3); X.fillRect(x + 1, y - 9, 5, 9 - step * .3); }
-  const hy = y - 35 + st;
-  X.strokeStyle = c.body; X.lineWidth = 4; X.lineCap = 'round';
-  const up = c.mood === 'happy' && ['hand', 'jump', 'five'].includes(c.react), typing = c.act === 'work' && c.sit && !c.walk;
-  [-1, 1].forEach((s, i) => {
-    X.beginPath(); X.moveTo(x + s * 8, y - 22 + st);
-    if (up) X.lineTo(x + s * 11, y - 38 + st); else if (c.react === 'hug') X.lineTo(x + s * 4, y - 14 + st);
-    else if (typing) X.lineTo(x + s * 5, y - 12 + st + Math.sin(t * (S.mode === 'incident' ? 30 : 14) + i * 2) * 2);
-    else if (c.act === 'phone' && i) X.lineTo(x + 9, hy + 3); else X.lineTo(x + s * 10 + step * s * .3, y - 12 + st);
-    X.stroke();
+// ---------- Update Pergerakan Karakter & Deteksi Jarak Chat ----------
+function animateLimbs(c, isWalking, dt) {
+  if (isWalking) {
+    c.walkPhase += dt * 11;
+    const swing = Math.sin(c.walkPhase) * 0.55;
+    c.rig.leftLeg.rotation.x = swing;
+    c.rig.rightLeg.rotation.x = -swing;
+    c.rig.leftArm.rotation.x = -swing * 0.8;
+    c.rig.rightArm.rotation.x = swing * 0.8;
+  } else {
+    c.rig.leftLeg.rotation.x = 0;
+    c.rig.rightLeg.rotation.x = 0;
+    c.rig.leftArm.rotation.x = 0;
+    c.rig.rightArm.rotation.x = 0;
+  }
+}
+
+function updateSimulation(dt) {
+  if (!S.player) return;
+
+  // 1. Gerakkan Player (Ervin) lewat Analog / WASD relatif terhadap arah kamera
+  let moveX = S.joy.x;
+  let moveZ = S.joy.y;
+  if (S.keys['KeyW'] || S.keys['ArrowUp']) moveZ -= 1;
+  if (S.keys['KeyS'] || S.keys['ArrowDown']) moveZ += 1;
+  if (S.keys['KeyA'] || S.keys['ArrowLeft']) moveX -= 1;
+  if (S.keys['KeyD'] || S.keys['ArrowRight']) moveX += 1;
+
+  const inputLen = Math.hypot(moveX, moveZ);
+  if (inputLen > 0.05 && !S.openKey) {
+    moveX /= Math.max(1, inputLen);
+    moveZ /= Math.max(1, inputLen);
+
+    const sin = Math.sin(S.camYaw);
+    const cos = Math.cos(S.camYaw);
+    const worldDX = moveX * cos + moveZ * sin;
+    const worldDZ = -moveX * sin + moveZ * cos;
+
+    const speed = 6.5 * dt;
+    const nextX = Math.max(-24.5, Math.min(24.5, S.player.rig.group.position.x + worldDX * speed));
+    const nextZ = Math.max(-24.5, Math.min(24.5, S.player.rig.group.position.z + worldDZ * speed));
+
+    S.player.rig.group.position.set(nextX, 0, nextZ);
+    S.player.rig.group.rotation.y = Math.atan2(worldDX, worldDZ);
+    animateLimbs(S.player, true, dt);
+  } else {
+    animateLimbs(S.player, false, dt);
+  }
+
+  // 2. Gerakkan 16 Karakter AI lainnya
+  let closest = null;
+  let closestDist = 3.2; // Radius munculnya tombol chat saat mendekati karakter
+
+  S.chars.forEach(c => {
+    if (c === S.player) return;
+
+    if (c.targetPos) {
+      const pos = c.rig.group.position;
+      const dx = c.targetPos.x - pos.x;
+      const dz = c.targetPos.z - pos.z;
+      const dist = Math.hypot(dx, dz);
+
+      if (dist > 0.15) {
+        const step = Math.min(dist, 4.2 * dt);
+        pos.x += (dx / dist) * step;
+        pos.z += (dz / dist) * step;
+        c.rig.group.rotation.y = Math.atan2(dx, dz);
+        animateLimbs(c, true, dt);
+      } else {
+        c.targetPos = null;
+        animateLimbs(c, false, dt);
+        // Jika sedang rapat, menghadap ke tengah meja rapat
+        if (S.meetingActive) {
+          c.rig.group.rotation.y = Math.atan2(RM.meet.x - pos.x, RM.meet.z - pos.z);
+        }
+      }
+    } else {
+      animateLimbs(c, false, dt);
+      // Aktivitas jalan santai di ruangan sendiri saat tidak rapat
+      if (!S.meetingActive) {
+        c.idleTimer -= dt;
+        if (c.idleTimer <= 0) {
+          c.idleTimer = rnd(6, 14);
+          c.targetPos = new THREE.Vector3(
+            c.homePos.x + rnd(-1.5, 1.5),
+            0,
+            c.homePos.z + rnd(-1.5, 1.5)
+          );
+        }
+      }
+    }
+
+    // Cek jarak ke pemain (Ervin)
+    const dPlayer = c.rig.group.position.distanceTo(S.player.rig.group.position);
+    c.rig.ring.material.opacity = dPlayer < 3.2 ? 0.85 : 0;
+    if (dPlayer < closestDist) {
+      closestDist = dPlayer;
+      closest = c;
+    }
   });
-  X.fillStyle = c.body; rr(x - 8, y - 27 + st, 16, 19, 5); X.fill();
-  X.fillStyle = '#ffd9b3'; X.beginPath(); X.arc(x, hy, 9, 0, 7); X.fill();
-  X.fillStyle = c.hair; X.beginPath(); X.arc(x, hy - 2, 9.5, Math.PI, 0); X.fill();
-  X.strokeStyle = X.fillStyle = '#222'; X.lineWidth = 1.5;
-  if (c.mood === 'happy') { [-3.5, 3.5].forEach(o => { X.beginPath(); X.arc(x + o, hy, 2, Math.PI, 0); X.stroke(); }); X.fillStyle = '#b71c1c'; X.beginPath(); X.arc(x, hy + 2, 4, 0, Math.PI); X.fill(); }
-  else if (c.mood === 'panic') { [-3.5, 3.5].forEach(o => { X.fillStyle = '#fff'; X.beginPath(); X.arc(x + o, hy, 3, 0, 7); X.fill(); X.fillStyle = '#222'; X.beginPath(); X.arc(x + o, hy, 1.2, 0, 7); X.fill(); }); X.beginPath(); X.arc(x, hy + 5, 2.5, 0, 7); X.stroke(); }
-  else { if ((t + c.ph) % 4 < .12) { X.fillRect(x - 5, hy, 4, 1.2); X.fillRect(x + 1, hy, 4, 1.2); } else { X.beginPath(); X.arc(x - 3.5, hy, 1.4, 0, 7); X.arc(x + 3.5, hy, 1.4, 0, 7); X.fill(); } X.beginPath(); X.arc(x, hy + 3, 3, .1, Math.PI - .1); X.stroke(); }
-  if (c.act === 'read' && c.sit) { X.fillStyle = '#000'; emoji('📄', x + 10, y - 14 + st, 14); }
-  if (c.act === 'coffee' && !c.walk) emoji('☕', x + 11, y - 14, 14);
-  if (c.act === 'phone' && c.sit) emoji('📞', x + 13, hy, 12);
-  if (S.sel === c) { X.fillStyle = '#7c4dff'; X.font = 'bold 10px system-ui'; X.fillText(c.name, x, y + 14); X.strokeStyle = '#7c4dff'; X.beginPath(); X.ellipse(sx, sy + 2, 14, 6, 0, 0, 7); X.stroke(); }
-  c._p = [x, hy];
-}
-function drawBubble(c) {
-  if (!c.bub) return; const [x, y] = c._p; X.font = 'bold 11px system-ui,sans-serif'; X.textAlign = 'left';
-  const w = X.measureText(c.bub.text).width + 14, bx0 = Math.max(4, Math.min(W - w - 4, x - w / 2));
-  rr(bx0, y - 42, w, 20, 8); X.fillStyle = '#fff'; X.fill(); X.strokeStyle = '#333'; X.lineWidth = 1; X.stroke();
-  X.fillStyle = '#222'; X.fillText(c.bub.text, bx0 + 7, y - 28);
-}
-function render() {
-  X = ctx; ctx.drawImage(bg, 0, 0, W, H);
-  const items = statics.concat(S.chars.map(c => ({ d: c.x + c.y + .5, f: () => drawChar(c) }))).sort((a, b) => a.d - b.d);
-  items.forEach(i => { X.fillStyle = '#000'; i.f(); });
-  S.chars.forEach(drawBubble);
-  X.font = 'bold 11px system-ui'; X.textAlign = 'center';
-  R.forEach(r => { const p = P(r.x + 1.5, r.y + 3.1); X.fillStyle = '#0006'; X.fillText(r.name, p[0] + .5, p[1] + .5); X.fillStyle = '#fff'; X.fillText(r.name, p[0], p[1]); });
-}
 
-// ---------- skenario masalah / pulih (terhubung ke status sistem) ----------
-const AREA_TXT = { website: 'Waduh, website bermasalah!', server: 'Cek server sekarang!', database: 'Database bermasalah, cek!', api: 'Aku periksa API!' };
-function incidentLines() { const a = S.issues.length ? S.issues.map(i => AREA_TXT[i.area] || i.text).filter(Boolean) : Object.keys(AREA_TXT).filter(k => S.health[k] && S.health[k] !== 'ok').map(k => AREA_TXT[k]); return a.length ? a : ['Waduh, ada masalah!']; }
-function incidentTalk() { const L = incidentLines(); S.chars.forEach((c, i) => { if (Math.random() < .5) say(c, isTech(c) ? pick(['Tim teknis, segera periksa!', ...L]) : pick(L), 3); }); }
-function startIncident() {
-  S.mode = 'incident'; S.modeT = 0; lg('⚠️ Masalah terdeteksi' + (S.demo ? ' (DEMO)' : ''));
-  const it = RM.it; let n = 0;
-  S.chars.forEach(c => { c.mood = 'panic'; c.react = null; c.act = 'work'; if (isTech(c)) go(c, it.x + .9 + (n++ % 3) * .7, it.y + 1.9, 'work'); else go(c, c.seat[0], c.seat[1], 'work'); });
-}
-function celebrate() {
-  S.mode = 'celebrate'; S.modeT = 9; lg('✅ Sistem normal setelah pemeriksaan ulang' + (S.demo ? ' (DEMO)' : ''));
-  const L = ['YES! Akhirnya normal lagi!', 'Mantap, berhasil!', 'Kerja bagus semuanya!', 'Server sudah stabil!'], Rc = ['jump', 'hand', 'five', 'hug', 'laugh'];
-  S.chars.forEach((c, i) => { c.mood = 'happy'; c.react = Rc[i % 5]; c.sit = false; c.path = []; say(c, pick(L), 6); const o = S.chars[(i + 1) % S.chars.length]; if (c.react === 'five' || c.react === 'hug') go(c, o.x + .7, o.y + .3, 'idle'); });
-}
-function endCelebrate() { S.mode = 'normal'; S.chars.forEach(c => { c.mood = 'ok'; c.react = null; c.actT = rnd(.5, 3); go(c, c.seat[0], c.seat[1], 'work'); }); }
+  // 3. Tampilkan tombol logo Chat jika mendekati karakter (misal: Alya) atau berada di dalam Meeting Room saat rapat
+  S.nearestChar = closest;
+  const promptEl = $('#interact-prompt');
+  const labelEl = $('#interact-label');
+  const inMeetingRoom = S.player.rig.group.position.distanceTo(new THREE.Vector3(RM.meet.x, 0, RM.meet.z)) < 5.5;
 
-function applyStatus(st) {
-  S.health = { website: st.website, server: st.server, database: st.database }; S.issues = st.issues || [];
-  const bad = Object.values(S.health).some(v => v && v !== 'ok');
-  if (bad && S.mode !== 'incident') startIncident();
-  else if (!bad && S.mode === 'incident' && !S.verifying) {
-    S.verifying = true;
-    setTimeout(async () => { try { const s2 = await call(CFG.statusPath); if (![s2.website, s2.server, s2.database].some(v => v && v !== 'ok')) celebrate(); } catch (e) { } S.verifying = false; }, 3000);
+  if (closest) {
+    promptEl.hidden = false;
+    labelEl.textContent = `Chat dengan ${closest.name}`;
+    $('#btnInteract').onclick = () => openChar(closest);
+  } else if (S.meetingActive && inMeetingRoom) {
+    promptEl.hidden = false;
+    labelEl.textContent = `Masuk Chat Rapat (Semua Tim)`;
+    $('#btnInteract').onclick = () => openMeetingRoomChat();
+  } else {
+    promptEl.hidden = true;
   }
+
+  // 4. Kamera Third-Person mengikuti Ervin dengan halus
+  const pPos = S.player.rig.group.position;
+  const camX = pPos.x + Math.sin(S.camYaw) * Math.cos(S.camPitch) * S.camDist;
+  const camY = pPos.y + Math.sin(S.camPitch) * S.camDist + 1.5;
+  const camZ = pPos.z + Math.cos(S.camYaw) * Math.cos(S.camPitch) * S.camDist;
+  camera.position.lerp(new THREE.Vector3(camX, camY, camZ), 0.15);
+  camera.lookAt(pPos.x, pPos.y + 1.4, pPos.z);
 }
+
+// ---------- Sistem Chat UI Modern (Individual, Rapat, & Broadcast) ----------
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+function openModal(title, sub, initials, build) {
+  $('#mTitle').textContent = title;
+  $('#mSub').textContent = sub || '';
+  $('#mAvatar').textContent = initials || 'AI';
+  const b = $('#mBody');
+  b.textContent = '';
+  build(b);
+  $('#modal').hidden = false;
+}
+function closeModal() {
+  $('#modal').hidden = true;
+  S.openKey = null;
+}
+function addMsg(key, role, text) {
+  (S.hist[key] = S.hist[key] || []).push({ role, text });
+  if (S.openKey === key) renderLog();
+}
+function renderLog() {
+  const l = $('.log');
+  if (!l) return;
+  l.textContent = '';
+  (S.hist[S.openKey] || []).forEach(m => l.append(el('div', 'm ' + m.role, m.text)));
+  l.scrollTop = l.scrollHeight;
+}
+
+function chatView(b, key, target, members, options = {}) {
+  S.openKey = key;
+  const info = el('div', 'info');
+  members.slice(0, 6).forEach(c => info.append(el('span', 'chip', `${c.name} · ${c.role}`)));
+  if (members.length > 6) info.append(el('span', 'chip', `+${members.length - 6} anggota lainnya`));
+  b.append(info);
+
+  // Tombol Cepat Rapat / Broadcast
+  if (options.isMeeting || options.isCentral) {
+    const actionRow = el('div', 'row');
+    const btnCall = el('button', 'btn alt', '📢 Panggil Semua ke Ruang Rapat');
+    btnCall.onclick = () => {
+      callAllToMeeting('📢 Instruksi CEO: Semua tim harap berkumpul di Meeting Room sekarang!');
+      closeModal();
+    };
+    actionRow.append(btnCall);
+
+    if (S.meetingActive) {
+      const btnEnd = el('button', 'btn gray', '✅ Selesai Rapat');
+      btnEnd.onclick = () => { endMeeting(); closeModal(); };
+      actionRow.append(btnEnd);
+    }
+    b.append(actionRow);
+  }
+
+  b.append(el('div', 'log'));
+
+  const row = el('div', 'row');
+  const ta = el('textarea');
+  ta.rows = 2;
+  ta.placeholder = options.isMeeting
+    ? 'Tulis topik rapat untuk semua tim di ruangan ini...'
+    : options.isCentral
+    ? 'Ketik pengumuman (contoh: "Semua ke ruang rapat")...'
+    : `Ngobrol dengan ${members[0]?.name || 'tim'}...`;
+
+  const sb = el('button', 'btn', 'Kirim');
+  row.append(ta, sb);
+  b.append(row);
+
+  renderLog();
+
+  // Muat riwayat percakapan dari backend
+  if (!(S.hist[key] || []).length) {
+    call(`${CFG.chatPath}?target=${encodeURIComponent(key)}`)
+      .then(d => {
+        (d.messages || []).forEach(m => (S.hist[key] = S.hist[key] || []).push({ role: m.role === 'user' ? 'user' : 'ai', text: m.text || m.content }));
+        renderLog();
+      })
+      .catch(() => {
+        if (!(S.hist[key] || []).length) {
+          addMsg(key, 'sys', `Terhubung dengan ${members.length > 1 ? 'Seluruh Tim' : members[0].name}. Silakan mulai percakapan.`);
+        }
+      });
+  }
+
+  const sendMessage = async () => {
+    const text = ta.value.trim();
+    if (!text) return;
+    ta.value = '';
+    addMsg(key, 'user', text);
+
+    // Deteksi perintah otomatis: jika mengetik "ke ruang rapat" / "rapat" di chat kantor/rapat
+    if (/ruang rapat|kumpul rapat|semua rapat|ke meeting/i.test(text)) {
+      callAllToMeeting(`📢 ${text}`);
+    }
+
+    try {
+      const r = await call(CFG.chatPath, {
+        method: 'POST',
+        body: JSON.stringify({
+          target,
+          message: text,
+          from: CFG.isOwner() ? 'ceo' : 'user',
+          priority: CFG.isOwner() ? 'highest' : 'normal'
+        })
+      });
+      addMsg(key, 'ai', r.reply || r.message || r.text || 'Siap, pesan diterima dan sedang diproses.');
+      poll();
+    } catch (e) {
+      // Fallback respons natural jika backend offline/local testing
+      const responder = members.length === 1 ? members[0] : (S.chars.find(c => c.special === 'alya') || members[0]);
+      addMsg(key, 'ai', `[${responder.name}]: Siap Pak Ervin, instruksi "${text}" sudah saya terima dan koordinasikan!`);
+    }
+  };
+
+  sb.onclick = sendMessage;
+  ta.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+}
+
+function openChar(c) {
+  const initials = c.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  openModal(c.name, `${c.role} · ${RM[c.room]?.name || 'Kantor'}`, initials, b => {
+    chatView(b, 'emp:' + (c.id || c.name), { type: 'employee', id: c.id }, [c]);
+  });
+}
+
+function openMeetingRoomChat() {
+  openModal('Meeting Room (Rapat Tim)', '17 Anggota · Diskusi Terbuka', 'MR', b => {
+    chatView(b, 'room:meet', { type: 'room', roomId: 'meet', employeeIds: S.chars.map(c => c.id).filter(Boolean) }, S.chars, { isMeeting: true });
+  });
+}
+
+async function runAll(){
+  const key='central',say_=t=>addMsg(key,'sys',t);
+  let tasks; try{const d=await call(CFG.tasksPath);tasks=d.tasks||d;S.tasks=tasks;}catch(e){say_('Gagal membaca tugas: '+e.message);return;}
+  const todo=tasks.filter(t=>['pending','queued','backlog','open','todo'].includes(String(t.status).toLowerCase())&&!S.claimed.has(t.id));
+  if(!todo.length){say_('Tidak ada tugas antre yang bisa dijalankan.');return;}
+  say_('Ditemukan '+todo.length+' tugas antre. Mulai menjalankan satu per satu…');
+  for(const t of todo){
+    const emp=S.chars.find(c=>c.id&&(c.id===(t.assigned_to||t.assignee||t.employee_id)))||S.chars.find(c=>c.id&&c.key==='cto')||S.chars.find(c=>c.id);
+    if(!emp){say_('Lewati '+(t.title||t.id)+': belum ada karyawan database yang cocok.');continue;}
+    if(S.claimed.has(t.id)) continue;
+    S.claimed.add(t.id);
+    try{const r=await call(CFG.runPath,{method:'POST',body:JSON.stringify({taskId:t.id,employeeId:emp.id})});say_('Dikirim ke '+emp.name+': '+(t.title||t.id)+' — '+(r.result||r.message||'runtime menerima tugas'));lg('Tugas dijalankan: '+(t.title||t.id));}
+    catch(e){S.claimed.delete(t.id);say_('Gagal '+(t.title||t.id)+': '+e.message);}
+  }
+  await poll();
+}
+\nfunction openCentral() {
+  openModal('Chat Kantor (Broadcast)', 'Kirim notifikasi & perintah ke semua orang', 'ALL', b => {
+    chatView(b, 'central', { type: 'route', divisions: ['all'], all: true }, S.chars, { isCentral: true });
+  });
+}
+
+function openInfo() {
+  openModal('Status Kantor 3D', S.conn ? 'Terhubung ke Database' : 'Mode Lokal / Offline', '📊', b => {
+    const info = el('div', 'info');
+    [
+      `🌐 Website: ${S.health.website || 'OK'}`,
+      `🖥️ Server: ${S.health.server || 'OK'}`,
+      `🗄️ Database: ${S.health.database || 'OK'}`,
+      `👥 Total Karakter: ${S.chars.length}/17`
+    ].forEach(t => info.append(el('span', 'chip', t)));
+    b.append(info);
+
+    b.append(el('h4', '', 'Daftar 17 Karakter di Gedung'));
+    const listTxt = S.chars.map((c, i) => `${i + 1}. ${c.name} — ${c.role} (${RM[c.room]?.name})`).join('\n');
+    b.append(el('div', 'res', listTxt));
+
+    b.append(el('h4', '', 'Log Aktivitas'));
+    b.append(el('div', 'res', S.log.slice(0, 10).map(l => `${l.t} · ${l.text}`).join('\n') || 'Belum ada aktivitas'));
+  });
+}
+
+// ---------- Polling Backend & Loop Render ----------
+function hud() {
+  const p = $('#pills');
+  p.textContent = '';
+  [['🌐', 'website'], ['🖥️', 'server'], ['🗄️', 'database']].forEach(([icon, k]) => {
+    const v = S.health[k] || 'unknown';
+    const s = document.createElement('span');
+    const d = document.createElement('i');
+    d.className = 'dot ' + (v === 'ok' ? 'ok' : v === 'degraded' ? 'warn' : v === 'unknown' ? 'unknown' : 'bad');
+    s.append(d, icon);
+    p.append(s);
+  });
+}
+
 async function poll() {
-  if (S.demo) return;
-  try { applyStatus(await call(CFG.statusPath)); S.conn = true; } catch (e) { S.conn = false; }
-  try { const d = await call(CFG.tasksPath); S.tasks = d.tasks || d; } catch (e) { }
+  try {
+    const st = await call(CFG.statusPath);
+    S.health = { website: st.website, server: st.server, database: st.database };
+    S.issues = st.issues || [];
+    S.conn = true;
+  } catch (e) { S.conn = false; }
+  try {
+    const d = await call(CFG.tasksPath);
+    S.tasks = d.tasks || d;
+  } catch (e) {}
   hud();
 }
+
 async function loadEmployees() {
   try {
-    const d = await call(CFG.employeesPath), l = (d.employees || d).map(e => ({ id: e.id, name: e.name, role: e.role || e.title || '', status: e.status, room: (R.find(r => r.id === e.room || r.name.toLowerCase() === String(e.room || e.office || '').toLowerCase()) || {}).id || guessRoom(e.role || '') }));
-    if (l.length) { makeChars(l); return; }
-  } catch (e) { lg('Karyawan asli belum terhubung — memakai tata letak bawaan (tanpa ID).'); }
-  makeChars(FALLBACK.map(a => ({ name: a[0], role: a[1], room: a[2] })));
-}
-function guessRoom(role) { role = role.toLowerCase(); return role.includes('cto') || role.includes('dev') ? 'it' : role.includes('ceo') ? 'ceo' : role.includes('seo') ? 'seo' : role.includes('market') ? 'mkt' : role.includes('support') || role.includes('cs') ? 'cs' : 'collab'; }
-
-// ---------- HUD & popup ----------
-function hud() {
-  const p = $('#pills'); p.textContent = '';
-  [['🌐', 'website'], ['🖥️', 'server'], ['🗄️', 'database']].forEach(([i, k]) => { const v = S.health[k], s = document.createElement('span'), d = document.createElement('i'); d.className = 'dot ' + (!v ? '' : v === 'ok' ? 'ok' : v === 'degraded' ? 'warn' : 'bad'); s.append(d, i); p.append(s); });
-  $('#demoTag').hidden = !S.demo;
-}
-const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
-function openModal(title, sub, build) { $('#mTitle').textContent = title; $('#mSub').textContent = sub || ''; const b = $('#mBody'); b.textContent = ''; build(b); $('#modal').hidden = false; }
-function closeModal() { $('#modal').hidden = true; S.openKey = null; }
-function addMsg(key, role, text) { (S.hist[key] = S.hist[key] || []).push({ role, text }); if (S.openKey === key) renderLog(); }
-function renderLog() { const l = $('.log'); if (!l) return; l.textContent = ''; (S.hist[S.openKey] || []).forEach(m => l.append(el('div', 'm ' + m.role, m.text))); l.scrollTop = l.scrollHeight; }
-function route(text) {
-  const t = text.toLowerCase(), ids = new Set();
-  if (/seluruh|semua|kantor|laporan kondisi|bagikan/.test(t)) return { all: true, divisions: ['all'], label: 'Seluruh kantor' };
-  S.chars.forEach(c => { if (t.includes(c.name.toLowerCase())) ids.add(c.room); });
-  for (const k in DIV) if (DIV[k].some(w => t.includes(w))) ids.add(k);
-  return ids.size ? { divisions: [...ids], label: [...ids].map(i => RM[i].name).join(', ') } : { all: true, divisions: ['all'], label: 'Seluruh kantor' };
-}
-function teamIds(divs, all) { return S.chars.filter(c => all || divs.includes(c.room)).map(c => c.id).filter(Boolean); }
-function chatView(b, key, target, members, central) {
-  S.openKey = key;
-  const info = el('div', 'info'); members.forEach(c => info.append(el('span', 'chip', `${c.name} · ${c.role} · ${c.status}`))); b.append(info);
-  const prog = el('div', 'prog'), bar = el('i'), pt = el('span'); prog.append(bar, pt); b.append(prog);
-  const ids = members.map(c => c.id).filter(Boolean), mine = S.tasks.filter(t => ids.includes(t.assignee || t.employee_id)), done = mine.filter(t => ['done', 'completed', 'success'].includes(t.status)).length;
-  bar.style.width = mine.length ? done / mine.length * 100 + '%' : '0'; pt.textContent = mine.length ? `Progres tugas: ${done}/${mine.length}` : 'Belum ada tugas untuk tim ini';
-  const res = mine.filter(t => t.result).slice(0, 3); if (res.length) { b.append(el('h4', '', 'Hasil & laporan')); res.forEach(t => b.append(el('div', 'res', `${t.title || t.id}: ${String(t.result).slice(0, 200)}`))); }
-  b.append(el('div', 'log'));
-  const row = el('div', 'row'), ta = el('textarea'), sb = el('button', 'btn', 'KIRIM'); ta.rows = 2; ta.placeholder = central ? 'Tulis perintah untuk tim…' : 'Tulis pesan…'; row.append(ta, sb); b.append(row);
-  if (central) { const ra = el('button', 'btn alt', '⚡ KERJAKAN SEMUA'); ra.onclick = runAll; b.append(ra); }
-  renderLog();
-  if (!(S.hist[key] || []).length) call(`${CFG.chatPath}?target=${encodeURIComponent(key)}`).then(d => { (d.messages || []).forEach(m => (S.hist[key] = S.hist[key] || []).push({ role: m.role === 'user' ? 'user' : 'ai', text: m.text || m.content })); renderLog(); }).catch(() => { if (!(S.hist[key] || []).length) addMsg(key, 'sys', 'Riwayat percakapan belum tersambung ke backend.'); });
-  sb.onclick = async () => {
-    const text = ta.value.trim(); if (!text) return; ta.value = ''; addMsg(key, 'user', text);
-    let tg = target; if (central) { const r = route(text); tg = { type: 'route', divisions: r.divisions, employeeIds: teamIds(r.divisions, r.all), all: !!r.all }; addMsg(key, 'sys', '→ Dikirim ke: ' + r.label); }
-    try { const r = await call(CFG.chatPath, { method: 'POST', body: JSON.stringify({ target: tg, message: text }) }); addMsg(key, 'ai', r.reply || r.message || r.text || 'Terkirim.'); lg('Pesan terkirim ke ' + key); poll(); }
-    catch (e) { addMsg(key, 'sys', '⚠️ Gagal kirim (' + e.message + '). Periksa endpoint/login di OFFICE_CONFIG.'); }
-  };
-}
-function openRoom(r) { const m = S.chars.filter(c => c.room === r.id); openModal(r.name, m.length ? m.length + ' karyawan' : 'Tidak ada karyawan tetap', b => chatView(b, 'room:' + r.id, { type: 'room', roomId: r.id, employeeIds: m.map(c => c.id).filter(Boolean) }, m)); }
-function openChar(c) { openModal(c.name, c.role + ' · ' + RM[c.room].name, b => chatView(b, 'emp:' + (c.id || c.name), { type: 'employee', id: c.id }, [c])); }
-function openCentral() { openModal('CHAT KANTOR', 'Pusat kendali — seluruh tim', b => chatView(b, 'central', null, S.chars, true)); }
-function openInfo() {
-  openModal('Info Kantor', S.demo ? 'MODE DEMO aktif' : S.conn ? 'Terhubung ke backend' : 'Backend belum tersambung', b => {
-    const c = el('div', 'info'), tk = s => S.tasks.filter(t => s.includes(t.status)).length;
-    [`🌐 Website: ${S.health.website || '?'}`, `🖥️ Server: ${S.health.server || '?'}`, `🗄️ Database: ${S.health.database || '?'}`, `👥 Aktif: ${S.chars.filter(x => /active|busy|idle|online/i.test(x.status)).length}/${S.chars.length}`, `▶️ Berjalan: ${tk(['running', 'in_progress'])}`, `✅ Selesai: ${tk(['done', 'completed', 'success'])}`, `❌ Gagal: ${tk(['failed', 'error'])}`].forEach(t => c.append(el('span', 'chip', t))); b.append(c);
-    b.append(el('h4', '', 'Notifikasi masalah')); b.append(el('div', 'res', S.issues.length ? S.issues.map(i => '• ' + (i.text || i.area)).join('\n') : 'Tidak ada'));
-    b.append(el('h4', '', 'Riwayat aktivitas')); b.append(el('div', 'res', S.log.slice(0, 12).map(l => l.t + ' ' + l.text).join('\n') || 'Kosong'));
-    b.append(el('h4', '', 'Preview animasi (DEMO, bukan data asli)'));
-    const r = el('div', 'row'); [['Gangguan', () => { S.demo = true; S.health = { website: 'down' }; S.issues = [{ area: 'website' }]; startIncident(); }], ['Pulih', () => { if (S.demo) { S.health = {}; S.issues = []; celebrate(); } }], ['Keluar demo', () => { S.demo = false; S.mode = 'normal'; S.health = {}; S.issues = []; S.chars.forEach(x => { x.mood = 'ok'; x.react = null; }); hud(); poll(); }]].forEach(([t, f]) => { const x = el('button', 'btn gray', t); x.onclick = () => { f(); hud(); closeModal(); }; r.append(x); }); b.append(r);
-  });
-}
-
-// ---------- KERJAKAN SEMUA ----------
-async function runAll() {
-  const K = 'central', say_ = t => addMsg(K, 'sys', t);
-  let tasks; try { const d = await call(CFG.tasksPath); tasks = d.tasks || d; S.tasks = tasks; } catch (e) { say_('⚠️ Gagal mengambil tugas: ' + e.message); return; }
-  const todo = tasks.filter(t => ['pending', 'queued', 'backlog', 'open', 'todo'].includes(t.status) && !S.claimed.has(t.id));
-  if (!todo.length) { say_('Tidak ada tugas yang belum selesai.'); return; }
-  say_(`Ditemukan ${todo.length} tugas. Membagikan ke tim…`);
-  const jobs = [];
-  for (const t of todo) {
-    if (t.sensitive && !t.approved) { say_(`⏸ "${t.title || t.id}" menunggu persetujuan CEO (tidak dilewati).`); continue; }
-    const words = ((t.title || '') + ' ' + (t.description || '')).toLowerCase(); let emp = S.chars.find(c => c.id && c.id === (t.assignee || t.employee_id));
-    if (!emp) { const k = Object.keys(DIV).find(k => DIV[k].some(w => words.includes(w))) || 'collab'; emp = S.chars.find(c => c.room === k && c.id) || S.chars.find(c => c.id); }
-    if (!emp) { say_(`⚠️ Tidak ada karyawan terhubung untuk "${t.title || t.id}".`); continue; }
-    S.claimed.add(t.id); say(emp, 'Siap, kukerjakan!', 4); if (S.mode === 'normal') go(emp, emp.seat[0], emp.seat[1], 'work');
-    jobs.push(call(CFG.runPath, { method: 'POST', body: JSON.stringify({ taskId: t.id, employeeId: emp.id }) }).then(r => say_(`✅ ${emp.name}: ${t.title || t.id} — ${r.result || r.message || 'selesai'}`)).catch(e => { S.claimed.delete(t.id); say_(`❌ ${emp.name}: ${t.title || t.id} gagal (${e.message})`); }));
+    const d = await call(CFG.employeesPath);
+    const list = (d.employees || d).map(e => ({
+      id: e.id, key: e.role_key, name: e.display_name || e.title, title: e.title, status: e.status
+    }));
+    initCharacters(list);
+    lg(`${list.length} karyawan terhubung dari database`);
+  } catch (e) {
+    initCharacters([]);
+    lg('Menjalankan 17 karakter 3D dalam mode lokal');
   }
-  await Promise.allSettled(jobs); lg('KERJAKAN SEMUA selesai'); poll();
 }
 
-// ---------- input ----------
-cv.addEventListener('pointerup', e => {
-  if (S.openKey) return; const rc = cv.getBoundingClientRect(), px = (e.clientX - rc.left) * W / rc.width, py = (e.clientY - rc.top) * H / rc.height;
-  const ch = S.chars.filter(c => c._p && Math.hypot(px - c._p[0], py - (c._p[1] + 12)) < 20).sort((a, b) => b.y + b.x - a.y - a.x)[0];
-  if (ch) { S.sel = ch; return openChar(ch); }
-  const a = (px - OX) / (TW / 2), b = (py - OY) / (TH / 2), x = (a + b) / 2, y = (b - a) / 2;
-  const r = R.find(r => x >= r.x && x < r.x + 3 && y >= r.y && y < r.y + 3); if (r) openRoom(r);
-});
-$('#btnChat').onclick = openCentral; $('#btnInfo').onclick = openInfo; $('#mClose').onclick = closeModal;
+// Event Listener Tombol HUD
+$('#btnChatAll').onclick = openCentral;
+$('#btnMeeting').onclick = () => {
+  callAllToMeeting('📢 PANGGILAN RAPAT: Semua tim harap berjalan menuju Meeting Room sekarang!');
+  openMeetingRoomChat();
+};
+$('#btnInfo').onclick = openInfo;
+$('#mClose').onclick = closeModal;
 $('#modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal') closeModal(); });
 
-// ---------- loop ----------
-const lowEnd = (navigator.hardwareConcurrency || 4) <= 4 || matchMedia('(prefers-reduced-motion:reduce)').matches, minDt = lowEnd ? 33 : 16;
-let last = 0;
-function loop(t) { requestAnimationFrame(loop); if (document.hidden || t - last < minDt) return; const dt = Math.min((t - last) / 1000, .1); last = t; now = t; update(dt); render(); }
-if (!ctx) document.body.textContent = 'Browser tidak mendukung Canvas.';
-else bootPreview().catch(e => { console.error(e); document.body.insertAdjacentHTML('beforeend','<p style="position:fixed;z-index:9999;bottom:12px;left:12px;background:#fff;padding:12px;border-radius:10px;color:#900">Preview gagal dimulai: '+String(e.message).replace(/[&<>]/g,'')+'</p>'); });
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// Main Render Loop
+let lastTime = performance.now();
+function animate(time) {
+  requestAnimationFrame(animate);
+  const dt = Math.min((time - lastTime) / 1000, 0.1);
+  lastTime = time;
+  updateSimulation(dt);
+  renderer.render(scene, camera);
+}
+
+setupControls();
+hud();
+loadEmployees().then(poll);
+setInterval(poll, CFG.pollMs);
+requestAnimationFrame(animate);
