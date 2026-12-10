@@ -40,18 +40,28 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply(405, { error: "Method not allowed" });
   const bearer = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
-  if (!bearer) return reply(401, { error: "Sesi CEO diperlukan." });
   const url = Deno.env.get("SUPABASE_URL")!;
   const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const userClient = createClient(url, anon, { global: { headers: { Authorization: `Bearer ${bearer}` } }, auth: { persistSession: false } });
   const admin = createClient(url, service, { auth: { persistSession: false } });
-  const { data: auth, error: authErr } = await userClient.auth.getUser(bearer);
-  if (authErr || !auth.user || auth.user.email?.toLowerCase() !== "alpintandjung@gmail.com") return reply(403, { error: "Akses hanya untuk CEO ALSTORE." });
-  const { data: profile } = await admin.from("profiles").select("role").eq("id", auth.user.id).maybeSingle();
-  if (profile?.role !== "admin") return reply(403, { error: "Role CEO tidak terverifikasi." });
+  const { data: internalConfig } = await admin.from("ai_config").select("value").eq("key", "webhook_secret").maybeSingle();
+  const internalSecret = typeof internalConfig?.value === "string" ? internalConfig.value : String(internalConfig?.value ?? "").replace(/^"|"$/g, "");
+  const suppliedInternalSecret = req.headers.get("x-office-internal-secret") || "";
+  const isInternal = !!internalSecret && suppliedInternalSecret.length === internalSecret.length && suppliedInternalSecret === internalSecret;
   let body: any;
   try { body = await req.json(); } catch { return reply(400, { error: "Body JSON tidak valid." }); }
+  let auth: any = null;
+  if (isInternal) {
+    if (body.action !== "propose_change") return reply(403, { error: "Akses internal hanya boleh mengajukan perubahan Draft PR." });
+  } else {
+    if (!bearer) return reply(401, { error: "Sesi CEO diperlukan." });
+    const userClient = createClient(url, anon, { global: { headers: { Authorization: `Bearer ${bearer}` } }, auth: { persistSession: false } });
+    const authResult = await userClient.auth.getUser(bearer);
+    auth = authResult.data;
+    if (authResult.error || !auth.user || auth.user.email?.toLowerCase() !== "alpintandjung@gmail.com") return reply(403, { error: "Akses hanya untuk CEO ALSTORE." });
+    const { data: profile } = await admin.from("profiles").select("role").eq("id", auth.user.id).maybeSingle();
+    if (profile?.role !== "admin") return reply(403, { error: "Role CEO tidak terverifikasi." });
+  }
   if (!["inspect", "propose_change"].includes(body.action)) return reply(400, { error: "Action tidak dikenal." });
   const ghToken = Deno.env.get("GITHUB_REPAIR_TOKEN");
   if (!ghToken) return reply(503, { error: "Secret GITHUB_REPAIR_TOKEN belum tersedia." });
@@ -134,7 +144,7 @@ Deno.serve(async (req: Request) => {
       details: { repository: REPO, branch, base_branch: "main", path: filePath, commit_sha: commitSha, pull_request: pull.html_url, pull_request_number: pull.number, deployment_trigger: "none_until_merge" },
     });
     await admin.from("office_audit_log").insert({
-      actor_type: "employee", actor_employee_id: employeeId, actor_user_id: auth.user.id,
+      actor_type: "employee", actor_employee_id: employeeId, actor_user_id: auth?.user?.id || null,
       action: "github_repair_draft_pr", target_type: "pull_request", target_id: String(pull.number),
       summary: "Perubahan " + filePath + " disiapkan di draft PR; belum masuk production.",
       metadata: { repository: REPO, branch, base_branch: "main", path: filePath, task_id: taskId, commit_sha: commitSha, pull_request: pull.html_url },
@@ -144,7 +154,7 @@ Deno.serve(async (req: Request) => {
   } catch (error) {
     const message = String(error).slice(0, 500);
     await admin.from("office_audit_log").insert({
-      actor_type: "ceo", actor_user_id: auth.user.id, action: "github_runtime_error",
+      actor_type: isInternal ? "employee" : "ceo", actor_user_id: auth?.user?.id || null, action: "github_runtime_error",
       target_type: "repository", target_id: REPO, summary: "GitHub runtime operation failed",
       metadata: { error: message },
     });
