@@ -12,9 +12,13 @@ Deno.serve(async(req:Request)=>{
  const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
  const path=new URL(req.url).pathname;
  if(path.endsWith("/setup")){
-  const internal=req.headers.get("x-office-monitor-secret")||"";
-  const {data:cfg}=await db.from("ai_config").select("value").eq("key","webhook_secret").maybeSingle();
-  if(!cfg?.value||internal!==cfg.value)return json(401,{error:"Unauthorized"});
+  const auth=req.headers.get("Authorization")||"";
+  const jwt=auth.startsWith("Bearer ")?auth.slice(7):"";
+  const anon=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_ANON_KEY")||"",{auth:{persistSession:false}});
+  const {data:userData}=await anon.auth.getUser(jwt);
+  if(!userData?.user)return json(401,{error:"CEO login required"});
+  const {data:profile}=await db.from("profiles").select("role").eq("id",userData.user.id).maybeSingle();
+  if(profile?.role!=="admin")return json(403,{error:"CEO access only"});
   const base=Deno.env.get("SUPABASE_URL")!;
   const result=await api(token,"setWebhook",{url:base+"/functions/v1/office-telegram",secret_token:webhookSecret,allowed_updates:["message"],drop_pending_updates:false});
   const payload=await result.json();return json(result.ok?200:502,{ok:result.ok,telegram:payload.description||"Webhook setup response"});
