@@ -2,12 +2,12 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#080612">
 <title>Kantor Virtual — AL-STORE OFFICIAL</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/office.css?v=11">
+<link rel="stylesheet" href="/office.css?v=12">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
@@ -31,7 +31,7 @@
     </section>
     <section class="workspace">
       <div class="scene-panel">
-        <div class="scene-heading"><div><span class="eyebrow">3D OFFICE FLOOR</span><h2>Lantai operasional</h2></div><span class="scene-hint">Seret untuk memutar · cubit untuk zoom</span></div>
+        <div class="scene-heading"><div><span class="eyebrow">3D OFFICE FLOOR</span><h2>Lantai operasional</h2></div><span class="scene-hint">Seret untuk memutar · zoom dinonaktifkan</span></div>
         <div id="officeScene" class="office-scene"><div class="scene-loading" id="sceneLoading">Menyiapkan kantor 3D…</div></div>
         <div class="scene-legend"><span><i class="legend-dot dot-purple"></i>Area CEO</span><span><i class="legend-dot dot-blue"></i>Area tim</span><span><i class="legend-dot dot-green"></i>Ruang kolaborasi</span></div>
       </div>
@@ -59,7 +59,7 @@
           <input id="taskTitle" maxlength="120" placeholder="Judul tugas baru" required>
           <textarea id="taskDescription" maxlength="1500" rows="2" placeholder="Deskripsi dan hasil yang diharapkan"></textarea>
           <div class="form-row"><select id="taskAssignee" required><option value="">Pilih karyawan</option></select><select id="taskPriority"><option value="normal">Normal</option><option value="high">Tinggi</option><option value="urgent">Mendesak</option><option value="low">Rendah</option></select></div>
-          <label class="auto-deploy-option"><input id="taskAutoDeploy" type="checkbox" checked><span><strong>Langsung deploy perubahan kantor</strong><small>Aktif jika tugas diberikan kepada CTO. Hanya office.html, office.css, dan office.js.</small></span></label>
+          <label class="auto-deploy-option"><input id="taskAutoDeploy" type="checkbox" checked><span><strong>Ajukan perubahan kantor lewat Draft PR</strong><small>Khusus CTO. Perubahan tetap ditinjau CEO; tidak langsung digabung atau di-deploy ke produksi.</small></span></label>
           <button class="office-button" type="submit">Kirim tugas ke AI</button>
           <p id="taskFeedback" class="task-feedback" aria-live="polite">Tugas akan langsung diproses setelah dikirim.</p>
         </form>
@@ -105,7 +105,7 @@
  <div class="staff-modal-card"><button id="closeStaff" class="close-staff" aria-label="Tutup">×</button><div id="staffDetail"></div></div>
 </div>
 <div id="accessScreen" class="access-screen" hidden><div class="access-card"><div class="brand-mark big">A</div><h1>Akses CEO diperlukan</h1><p>Kantor virtual hanya dapat dibuka oleh akun CEO ALSTORE yang sudah masuk.</p><a class="primary-link" href="/">Kembali ke ALSTORE untuk masuk</a></div></div>
-<script type="module" src="/office.js?v=11"></script><script type="module">
+<script type="module" src="/office.js?v=12"></script><script type="module">
 const URL="https://oktbpyuyveqegukfeydy.supabase.co",KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9rdGJweXV5dmVxZWd1a2ZleWR5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NzcwMDIsImV4cCI6MjExMTM1MzAwMn0.Z4OxloR_WEwTWBUSd9J4nyHMRCVjvql028xGHlWWaU4";
 const {createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
 const sb=createClient(URL,KEY);
