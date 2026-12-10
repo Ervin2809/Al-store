@@ -62,20 +62,28 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply(405, { error: "Method not allowed" });
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
-  if (!token) return reply(401, { error: "Sesi CEO diperlukan." });
   const url = Deno.env.get("SUPABASE_URL")!;
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const userClient = createClient(url, anonKey, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
-  const { data: authData, error: authError } = await userClient.auth.getUser(token);
-  if (authError || !authData.user || authData.user.email?.toLowerCase() !== "alpintandjung@gmail.com") return reply(403, { error: "Akses hanya untuk CEO ALSTORE." });
-  const { data: profile, error: profileError } = await admin.from("profiles").select("role").eq("id", authData.user.id).maybeSingle();
-  if (profileError || profile?.role !== "admin") return reply(403, { error: "Role CEO tidak terverifikasi." });
-  const apiKey = Deno.env.get("BANGUNWEB_API_KEY");
-  if (!apiKey) return reply(503, { error: "Runtime AI terpasang, tetapi secret BANGUNWEB_API_KEY belum disetel di Supabase Edge Function Secrets." });
+  const { data: internalConfig } = await admin.from("ai_config").select("value").eq("key", "webhook_secret").maybeSingle();
+  const internalSecret = typeof internalConfig?.value === "string" ? internalConfig.value : String(internalConfig?.value ?? "").replace(/^"|"$/g, "");
+  const suppliedInternalSecret = req.headers.get("x-office-internal-secret") || "";
+  const isInternal = !!internalSecret && suppliedInternalSecret.length === internalSecret.length && suppliedInternalSecret === internalSecret;
   let payload: { action?: string; employeeId?: string; taskId?: string; message?: string; conversationKey?: string };
   try { payload = await req.json(); } catch { return reply(400, { error: "Body JSON tidak valid." }); }
+  if (isInternal) {
+    if (payload.action !== "run_task") return reply(403, { error: "Akses internal hanya boleh menjalankan tugas antrean." });
+  } else {
+    if (!token) return reply(401, { error: "Sesi CEO diperlukan." });
+    const userClient = createClient(url, anonKey, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
+    const { data: authData, error: authError } = await userClient.auth.getUser(token);
+    if (authError || !authData.user || authData.user.email?.toLowerCase() !== "alpintandjung@gmail.com") return reply(403, { error: "Akses hanya untuk CEO ALSTORE." });
+    const { data: profile, error: profileError } = await admin.from("profiles").select("role").eq("id", authData.user.id).maybeSingle();
+    if (profileError || profile?.role !== "admin") return reply(403, { error: "Role CEO tidak terverifikasi." });
+  }
+  const apiKey = Deno.env.get("BANGUNWEB_API_KEY");
+  if (!apiKey) return reply(503, { error: "Runtime AI terpasang, tetapi secret BANGUNWEB_API_KEY belum disetel di Supabase Edge Function Secrets." });
   if (payload.action !== "chat" && payload.action !== "run_task") return reply(400, { error: "Action tidak dikenal." });
   if (payload.action === "chat" && (typeof payload.message !== "string" || !payload.message.trim() || payload.message.length > 4000)) return reply(400, { error: "Permintaan chat tidak valid." });
   if (payload.action === "run_task" && !payload.taskId) return reply(400, { error: "Task ID wajib diisi." });
@@ -166,7 +174,7 @@ Deno.serve(async (req: Request) => {
         }
         const githubResponse = await fetch(`${url}/functions/v1/office-github-agent`, {
           method: "POST",
-          headers: { "Authorization": `Bearer ${token}`, "apikey": anonKey, "Content-Type": "application/json" },
+          headers: { ...(isInternal ? { "x-office-internal-secret": internalSecret } : { "Authorization": `Bearer ${token}` }), "apikey": anonKey, "Content-Type": "application/json" },
           body: JSON.stringify({ action: "propose_change", taskId: task.id, employeeId: employee.id, ...proposal })
         });
         const githubResult = await githubResponse.json();
