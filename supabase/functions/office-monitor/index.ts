@@ -28,7 +28,7 @@ Deno.serve(async(req:Request)=>{
       await db.from("office_tasks").update({status:"blocked",result:{reason:"No completion heartbeat within 45 minutes; moved to blocked by office monitor."}}).eq("id",task.id);
       if(task.assigned_to)await db.from("office_employees").update({status:"idle"}).eq("id",task.assigned_to);
       await db.from("office_activities").insert({employee_id:task.assigned_to,task_id:task.id,activity_type:"task_stale",summary:`Tugas "${task.title}" dipindahkan ke BLOCKED oleh monitor kantor`,details:{threshold_minutes:45}});
-      await db.from("office_messages").insert({conversation_key:"main",sender_type:"system",body:`⚠️ Tugas "${task.title}" terdeteksi macet lebih dari 45 menit dan dipindahkan ke BLOCKED. Perlu ditinjau CEO.`,message_type:"alert",metadata:{task_id:task.id,alert_type:"stale_task"}});
+      await db.from("office_messages").insert({conversation_key:"main",sender_type:"system",body:`⚠️ Tugas "${task.title}" terdeteksi macet lebih dari 45 menit dan dipindahkan ke BLOCKED. Perlu ditinjau CEO.`,message_type:"system",metadata:{task_id:task.id,alert_type:"stale_task"}});
     }
     const {data:working}=await db.from("office_employees").select("id,display_name,title").eq("status","working");
     for(const emp of working||[]){
@@ -72,7 +72,7 @@ Deno.serve(async(req:Request)=>{
           autoRunCount++;
         }catch(error){
           await db.from("office_tasks").update({status:"blocked",result:{error:String(error).slice(0,250)}}).eq("id",task.id);
-          await db.from("office_messages").insert({conversation_key:"main",sender_type:"system",body:`⚠️ Tugas "${task.title}" gagal diproses dan dipindahkan ke BLOCKED. Perlu ditinjau CEO.`,message_type:"alert",metadata:{task_id:task.id}});
+          await db.from("office_messages").insert({conversation_key:"main",sender_type:"system",body:`⚠️ Tugas "${task.title}" gagal diproses dan dipindahkan ke BLOCKED. Perlu ditinjau CEO.`,message_type:"system",metadata:{task_id:task.id}});
         }finally{await db.from("office_employees").update({status:"idle"}).eq("id",employee.id);}
       }
     }
@@ -97,7 +97,7 @@ Deno.serve(async(req:Request)=>{
       `Karyawan aktif: ${count(employees.data,"is_enabled",true)} · sedang bekerja: ${count(employees.data,"status","working")}`,
       "Catatan: laporan dihitung dari aktivitas yang tercatat; tidak mengarang pekerjaan atau penjualan."
     ].join("\n");
-    const {error}=await db.from("office_messages").insert({conversation_key:"main",sender_type:"system",body:summary,message_type:"daily_report",metadata:{report_date:now.toISOString().slice(0,10)}});
+    const {error}=await db.from("office_messages").insert({conversation_key:"main",sender_type:"system",body:summary,message_type:"system",metadata:{report_date:now.toISOString().slice(0,10)}});
     if(error)return respond(500,{error:"Gagal menyimpan laporan harian."});
     await db.from("office_activities").insert({activity_type:"daily_report",summary:"Laporan harian kantor dibuat otomatis",details:{generated_at:now.toISOString()}});
     return respond(200,{ok:true,report:summary});
