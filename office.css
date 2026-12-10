@@ -13,3 +13,10 @@
 .task-row{align-items:flex-start}.task-actions{display:flex;flex-direction:column;gap:6px;align-items:stretch}.run-task-button{border:1px solid #7955a7;background:#3a2456;color:#e9dcff;border-radius:8px;padding:7px 9px;font-size:9px;font-weight:800;white-space:nowrap}.run-task-button:disabled{opacity:.4}.task-output{max-width:230px;line-height:1.45}.compact-select{max-width:125px}
 
 .telegram-connect{margin:14px 0 0;padding:14px;border:1px solid #3a2b52;border-radius:14px;background:#100c1a;display:flex;align-items:center;justify-content:space-between;gap:12px}.telegram-connect strong{font-size:13px}.telegram-connect p{font-size:11px;color:#b9a9cd;margin:5px 0}.telegram-connect small{font-size:10px;color:#9b83bd}.telegram-connect .office-button{width:auto;white-space:nowrap}@media(max-width:560px){.telegram-connect{align-items:stretch;flex-direction:column}.telegram-connect .office-button{width:100%}}
+
+/* Keep live activity entries in a readable vertical feed on desktop and mobile. */
+.activity-feed{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:8px 18px 2px;min-width:0;width:100%;}
+.office-activity-row{display:flex;flex-direction:column;align-items:flex-start;gap:5px;width:100%;min-width:0;padding:12px 14px;border:1px solid #ffffff10;border-radius:11px;background:#171127;margin:0 0 8px;overflow-wrap:anywhere;}
+.office-activity-row strong{display:block;width:100%;font-size:11px;line-height:1.55;color:#eee6f8;font-weight:650;white-space:normal;overflow-wrap:anywhere;word-break:normal;}
+.office-activity-row small{display:block;max-width:100%;font-size:9px;line-height:1.5;color:#a294b5;white-space:normal;overflow-wrap:anywhere;}
+@media(max-width:560px){.activity-feed{padding:7px 10px 0;}.office-activity-row{padding:11px 12px;margin-bottom:7px;}.office-activity-row strong{font-size:10px;line-height:1.6;}.office-activity-row small{font-size:9px;}}
