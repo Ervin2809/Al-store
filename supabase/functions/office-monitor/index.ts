@@ -14,6 +14,12 @@ async function notifyOfficeTelegram(text:string){
  if(!cfg?.value)return false;
  try{const r=await fetch(url+"/functions/v1/office-telegram/notify",{method:"POST",headers:{"Content-Type":"application/json","apikey":key,"Authorization":"Bearer "+key,"x-office-monitor-secret":cfg.value},body:JSON.stringify({text})});return r.ok;}catch{return false;}
 }
+async function notifyOfficeEmail(text:string){
+ const url=Deno.env.get("SUPABASE_URL")!,key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+ const {data:cfg}=await createClient(url,key,{auth:{persistSession:false}}).from("ai_config").select("value").eq("key","webhook_secret").maybeSingle();
+ if(!cfg?.value)return false;
+ try{const r=await fetch(url+"/functions/v1/office-email",{method:"POST",headers:{"Content-Type":"application/json","apikey":key,"Authorization":"Bearer "+key,"x-office-monitor-secret":cfg.value},body:JSON.stringify({subject:"Laporan harian AL-STORE OFFICIAL",text})});return r.ok;}catch{return false;}
+}
 
 async function sendTelegram(text:string){
  const token=Deno.env.get("OFFICE_TELEGRAM_BOT_TOKEN"),chat=Deno.env.get("OFFICE_TELEGRAM_CHAT_ID");
@@ -120,7 +126,7 @@ Deno.serve(async(req:Request)=>{
     const {error}=await db.from("office_messages").insert({conversation_key:"main",sender_type:"system",body:summary,message_type:"system",metadata:{report_date:now.toISOString().slice(0,10)}});
     if(error)return respond(500,{error:"Gagal menyimpan laporan harian."});
     await db.from("office_activities").insert({activity_type:"daily_report",summary:"Laporan harian kantor dibuat otomatis",details:{generated_at:now.toISOString()}});
-    const telegramDelivery=await notifyOfficeTelegram(summary);
+    const [telegramDelivery,emailDelivery]=await Promise.all([notifyOfficeTelegram(summary),notifyOfficeEmail(summary)]);
     const [telegramDelivery,emailDelivery]=await Promise.all([
       sendTelegram(summary),
       sendOfficeEmail("Laporan harian AL-STORE OFFICIAL",summary)
