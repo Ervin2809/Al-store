@@ -149,7 +149,8 @@ async function call(path,opt={}){
   }
   throw new Error('Operasi preview tidak dikenali: '+path);
 }
-\n ---------- Setup Three.js 3D Indoor World ----------
+
+// ---------- Setup Three.js 3D Indoor World ----------
 const canvas = $('#c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -718,6 +719,7 @@ function chatView(b, key, target, members, options = {}) {
   members.slice(0, 6).forEach(c => info.append(el('span', 'chip', `${c.name} · ${c.role}`)));
   if (members.length > 6) info.append(el('span', 'chip', `+${members.length - 6} anggota lainnya`));
   b.append(info);
+  if (options.isCentral) { const runBtn=el('button','btn alt','⚡ KERJAKAN SEMUA TUGAS'); runBtn.onclick=runAll; b.append(runBtn); }
 
   // Tombol Cepat Rapat / Broadcast
   if (options.isMeeting || options.isCentral) {
@@ -807,7 +809,9 @@ function chatView(b, key, target, members, options = {}) {
   });
 }
 
+
 function openChar(c) {
+  if (!c.id && c.special !== 'ervin') { openModal(c.name, c.role + ' · Belum terhubung', c.name.split(' ').map(w=>w[0]).join('').slice(0,2), b => b.append(el('div','res','Karakter visual. Chat AI aktif setelah ada record karyawan aktif di Supabase.'))); return; }
   const initials = c.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
   openModal(c.name, `${c.role} · ${RM[c.room]?.name || 'Kantor'}`, initials, b => {
     chatView(b, 'emp:' + (c.id || c.name), { type: 'employee', id: c.id }, [c]);
