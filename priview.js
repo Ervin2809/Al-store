@@ -72,7 +72,7 @@ const S = {
   chars: [], tasks: [], issues: [], log: [], hist: {}, health: {},
   mode: 'normal', demo: false, conn: false, openKey: null, claimed: new Set(),
   player: null, nearestChar: null, meetingActive: false,
-  camYaw: 0, camPitch: 0.55, camDist: 9.5,
+  camYaw: 0, camPitch: 0.9, camDist: 34,
   joy: { x: 0, y: 0, active: false }, keys: {}
 };
 const lg = t => { S.log.unshift({ ts: Date.now(), t: new Date().toLocaleTimeString('id-ID'), text: t }); S.log.length = Math.min(S.log.length, 50); };
@@ -170,7 +170,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0f172a);
 scene.fog = new THREE.FogExp2(0x0f172a, 0.012);
 
-const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 150);
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 180);
 
 // Pencahayaan Indoor Modern
 const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
@@ -692,7 +692,7 @@ function updateSimulation(dt) {
   const camY = pPos.y + Math.sin(S.camPitch) * S.camDist + 1.5;
   const camZ = pPos.z + Math.cos(S.camYaw) * Math.cos(S.camPitch) * S.camDist;
   camera.position.lerp(new THREE.Vector3(camX, camY, camZ), 0.15);
-  camera.lookAt(pPos.x, pPos.y + 1.4, pPos.z);
+  // Keep the player visible while framing more of the full office instead of a tight close-up.\n  camera.lookAt(pPos.x * 0.55, pPos.y + 1.0, pPos.z * 0.55);
 }
 
 // ---------- Sistem Chat UI Modern (Individual, Rapat, & Broadcast) ----------
