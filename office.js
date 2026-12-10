@@ -33,7 +33,7 @@ const statusLabels={offline:"Offline",idle:"Siap",working:"Sedang bekerja",meeti
 async function loadOfficeData(sb){
  const [staffRes,tasksRes,activityRes]=await Promise.all([
   sb.from("office_employees").select("id,role_key,title,department,display_name,status,is_enabled").order("created_at"),
-  sb.from("office_tasks").select("id,status,assigned_to,created_at"),
+  sb.from("office_tasks").select("id,title,description,status,priority,assigned_to,created_at"),
   sb.from("office_activities").select("id,employee_id,summary,activity_type,occurred_at").order("occurred_at",{ascending:false}).limit(8)
  ]);
  if(staffRes.error) throw staffRes.error;
@@ -108,9 +108,9 @@ function startScene(){
  label("CEO COMMAND CENTER",-7,-5,"#c7a4ff");label("OPERATIONS & CUSTOMER CARE",0,-5);label("PRODUCT · MARKETING · TECH",7,-5);label("MEETING ROOM",-7,3,"#8de1c1");label("ANALYTICS & QUALITY",3,3);
  function box(w,h,d,color,x,y,z,material=null){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material||mat(color));o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o;}
  function desk(x,z,color=0x5b426f){box(2,.16,1.1,color,x,1,z);for(const dx of [-.82,.82])for(const dz of [-.38,.38])box(.09,1,.09,0x372943,x+dx,.48,z+dz);box(.82,.06,.48,0x191624,x,1.12,z-.06);box(.18,.1,.12,0x8c69bf,x,1.2,z-.06);}
- function avatar(x,z,color,id){const group=new THREE.Group();group.position.set(x,0,z);const skin=mat(0xe4b995),shirt=mat(color),dark=mat(0x211a2b);const body=new THREE.Mesh(new THREE.CylinderGeometry(.28,.34,.72,12),shirt);body.position.y=1.05;body.castShadow=true;group.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.24,16,12),skin);head.position.y=1.62;head.castShadow=true;group.add(head);const hair=new THREE.Mesh(new THREE.SphereGeometry(.245,16,8,0,Math.PI*2,0,Math.PI*.48),dark);hair.position.y=1.7;group.add(hair);const legs=new THREE.Mesh(new THREE.BoxGeometry(.38,.48,.25),dark);legs.position.y=.45;group.add(legs);group.userData.staffId=id;scene.add(group);return group;}
+ function avatar(x,z,color,id,status="offline"){const group=new THREE.Group();group.position.set(x,0,z);const skin=mat(0xe4b995),shirt=mat(color),dark=mat(0x211a2b);const body=new THREE.Mesh(new THREE.CylinderGeometry(.28,.34,.72,12),shirt);body.position.y=1.05;body.castShadow=true;group.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.24,16,12),skin);head.position.y=1.62;head.castShadow=true;group.add(head);const hair=new THREE.Mesh(new THREE.SphereGeometry(.245,16,8,0,Math.PI*2,0,Math.PI*.48),dark);hair.position.y=1.7;group.add(hair);const legs=new THREE.Mesh(new THREE.BoxGeometry(.38,.48,.25),dark);legs.position.y=.45;group.add(legs);const statusColor=status==="working"?0x54d99b:status==="meeting"?0x69aaff:status==="error"?0xff6d76:status==="idle"?0xc4a0ff:0x777080;const halo=new THREE.Mesh(new THREE.TorusGeometry(.34,.035,8,24),new THREE.MeshBasicMaterial({color:statusColor}));halo.rotation.x=Math.PI/2;halo.position.y=.12;group.add(halo);group.userData.staffId=id;group.userData.status=status;scene.add(group);return group;}
  const positions=[[-7,-5],[-4,-5],[-1,-5],[2,-5],[5,-5],[8,-5],[-4,4],[3,4]];
- roles.forEach((r,i)=>{const [x,z]=positions[i];desk(x,z,r.color);avatar(x,z+1.1,r.color,r.id);});
+ roles.forEach((r,i)=>{const [x,z]=positions[i];desk(x,z,r.color);avatar(x,z+1.1,r.color,r.id,r.status);});
  // CEO desk and meeting table.
  desk(-8,-2,0x70518e);box(2.4,.18,1.2,0x3b6a5d,-7,1,3);for(let i=0;i<4;i++){const a=i*Math.PI/2;const chair=box(.45,.65,.45,0x477f70,-7+Math.cos(a)*1.8,.45,3+Math.sin(a)*1.2);chair.rotation.y=-a;}
  // Plants and ambient markers.
@@ -120,7 +120,7 @@ function startScene(){
  const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
  renderer.domElement.addEventListener("pointerup",e=>{const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(pickables,true);if(hits.length){let o=hits[0].object;while(o&&!o.userData.staffId)o=o.parent;if(o?.userData.staffId)openStaff(o.userData.staffId);}});
  const resize=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);};new ResizeObserver(resize).observe(host);
- function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}animate();
+ function animate(){requestAnimationFrame(animate);const t=performance.now()*.001;scene.traverse(o=>{if(o.userData.staffId&&o.userData.status==="working"){o.position.y=.04+Math.sin(t*2.4)*.025;} });controls.update();renderer.render(scene,camera);}animate();
  document.getElementById("sceneLoading").remove();
 }
 async function loadChat(sb,employeeId){
