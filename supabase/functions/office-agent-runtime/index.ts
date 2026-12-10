@@ -13,7 +13,7 @@ function reply(status: number, body: Record<string, unknown>) {
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply(405, { error: "Method not allowed" });
-  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "");
+  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!token) return reply(401, { error: "Sesi CEO diperlukan." });
   const url = Deno.env.get("SUPABASE_URL")!;
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -40,7 +40,7 @@ Deno.serve(async (req: Request) => {
     "Gunakan Bahasa Indonesia natural dan jujur. Jangan mengaku sudah melakukan tindakan eksternal kecuali benar-benar berhasil.",
     "Jangan mengubah saldo, pembayaran, pesanan, autentikasi, atau keamanan. Minta persetujuan CEO untuk tindakan sensitif.",
     "Jangan mengarang data perusahaan; sebutkan bila data belum tersedia."
-  ].join("\\n");
+  ].join("\n");
   const messages = [
     { role: "system", content: systemPrompt },
     ...(history || []).reverse().map((m: {sender_type:string;body:string}) => ({ role: m.sender_type === "ceo" ? "user" : "assistant", content: m.body })),
