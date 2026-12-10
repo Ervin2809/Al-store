@@ -3,7 +3,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 const SUPABASE_URL = "https://oktbpyuyveqegukfeydy.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9rdGJweXV5dmVxZWd1a2ZleWR5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NzcwMDIsImV4cCI6MjExMTM1MzAwMn0.Z4OxloR_WEwTWBUSd9J4nyHMRCVjvql028xGHlWWaU4";
-const CEO_EMAIL = "alpintandjung@gmail.com";
+const CEO_EMAIL = "alpintandjung@gmail.com";\nconst OFFICE_RUNTIME_URL = SUPABASE_URL + "/functions/v1/office-agent-runtime";
 const roles = [
  {id:"coo",name:"Chief Operating Officer",short:"COO",initials:"CO",room:"Operations Hub",color:0x9a6bff,desc:"Mengatur operasional harian dan koordinasi seluruh karyawan AI."},
  {id:"crm",name:"Customer Relations Manager",short:"CRM",initials:"CR",room:"Customer Care",color:0x54a8ff,desc:"Menangani percakapan pelanggan, keluhan, dan kepuasan pelanggan."},
@@ -40,13 +40,13 @@ async function loadOfficeData(sb){
  if(tasksRes.error) throw tasksRes.error;
  if(activityRes.error) throw activityRes.error;
  const staff=staffRes.data||[],tasks=tasksRes.data||[],activities=activityRes.data||[];
- const byRole=new Map(staff.map(x=>[x.role_key,x]));
+ const [meetingRes,memoryRes]=await Promise.all([sb.from("office_meetings").select("id,title,meeting_type,status,started_at,created_at").order("created_at",{ascending:false}).limit(12),sb.from("office_memory").select("id,category,content,importance,created_at").eq("memory_scope","shared").order("importance",{ascending:false}).limit(8)]);\n const byRole=new Map(staff.map(x=>[x.role_key,x]));
  roles.forEach(r=>{const row=byRole.get(roleKeyById[r.id]);if(row){r.dbId=row.id;r.displayName=row.display_name||row.title;r.status=row.status;r.enabled=row.is_enabled;}});
  addStaffList();
  const active=staff.filter(x=>x.status==="working"||x.status==="meeting").length;
  const waiting=tasks.filter(x=>x.status==="backlog"||x.status==="queued").length;
  document.getElementById("workingCount").textContent=String(active);
- document.getElementById("waitingCount").textContent=String(waiting);
+ document.getElementById("waitingCount").textContent=String(waiting);\n populateEmployeeSelects(staff);\n renderTasks(tasks,staff);\n renderMeetings(meetingRes.data||[],staff);\n renderMemory(memoryRes.data||[]);
  const activityBox=document.querySelector(".activity-empty");
  if(activities.length){
   const staffNames=new Map(staff.map(x=>[x.id,x.display_name||x.title]));
@@ -58,7 +58,25 @@ async function loadOfficeData(sb){
 function addStaffList(){
  const list=document.getElementById("staffList");
  list.innerHTML=roles.map(r=>{const color=r.color.toString(16).padStart(6,"0");const label=statusLabels[r.status]||"Belum aktif";return `<button class="staff-item" type="button" data-staff="${r.id}"><span class="staff-avatar" style="background:#${color}22;color:#${color}">${r.initials}</span><span class="staff-copy"><strong>${escapeHtml(r.displayName||r.name)}</strong><small>${escapeHtml(r.room)} · ${escapeHtml(label)}</small></span><i class="staff-status"></i></button>`;}).join("");
- list.addEventListener("click",e=>{const b=e.target.closest("[data-staff]");if(b)openStaff(b.dataset.staff);});
+ if(!list.dataset.bound){list.addEventListener("click",e=>{const b=e.target.closest("[data-staff]");if(b)openStaff(b.dataset.staff);});list.dataset.bound="1";}
+}
+function populateEmployeeSelects(staff){
+ ["taskAssignee","chatEmployee","meetingAttendee"].forEach(id=>{
+  const el=document.getElementById(id),old=el.value;
+  el.innerHTML=(id==="meetingAttendee"?'<option value="">Semua divisi</option>':'<option value="">Pilih karyawan</option>')+
+   staff.map(s=>`<option value="${s.id}">${escapeHtml(s.display_name||s.title)} · ${escapeHtml(statusLabels[s.status]||"offline")}</option>`).join("");
+  if(old)el.value=old;
+ });
+}
+function renderTasks(tasks,staff){
+ const names=new Map(staff.map(s=>[s.id,s.display_name||s.title]));
+ document.getElementById("taskList").innerHTML=tasks.length?tasks.map(t=>`<div class="data-row"><div><strong>${escapeHtml(t.title)}</strong><small>${escapeHtml(names.get(t.assigned_to)||"Belum ditugaskan")} · ${escapeHtml(t.priority)} · ${escapeHtml(t.status)}</small></div><span class="status-tag">${escapeHtml(t.status)}</span></div>`).join(""):'<p class="empty-note">Belum ada tugas. Buat tugas pertama untuk tim.</p>';
+}
+function renderMeetings(items,staff){
+ document.getElementById("meetingList").innerHTML=items.length?items.map(m=>`<div class="data-row"><div><strong>${escapeHtml(m.title)}</strong><small>${escapeHtml(m.meeting_type)} · ${escapeHtml(m.status)}</small></div><span class="status-tag">${escapeHtml(m.status)}</span></div>`).join(""):'<p class="empty-note">Belum ada rapat terjadwal.</p>';
+}
+function renderMemory(items){
+ document.getElementById("memoryList").innerHTML=items.length?items.map(m=>`<div class="data-row memory-row"><div><strong>${escapeHtml(m.category)}</strong><small>${escapeHtml(m.content)}</small></div><span class="status-tag">P${m.importance}</span></div>`).join(""):'<p class="empty-note">Memori bersama belum memiliki catatan.</p>';
 }
 function openStaff(id){
  const r=roles.find(x=>x.id===id);if(!r)return;
@@ -105,10 +123,56 @@ function startScene(){
  function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}animate();
  document.getElementById("sceneLoading").remove();
 }
+async function loadChat(sb,employeeId){
+ const box=document.getElementById("chatMessages");
+ if(!employeeId){box.innerHTML='<p class="empty-note">Pilih karyawan untuk melihat percakapan.</p>';return;}
+ const key="employee:"+employeeId;
+ const {data,error}=await sb.from("office_messages").select("id,sender_type,body,created_at").eq("conversation_key",key).order("created_at",{ascending:true}).limit(50);
+ if(error){box.innerHTML='<p class="empty-note">Riwayat chat tidak dapat dimuat.</p>';return;}
+ box.innerHTML=(data||[]).map(m=>`<div class="chat-bubble ${m.sender_type==="ceo"?"from-ceo":"from-agent"}"><small>${m.sender_type==="ceo"?"CEO":m.sender_type==="employee"?"Karyawan":"Sistem"}</small><p>${escapeHtml(m.body)}</p></div>`).join("")||'<p class="empty-note">Belum ada percakapan dengan karyawan ini.</p>';
+ box.scrollTop=box.scrollHeight;
+}
+function bindOfficeControls(sb){
+ document.getElementById("taskForm").addEventListener("submit",async e=>{
+  e.preventDefault();const title=document.getElementById("taskTitle").value.trim(),assigned=document.getElementById("taskAssignee").value;
+  if(!title||!assigned)return;
+  const {error}=await sb.from("office_tasks").insert({title,description:document.getElementById("taskDescription").value.trim(),assigned_to:assigned,priority:document.getElementById("taskPriority").value,created_by:"ceo"});
+  if(error){alert("Tugas gagal disimpan: "+error.message);return;}e.target.reset();await loadOfficeData(sb);
+ });
+ document.getElementById("chatEmployee").addEventListener("change",e=>loadChat(sb,e.target.value));
+ document.getElementById("chatForm").addEventListener("submit",async e=>{
+  e.preventDefault();const employeeId=document.getElementById("chatEmployee").value, message=document.getElementById("chatInput").value.trim();
+  if(!employeeId||!message)return;
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session?.access_token){alert("Sesi login habis. Login ulang ke ALSTORE.");return;}
+  const send=document.querySelector("#chatForm button");send.disabled=true;send.textContent="Mengirim…";
+  try{
+   const res=await fetch(OFFICE_RUNTIME_URL,{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({action:"chat",employeeId,message,conversationKey:"employee:"+employeeId})});
+   const data=await res.json();if(!res.ok)throw new Error(data.error||"Runtime gagal");
+   document.getElementById("chatInput").value="";document.getElementById("chatState").textContent="Pesan terkirim";await loadChat(sb,employeeId);await loadOfficeData(sb);
+  }catch(err){document.getElementById("chatState").textContent="Runtime belum siap";alert(err.message);}
+  finally{send.disabled=false;send.textContent="Kirim";}
+ });
+ document.getElementById("meetingForm").addEventListener("submit",async e=>{
+  e.preventDefault();const attendee=document.getElementById("meetingAttendee").value;
+  const {error}=await sb.from("office_meetings").insert({title:document.getElementById("meetingTitle").value.trim(),meeting_type:document.getElementById("meetingType").value,attendee_ids:attendee?[attendee]:[]});
+  if(error){alert("Rapat gagal dijadwalkan: "+error.message);return;}e.target.reset();await loadOfficeData(sb);
+ });
+}
 (async()=>{
  const sb=await authorize();
  if(!sb){showAccess();return;}
  startClock();
- try{await loadOfficeData(sb);sb.channel("alstore-office-live").on("postgres_changes",{event:"*",schema:"public",table:"office_employees"},()=>loadOfficeData(sb)).on("postgres_changes",{event:"*",schema:"public",table:"office_tasks"},()=>loadOfficeData(sb)).on("postgres_changes",{event:"*",schema:"public",table:"office_activities"},()=>loadOfficeData(sb)).subscribe();}catch(e){console.error("Office data:",e);addStaffList();}
+ bindOfficeControls(sb);
+ try{
+  await loadOfficeData(sb);
+  sb.channel("alstore-office-live")
+   .on("postgres_changes",{event:"*",schema:"public",table:"office_employees"},()=>loadOfficeData(sb))
+   .on("postgres_changes",{event:"*",schema:"public",table:"office_tasks"},()=>loadOfficeData(sb))
+   .on("postgres_changes",{event:"*",schema:"public",table:"office_activities"},()=>loadOfficeData(sb))
+   .on("postgres_changes",{event:"*",schema:"public",table:"office_messages"},()=>loadChat(sb,document.getElementById("chatEmployee").value))
+   .on("postgres_changes",{event:"*",schema:"public",table:"office_meetings"},()=>loadOfficeData(sb))
+   .subscribe();
+ }catch(e){console.error("Office data:",e);addStaffList();}
  try{startScene();}catch(e){console.error("3D office:",e);document.getElementById("sceneLoading").textContent="Kantor 3D tidak dapat dimuat di perangkat ini.";}
 })();
