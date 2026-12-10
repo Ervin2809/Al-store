@@ -161,7 +161,6 @@ async function call(path,opt={}){
 // ---------- Setup Three.js 3D Indoor World ----------
 const canvas = $('#c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setSize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -171,6 +170,17 @@ scene.background = new THREE.Color(0x0f172a);
 scene.fog = new THREE.FogExp2(0x0f172a, 0.012);
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 180);
+
+function fitCanvas() {
+  const box = canvas.parentElement;
+  const w = box.clientWidth, h = box.clientHeight;
+  if (!w || !h) return; // masih tersembunyi (mode portrait)
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(fitCanvas).observe(canvas.parentElement);
+fitCanvas();
 
 // Pencahayaan Indoor Modern
 const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
@@ -952,12 +962,7 @@ window.addEventListener('orientationchange', () => setTimeout(() => window.dispa
 $('#mClose').onclick = closeModal;
 $('#modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal') closeModal(); });
 
-window.addEventListener('resize', () => {
-  const rect = canvas.getBoundingClientRect();
-  camera.aspect = rect.width / rect.height;
-  camera.updateProjectionMatrix();
-  renderer.setSize(rect.width, rect.height);
-});
+window.addEventListener('resize', fitCanvas);
 
 // Main Render Loop
 let lastTime = performance.now();
