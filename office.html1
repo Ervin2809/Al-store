@@ -2,28 +2,90 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AL-STORE AI Office</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>AL-STORE AI Office 3D</title>
 <link rel="stylesheet" href="office.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
 </head>
 <body>
-<div id="wrap">
-  <div id="stage">
-    <canvas id="c" width="960" height="540">Browser tidak mendukung Canvas.</canvas>
-    <div id="hud"><button id="btnInfo" aria-label="Info">📊</button><span id="pills"></span></div>
-    <div id="demoTag" hidden>DEMO · data simulasi, bukan sistem asli</div>
+<div id="game-container">
+  <canvas id="c"></canvas>
+
+  <!-- HUD Atas -->
+  <div id="hud-top">
+    <div class="hud-left">
+      <button id="btnInfo" class="hud-btn" title="Info Kantor">📊</button>
+      <div id="pills"></div>
+    </div>
+    <div class="hud-right">
+      <button id="btnMeeting" class="hud-btn-pill">📢 Panggil Rapat</button>
+      <button id="btnChatAll" class="hud-btn-pill primary">💬 Chat Kantor</button>
+    </div>
   </div>
-  <button id="btnChat">💬 CHAT KANTOR</button>
+
+  <!-- Banner Notifikasi Rapat / Broadcast -->
+  <div id="broadcast-banner" hidden>
+    <span class="pulse-dot"></span>
+    <span id="broadcast-text">Notifikasi...</span>
+  </div>
+
+  <!-- Tag Demo -->
+  <div id="demoTag" hidden>MODE DEMO · Simulasi</div>
+
+  <!-- Virtual Analog (Kiri Bawah) -->
+  <div id="joystick-zone">
+    <div id="joystick-base">
+      <div id="joystick-stick"></div>
+    </div>
+  </div>
+  <div id="controls-hint">Analog / WASD untuk jalan · Geser layar untuk putar kamera</div>
+
+  <!-- Tombol Interaksi Kontekstual (Muncul saat dekat karakter / ruangan) -->
+  <div id="interact-prompt" hidden>
+    <button id="btnInteract">
+      <span class="ic">💬</span>
+      <span id="interact-label">Chat dengan Alya</span>
+    </button>
+  </div>
 </div>
+
+<!-- Panel Chat & Info Modern (Glassmorphism) -->
 <div id="modal" hidden>
-  <div class="sheet">
-    <header><div><b id="mTitle"></b><small id="mSub"></small></div><button id="mClose" aria-label="Tutup">✕</button></header>
+  <div class="chat-drawer">
+    <header>
+      <div class="header-info">
+        <div id="mAvatar" class="avatar-badge">ET</div>
+        <div>
+          <b id="mTitle">Nama</b>
+          <small id="mSub">Jabatan · Ruangan</small>
+        </div>
+      </div>
+      <button id="mClose" aria-label="Tutup">✕</button>
+    </header>
     <div id="mBody"></div>
   </div>
 </div>
+
 <script>
-/* Isi sesuai backend lama (endpoint, auth). Contoh:
-window.OFFICE_CONFIG={base:'',statusPath:'/api/...',getToken:()=>localStorage.getItem('token')} */
+window.OFFICE_CONFIG = Object.assign({
+  base: '',
+  statusPath: '/api/office/status',
+  employeesPath: '/api/office/employees',
+  tasksPath: '/api/office/tasks',
+  chatPath: '/api/office/chat',
+  runPath: '/api/office/run',
+  auditPath: '/api/office/audit',
+  getToken: () => localStorage.getItem('token'),
+  pollMs: 15000,
+  idleAwayMs: 600000,
+  isOwner: () => true
+}, window.OFFICE_CONFIG || {});
 </script>
 <script type="module" src="office.js"></script>
 </body>
