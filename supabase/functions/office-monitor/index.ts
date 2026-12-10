@@ -34,6 +34,54 @@ Deno.serve(async(req:Request)=>{
   let action="sweep";try{const body=await req.json();if(typeof body.action==="string")action=body.action;}catch{}
   const now=new Date();
   if(action==="sweep"){
+    const healthTargets=[
+      {component:"website_home",url:"https://al-store.biz.id/"},
+      {component:"virtual_office",url:"https://al-store.biz.id/office.html"},
+      {component:"supabase_auth",url:"https://oktbpyuyveqegukfeydy.supabase.co/auth/v1/health"}
+    ];
+    const healthResults=[];
+    for(const target of healthTargets){
+      let status=0,ok=false,errorText="";
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),8000);
+      try{
+        const response=await fetch(target.url,{method:"GET",redirect:"follow",signal:controller.signal,headers:{"User-Agent":"ALSTORE-Office-Health-Monitor/1.0",...(target.component==="supabase_auth"&&Deno.env.get("SUPABASE_ANON_KEY")?{"apikey":Deno.env.get("SUPABASE_ANON_KEY")}:{})}});
+        status=response.status;ok=response.ok;
+        if(!ok)errorText="HTTP "+status;
+      }catch(error){errorText=String(error).slice(0,180);}
+      finally{clearTimeout(timeout);}
+      healthResults.push({component:target.component,url:target.url,ok,status,error:errorText});
+      const {data:openIncident}=await db.from("office_tasks").select("id")
+        .eq("title","AUTOMATIC HEALTH INCIDENT: "+target.component)
+        .in("status",["queued","backlog","in_progress","blocked","review"]).limit(1).maybeSingle();
+      if(!ok&&!openIncident){
+        const {data:owner}=await db.from("office_employees").select("id,display_name,title").eq("role_key","cto").eq("is_enabled",true).maybeSingle();
+        const assignee=owner?.id||null;
+        const {data:incident,error:incidentError}=await db.from("office_tasks").insert({
+          title:"AUTOMATIC HEALTH INCIDENT: "+target.component,
+          description:"Monitor 24/7 mendeteksi endpoint tidak sehat. URL: "+target.url+". Hasil: "+errorText+". HTTP: "+status+". Diagnosis penyebab, cek dependensi dan log yang tersedia, siapkan perbaikan aman dan langkah verifikasi. Jangan mengubah pembayaran, saldo, pesanan, autentikasi, keamanan, atau data pelanggan. Perubahan kode/deploy produksi wajib melalui persetujuan CEO.",
+          status:"queued",priority:"urgent",assigned_to:assignee,created_by:"system",requires_ceo_approval:false
+        }).select("id").single();
+        if(!incidentError&&incident){
+          await db.from("office_activities").insert({employee_id:assignee,task_id:incident.id,activity_type:"health_incident",summary:"Gangguan otomatis terdeteksi pada "+target.component,details:{component:target.component,url:target.url,http_status:status,error:errorText}});
+          await db.from("office_messages").insert({conversation_key:"main",sender_type:"system",body:"🚨 ALSTORE 24/7 MONITOR: "+target.component+" tidak sehat. Tugas diagnosis otomatis dibuat untuk CTO. Detail: "+errorText, message_type:"system",metadata:{task_id:incident.id,component:target.component}});
+          await notifyOfficeTelegram("🚨 ALSTORE 24/7 MONITOR\n"+target.component+" tidak sehat ("+errorText+"). Tugas diagnosis otomatis dibuat.");
+        }
+      }
+      if(ok){
+        const {data:lastIncident}=await db.from("office_activities").select("occurred_at")
+          .eq("activity_type","health_incident").contains("details",{component:target.component})
+          .order("occurred_at",{ascending:false}).limit(1).maybeSingle();
+        const {data:lastRecovery}=await db.from("office_activities").select("occurred_at")
+          .eq("activity_type","health_recovered").contains("details",{component:target.component})
+          .order("occurred_at",{ascending:false}).limit(1).maybeSingle();
+        if(lastIncident&&(!lastRecovery||lastIncident.occurred_at>lastRecovery.occurred_at)){
+          await db.from("office_activities").insert({activity_type:"health_recovered",summary:"Endpoint pulih: "+target.component,details:{component:target.component,url:target.url,http_status:status}});
+          await db.from("office_messages").insert({conversation_key:"main",sender_type:"system",body:"✅ ALSTORE monitor: "+target.component+" kembali merespons normal (HTTP "+status+").",message_type:"system",metadata:{component:target.component}});
+          await notifyOfficeTelegram("✅ ALSTORE monitor\n"+target.component+" kembali normal (HTTP "+status+").");
+        }
+      }
+    }
     const staleBefore=new Date(now.getTime()-45*60*1000).toISOString();
     const {data:stale,error:staleError}=await db.from("office_tasks").select("id,title,assigned_to").eq("status","in_progress").lt("started_at",staleBefore).limit(50);
     if(staleError)return respond(500,{error:"Gagal memeriksa tugas yang macet."});
@@ -84,6 +132,15 @@ Deno.serve(async(req:Request)=>{
           await db.from("office_tasks").update({status:"review",result:{output:output.trim(),model:result.model||model}}).eq("id",task.id);
           await db.from("office_messages").insert({conversation_key:"main",sender_type:"employee",sender_employee_id:employee.id,body:`Laporan tugas: ${task.title}\\n\\n${output.trim()}`,message_type:"handoff",metadata:{task_id:task.id,model:result.model||model}});
           await db.from("office_activities").insert({employee_id:employee.id,task_id:task.id,activity_type:"task_report",summary:`${employee.display_name||employee.title} menyelesaikan tugas otomatis dan mengirim hasil untuk review CEO`,details:{model:result.model||model}});
+          if(employee.role_key==="cto"&&task.title.startsWith("AUTOMATIC HEALTH INCIDENT:")){
+            const {data:qa}=await db.from("office_employees").select("id").eq("role_key","qa_risk").eq("is_enabled",true).maybeSingle();
+            const qaTitle="QA VALIDATION: "+task.title;
+            const {data:existingQA}=await db.from("office_tasks").select("id").eq("title",qaTitle).in("status",["queued","backlog","in_progress","blocked","review"]).limit(1).maybeSingle();
+            if(qa?.id&&!existingQA){
+              await db.from("office_tasks").insert({title:qaTitle,description:"Lakukan pemeriksaan independen atas diagnosis CTO berikut. Temuan CTO: "+output.trim()+". Verifikasi apakah kesimpulan didukung data yang tersedia, tulis risiko, test plan dan kriteria pemulihan. Jangan mengubah produksi atau data sensitif.",status:"queued",priority:"high",assigned_to:qa.id,created_by:"system",requires_ceo_approval:false});
+              await db.from("office_messages").insert({conversation_key:"main",sender_type:"employee",sender_employee_id:employee.id,body:"Saya meneruskan diagnosis gangguan ke QA & Risk untuk validasi independen sebelum CEO mengambil keputusan.",message_type:"handoff",metadata:{task_id:task.id,recipient_role:"qa_risk"}});
+            }
+          }
           autoRunCount++;
         }catch(error){
           await db.from("office_tasks").update({status:"blocked",result:{error:String(error).slice(0,250)}}).eq("id",task.id);
@@ -115,11 +172,8 @@ Deno.serve(async(req:Request)=>{
     const {error}=await db.from("office_messages").insert({conversation_key:"main",sender_type:"system",body:summary,message_type:"system",metadata:{report_date:now.toISOString().slice(0,10)}});
     if(error)return respond(500,{error:"Gagal menyimpan laporan harian."});
     await db.from("office_activities").insert({activity_type:"daily_report",summary:"Laporan harian kantor dibuat otomatis",details:{generated_at:now.toISOString()}});
-    const [telegramDelivery,emailDelivery]=await Promise.all([
-      notifyOfficeTelegram(summary),
-      notifyOfficeEmail(summary)
-    ]);
-    return respond(200,{ok:true,report:summary,telegram_delivery:telegramDelivery,email_delivery:emailDelivery});
+    const telegramDelivery=await notifyOfficeTelegram(summary);
+    return respond(200,{ok:true,report:summary,telegram_delivery:telegramDelivery,email_delivery:"deferred_by_ceo"});
   }
   return respond(400,{error:"Unknown action"});
 });
