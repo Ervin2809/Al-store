@@ -17,7 +17,10 @@ Deno.serve(async(req:Request)=>{
   if(!cfg?.value||internal!==cfg.value)return json(401,{error:"Unauthorized"});
   let payload:any;try{payload=await req.json()}catch{return json(400,{error:"Invalid JSON"})}
   const message=String(payload?.text||"").slice(0,3900);if(!message)return json(400,{error:"Message required"});
-  const sent=await api(token,"sendMessage",{chat_id:chatId,text:message,disable_web_page_preview:true});
+  const {data:ownerChat}=await db.from("ai_config").select("value").eq("key","office_telegram_chat_id").maybeSingle();
+  const target=Deno.env.get("OFFICE_TELEGRAM_CHAT_ID")||ownerChat?.value;
+  if(!target)return json(409,{error:"CEO Telegram chat belum diaktifkan"});
+  const sent=await api(token,"sendMessage",{chat_id:target,text:message,disable_web_page_preview:true});
   return json(sent.ok?200:502,{ok:sent.ok});
  }
  if(path.endsWith("/setup")){
