@@ -172,14 +172,27 @@ Deno.serve(async (req: Request) => {
           try { proposal = parseProposal(retryOutput); }
           catch { throw new Error("CTO tetap tidak mengembalikan JSON proposal yang valid setelah satu kali perbaikan format."); }
         }
+        // Normalize common provider key variants before calling the GitHub agent.
+        // The GitHub endpoint requires exact camelCase fields.
+        const normalizedProposal = {
+          filePath: proposal?.filePath ?? proposal?.file_path ?? proposal?.path ?? proposal?.filename ?? "",
+          title: proposal?.title ?? proposal?.commitTitle ?? proposal?.commit_title ?? task.title,
+          description: proposal?.description ?? proposal?.summary ?? task.description ?? "",
+          content: proposal?.content ?? proposal?.fileContent ?? proposal?.file_content ?? proposal?.newContent ?? proposal?.new_content ?? proposal?.code ?? proposal?.contents ?? ""
+        };
+        if (typeof normalizedProposal.filePath !== "string" || !normalizedProposal.filePath.trim() ||
+            typeof normalizedProposal.content !== "string" || !normalizedProposal.content.trim()) {
+          throw new Error(`Proposal CTO tidak lengkap. Kunci diterima: ${Object.keys(proposal || {}).join(", ") || "tidak ada"}; wajib ada filePath dan content (atau padanan snake_case).`);
+        }
         const githubResponse = await fetch(`${url}/functions/v1/office-github-agent`, {
           method: "POST",
           headers: { ...(isInternal ? { "x-office-internal-secret": internalSecret } : { "Authorization": `Bearer ${token}` }), "apikey": anonKey, "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "propose_change", taskId: task.id, employeeId: employee.id, ...proposal })
+          body: JSON.stringify({ action: "propose_change", taskId: task.id, employeeId: employee.id, ...normalizedProposal })
         });
         const githubResult = await githubResponse.json();
         if (!githubResponse.ok || !githubResult?.ok) throw new Error(githubResult?.error || "Pengajuan perubahan GitHub gagal.");
-        output = `Draft Pull Request berhasil dibuat: ${githubResult.pullRequest?.url || "URL belum tersedia"}\\nBranch: ${githubResult.branch || "branch terpisah"}\\nStatus: menunggu CI, QA, dan review CEO. Tidak ada perubahan yang digabung ke main.`;
+        const pullRequestUrl = typeof githubResult.pullRequest === "string" ? githubResult.pullRequest : (githubResult.pullRequest?.url || githubResult.pull_request?.html_url || "URL belum tersedia");
+        output = `Draft Pull Request berhasil dibuat: ${pullRequestUrl}\\nBranch: ${githubResult.branch || "branch terpisah"}\\nStatus: menunggu CI, QA, dan review CEO. Tidak ada perubahan yang digabung ke main.`;
       }
       const conversationKey = `employee:${employee.id}`;
       const taskStatus = wantsRepoChange ? "review" : "done";
