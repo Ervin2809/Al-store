@@ -218,19 +218,31 @@ function bindOfficeControls(sb){
   const {data:createdTask,error}=await sb.from("office_tasks").insert({title,description:document.getElementById("taskDescription").value.trim(),assigned_to:assigned,priority:document.getElementById("taskPriority").value,created_by:"ceo"}).select("id").single();
   if(error){alert("Tugas gagal disimpan: "+error.message);return;}await sb.from("office_audit_log").insert({actor_type:"ceo",action:"task_created",target_type:"office_task",target_id:createdTask.id,summary:"CEO membuat tugas baru",metadata:{priority:document.getElementById("taskPriority").value,assigned_to:assigned}});e.target.reset();await loadOfficeData(sb);
  });
- document.getElementById("chatEmployee").addEventListener("change",e=>loadChat(sb,e.target.value));
- document.getElementById("chatForm").addEventListener("submit",async e=>{
-  e.preventDefault();const employeeId=document.getElementById("chatEmployee").value, message=document.getElementById("chatInput").value.trim();
-  if(!employeeId||!message)return;
+ document.getElementById("chatEmployee").addEventListener("change",e=>{
+  document.getElementById("chatState").textContent=e.target.value?"Siap mengirim pesan":"Pilih karyawan terlebih dahulu";
+  loadChat(sb,e.target.value);
+ });
+ const chatForm=document.getElementById("chatForm");
+ const chatSend=chatForm.querySelector('button[type="submit"]')||chatForm.querySelector("button");
+ chatForm.addEventListener("submit",async e=>{
+  e.preventDefault();
+  const employeeId=document.getElementById("chatEmployee").value;
+  const input=document.getElementById("chatInput");
+  const message=input.value.trim();
+  const state=document.getElementById("chatState");
+  if(!employeeId){state.textContent="Pilih karyawan AI sebelum mengirim pesan.";document.getElementById("chatEmployee").focus();return;}
+  if(!message){state.textContent="Tulis pesan terlebih dahulu.";input.focus();return;}
   const {data:{session}}=await sb.auth.getSession();
-  if(!session?.access_token){alert("Sesi login habis. Login ulang ke ALSTORE.");return;}
-  const send=document.querySelector("#chatForm button");send.disabled=true;send.textContent="Mengirim…";
+  if(!session?.access_token){state.textContent="Sesi login habis. Login ulang ke ALSTORE.";alert("Sesi login habis. Login ulang ke ALSTORE.");return;}
+  chatSend.disabled=true;chatSend.textContent="Mengirim…";state.textContent="Mengirim pesan ke "+(roles.find(r=>r.dbId===employeeId)?.displayName||"karyawan AI")+"…";
   try{
    const res=await fetch(OFFICE_RUNTIME_URL,{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({action:"chat",employeeId,message,conversationKey:"employee:"+employeeId})});
-   const data=await res.json();if(!res.ok)throw new Error(data.error||"Runtime gagal");
-   document.getElementById("chatInput").value="";document.getElementById("chatState").textContent="Pesan terkirim";await loadChat(sb,employeeId);await loadOfficeData(sb);
-  }catch(err){document.getElementById("chatState").textContent="Runtime belum siap";alert(err.message);}
-  finally{send.disabled=false;send.textContent="Kirim";}
+   const data=await res.json();if(!res.ok)throw new Error(data.error||"Runtime gagal mengirim pesan.");
+   input.value="";state.textContent="Pesan terkirim ✓";await loadChat(sb,employeeId);await loadOfficeData(sb);
+  }catch(err){
+   state.textContent="Gagal mengirim: "+(err?.message||"Kesalahan tidak diketahui");
+   alert("Pesan gagal dikirim: "+(err?.message||"Kesalahan tidak diketahui"));
+  }finally{chatSend.disabled=false;chatSend.textContent="Kirim";}
  });
  document.getElementById("meetingForm").addEventListener("submit",async e=>{
   e.preventDefault();const attendee=document.getElementById("meetingAttendee").value;
