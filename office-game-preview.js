@@ -134,7 +134,8 @@ async function call(path,opt={}){
   }
   if(path===CFG.chatPath&&method==='POST'){
     const body=JSON.parse(opt.body||'{}'),target=body.target||{};
-    const ids=[...new Set((target.employeeIds||(target.id?[target.id]:[])).filter(Boolean))];
+    let ids=[...new Set((target.employeeIds||(target.id?[target.id]:[])).filter(Boolean))];
+    if(target.all&&!ids.length){const {data,error}=await sb.from('office_employees').select('id').eq('is_enabled',true);if(error)throw error;ids=(data||[]).map(e=>e.id);}
     if(!ids.length) throw new Error('Karakter ini belum terhubung ke record karyawan aktif di Supabase.');
     const replies=[];
     for(const employeeId of ids){
