@@ -97,3 +97,9 @@ button,textarea,input{font-size:16px}
   #rotateFullscreen{margin-top:8px;min-height:52px;padding:0 22px;border:0;border-radius:14px;background:linear-gradient(135deg,#0ea5e9,#4f46e5);color:white;font-weight:800;font-size:16px}
 }
 @media(orientation:landscape){#rotateGate{display:none!important}}
+
+
+/* True browser fullscreen: expand the whole document so HUD and chat remain visible */
+:root:fullscreen, :root:fullscreen body { width:100%; height:100%; overflow:hidden; }
+:root:fullscreen #game-container { position:fixed; inset:0; width:100vw; height:100vh; height:100dvh; max-width:none; max-height:none; margin:0; transform:none; }
+:root:fullscreen #c { width:100%; height:100%; }
