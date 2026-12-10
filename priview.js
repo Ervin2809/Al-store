@@ -926,23 +926,24 @@ $('#btnMeeting').onclick = () => {
 };
 $('#btnInfo').onclick = openInfo;
 const fullscreenBtn = $('#btnFullscreen');
-if(fullscreenBtn) fullscreenBtn.onclick = async () => {
+async function enterGameFullscreen(){
+  const target = $('#game-container');
   try {
     if (!document.fullscreenElement) {
-      const target = document.documentElement;
-      if (target.requestFullscreen) await target.requestFullscreen({navigationUI:'hide'});
-    } else {
-      await document.exitFullscreen();
+      if (!target?.requestFullscreen) throw new Error('Browser ini tidak menyediakan Fullscreen API. Buka halaman melalui Chrome Android.');
+      await target.requestFullscreen({navigationUI:'hide'});
     }
     if (screen.orientation?.lock) {
       try { await screen.orientation.lock('landscape'); }
       catch (err) { console.warn('Landscape lock unavailable:', err); }
     }
-    fullscreenBtn.textContent = document.fullscreenElement ? '⤢ Keluar layar penuh' : '⛶ Layar penuh';
+    showBroadcast('Mode game aktif. Jika layar belum mendatar, aktifkan Rotasi otomatis lalu putar HP.',6500);
   } catch (err) {
-    showBroadcast('Browser belum mengizinkan layar penuh. Coba buka lewat Chrome lalu tekan tombol ini lagi.',7000);
+    showBroadcast(err.message || 'Layar penuh tidak diizinkan browser. Buka lewat Chrome lalu coba lagi.',8000);
   }
-};
+}
+if(fullscreenBtn) fullscreenBtn.onclick = enterGameFullscreen;
+$('#rotateFullscreen')?.addEventListener('click', enterGameFullscreen);
 document.addEventListener('fullscreenchange', () => {
   if (fullscreenBtn) fullscreenBtn.textContent = document.fullscreenElement ? '⤢ Keluar layar penuh' : '⛶ Layar penuh';
   setTimeout(() => window.dispatchEvent(new Event('resize')), 120);
