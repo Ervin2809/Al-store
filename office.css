@@ -20,3 +20,11 @@
 .office-activity-row strong{display:block;width:100%;font-size:11px;line-height:1.55;color:#eee6f8;font-weight:650;white-space:normal;overflow-wrap:anywhere;word-break:normal;}
 .office-activity-row small{display:block;max-width:100%;font-size:9px;line-height:1.5;color:#a294b5;white-space:normal;overflow-wrap:anywhere;}
 @media(max-width:560px){.activity-feed{padding:7px 10px 0;}.office-activity-row{padding:11px 12px;margin-bottom:7px;}.office-activity-row strong{font-size:10px;line-height:1.6;}.office-activity-row small{font-size:9px;}}
+
+
+/* Compact activity feed: keep the panel short and let users scroll older entries. */
+.activity-feed{max-height:280px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:6px 14px 2px;}
+.office-activity-row{gap:2px;padding:7px 10px;margin-bottom:5px;border-radius:9px;}
+.office-activity-row strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:10px;line-height:1.4;}
+.office-activity-row small{font-size:8px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+@media(max-width:560px){.activity-feed{max-height:230px;padding:5px 10px 2px;}.office-activity-row{padding:6px 9px;margin-bottom:4px;}.office-activity-row strong{font-size:9px;line-height:1.35;}.office-activity-row small{font-size:8px;}}

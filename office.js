@@ -61,7 +61,7 @@ async function loadOfficeData(sb){
   const staffNames=new Map(staff.map(x=>[x.id,x.display_name||x.title]));
   activityBox.className="activity-feed";
   activityBox.setAttribute("aria-live","polite");
-  activityBox.innerHTML=activities.map(a=>'<article class="office-activity-row"><strong>'+escapeHtml(a.summary)+'</strong><small>'+escapeHtml(staffNames.get(a.employee_id)||"Sistem")+' · '+new Date(a.occurred_at).toLocaleString("id-ID",{timeZone:"Asia/Makassar"})+'</small></article>').join("");
+  activityBox.innerHTML=activities.map(a=>'<article class="office-activity-row" title="'+escapeHtml(a.summary)+'"><strong>'+escapeHtml(a.summary)+'</strong><small>'+escapeHtml(staffNames.get(a.employee_id)||"Sistem")+' · '+new Date(a.occurred_at).toLocaleString("id-ID",{timeZone:"Asia/Makassar"})+'</small></article>').join("");
  }else{
   activityBox.className="activity-empty";
   activityBox.removeAttribute("aria-live");
