@@ -104,7 +104,7 @@ Deno.serve(async (req: Request) => {
         `PRIORITAS: ${task.priority}`,
         `DESKRIPSI: ${task.description || "Tidak ada deskripsi tambahan."}`,
         wantsRepoChange
-          ? "MODE PERUBAHAN REPOSITORY: tugas ditandai [GITHUB_CHANGE]. Keluarkan HANYA JSON valid dengan properti filePath, title, description, content. content harus berisi isi lengkap satu file. Hanya boleh mengubah office.html, office.css, atau office.js. Perubahan akan langsung di-commit ke branch main dan memicu deployment produksi Cloudflare Pages. Jangan sentuh pembayaran, saldo, order, auth, secrets, database, migrations, workflows, atau konfigurasi infrastruktur."
+          ? "MODE PERUBAHAN REPOSITORY: tugas ditandai [GITHUB_CHANGE]. Keluarkan HANYA JSON valid dengan properti filePath, title, description, content. content harus berisi isi lengkap satu file. Hanya boleh mengubah office.html, office.css, atau office.js. Buat perubahan hanya pada branch terpisah dan ajukan sebagai Draft Pull Request untuk review. Jangan merge ke main dan jangan deploy produksi. Jangan sentuh pembayaran, saldo, order, auth, secrets, database, migrations, workflows, atau konfigurasi infrastruktur."
           : "Kerjakan sesuai tanggung jawab jabatan. Berikan hasil konkret, langkah yang disarankan, risiko, dan data yang masih dibutuhkan.",
         "Jangan mengaku telah mengubah sistem eksternal. Jangan melakukan tindakan keuangan, saldo, pembayaran, order, autentikasi, atau keamanan."
       ].join("\n");
@@ -174,13 +174,13 @@ Deno.serve(async (req: Request) => {
         output = `Draft Pull Request berhasil dibuat: ${githubResult.pullRequest.url}\\nBranch: ${githubResult.branch}\\nStatus: menunggu CI, QA, dan review CEO. Tidak ada perubahan yang digabung ke main.`;
       }
       const conversationKey = `employee:${employee.id}`;
-      await admin.from("office_tasks").update({ status: "done", completed_at: new Date().toISOString(), result: { output: output.trim(), model: result.model || selectedModel, deployment_triggered: wantsRepoChange } }).eq("id", task.id);
+      await admin.from("office_tasks").update({ status: "done", completed_at: new Date().toISOString(), result: { output: output.trim(), model: result.model || selectedModel, deployment_triggered: false, pull_request_created: wantsRepoChange } }).eq("id", task.id);
       await admin.from("office_messages").insert({ conversation_key: conversationKey, sender_type: "employee", sender_employee_id: employee.id, body: `Laporan tugas: ${task.title}\n\n${output.trim()}`, message_type: "handoff", metadata: { task_id: task.id, model: result.model || selectedModel } });
       await admin.from("office_activities").insert({ employee_id: employee.id, task_id: task.id, activity_type: "task_report", summary: `${employee.display_name || employee.title} menyelesaikan tugas otomatis`, details: { model: result.model || selectedModel } });
       return reply(200, { ok: true, taskId: task.id, status: "done", output: output.trim() });
     } catch (error) {
       await admin.from("office_tasks").update({ status: "blocked", result: { error: String(error).slice(0, 300) } }).eq("id", task.id);
-      return reply(502, { error: "Tugas gagal diproses AI dan dipindahkan ke status blocked." });
+      return reply(502, { error: "Tugas gagal diproses AI dan dipindahkan ke status blocked.", detail: String(error).slice(0, 300) });
     } finally {
       await admin.from("office_employees").update({ status: "idle" }).eq("id", employee.id);
     }
