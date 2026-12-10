@@ -938,7 +938,7 @@ function animate(time) {
   renderer.render(scene, camera);
 }
 
-function showGoogleLogin(sb){
+function showGoogleLogin(sb, detectedEmail=''){
   const gate=document.createElement('div'); gate.id='officeLoginGate';
   gate.innerHTML='<form><h2>Sesi AL STORE belum terbaca</h2><p>Kantor ini memakai sesi login yang sama dengan website AL STORE. Tidak perlu login Google dua kali.</p><button type="button" id="officeRefreshSession">🔄 Cek sesi login saya</button><a href="/" id="officeBackHome">Kembali ke AL STORE</a><small role="status">Pastikan akun CEO sudah login di halaman utama, lalu tekan Cek sesi login saya.</small></form>';
   Object.assign(gate.style,{position:'fixed',inset:'0',zIndex:'99999',background:'linear-gradient(135deg,#172554,#4338ca,#be185d)',display:'grid',placeItems:'center',padding:'20px',fontFamily:'system-ui'});
@@ -946,13 +946,14 @@ function showGoogleLogin(sb){
   const h=form.querySelector('h2'); h.style.margin='0'; const p=form.querySelector('p'); p.style.margin='0'; p.style.lineHeight='1.5';
   const btn=form.querySelector('button'); btn.style.cssText='padding:15px;border:0;border-radius:13px;background:#4338ca;color:white;font-weight:800;font-size:16px;min-height:52px';
   const link=form.querySelector('a'); link.style.cssText='text-align:center;color:#4338ca;font-weight:700;padding:8px';
-  const note=form.querySelector('[role=status]'); note.style.cssText='font-size:12px;line-height:1.5;color:#64748b;text-align:center';
+  const note=form.querySelector('[role=status]'); note.style.cssText='font-size:12px;line-height:1.5;color:#64748b;text-align:center'; if(detectedEmail) note.textContent='Sesi yang terbaca: '+detectedEmail+'. Seharusnya: '+CEO_EMAIL+'.';
   btn.onclick=async()=>{btn.disabled=true;note.textContent='Memeriksa sesi AL STORE…';try{
     const {data:{session},error}=await sb.auth.getSession();
     if(error) throw error;
     if(!session?.access_token) throw new Error('Sesi Supabase belum ditemukan. Buka AL STORE, login, lalu kembali ke halaman ini.');
-    const {data,error:ue}=await sb.auth.getUser();
-    if(ue||data?.user?.email?.toLowerCase()!==CEO_EMAIL) throw new Error('Akun yang aktif bukan akun CEO AL-STORE.');
+    const {data,error:ue}=await sb.auth.getUser(session.access_token);
+    const actualEmail=String(data?.user?.email||session.user?.email||'tidak diketahui').toLowerCase();
+    if(ue||actualEmail!==CEO_EMAIL) throw new Error('Sesi Supabase terbaca sebagai: '+actualEmail+'. Akun admin yang benar: '+CEO_EMAIL+'. Pastikan login AL STORE memakai akun admin tersebut.');
     gate.remove();await loadEmployees();await poll();setInterval(poll,CFG.pollMs);
   }catch(e){note.textContent=e.message||'Sesi belum ditemukan.';btn.disabled=false;}};
   document.body.append(gate);
@@ -964,13 +965,14 @@ async function bootOffice(){
     try{const refreshed=await sb.auth.refreshSession();session=refreshed?.data?.session||null;}catch(_){}
   }
   if(session?.access_token){
-    const {data,error:ue}=await sb.auth.getUser();
-    if(!ue&&data?.user?.email?.toLowerCase()===CEO_EMAIL){
+    const {data,error:ue}=await sb.auth.getUser(session.access_token);
+    const actualEmail=String(data?.user?.email||session.user?.email||'').toLowerCase();
+    if(!ue&&actualEmail===CEO_EMAIL){
       $('#officeLoginGate')?.remove();
       await loadEmployees(); await poll(); setInterval(poll,CFG.pollMs); return;
     }
   }
-  showGoogleLogin(sb);
+  showGoogleLogin(sb,session?.user?.email||'');
 }
 setupControls();
 hud();
