@@ -50,11 +50,14 @@ Deno.serve(async (req: Request) => {
     await admin.from("office_tasks").update({ status: "in_progress", started_at: new Date().toISOString() }).eq("id", task.id);
     await admin.from("office_employees").update({ status: "working" }).eq("id", employee.id);
     try {
+      const wantsRepoChange = employee.role_key === "cto" && /\[GITHUB_CHANGE\]/i.test(task.description || "");
       const taskPrompt = [
         `TUGAS: ${task.title}`,
         `PRIORITAS: ${task.priority}`,
         `DESKRIPSI: ${task.description || "Tidak ada deskripsi tambahan."}`,
-        "Kerjakan sesuai tanggung jawab jabatan. Berikan hasil konkret, langkah yang disarankan, risiko, dan data yang masih dibutuhkan.",
+        wantsRepoChange
+          ? "MODE PERUBAHAN REPOSITORY: tugas ditandai [GITHUB_CHANGE]. Keluarkan HANYA JSON valid dengan properti filePath, title, description, content. content harus berisi isi lengkap satu file. Hanya boleh mengubah office.html, office.css, office.js, atau docs/office/*.md. Jangan sentuh pembayaran, saldo, order, auth, secrets, database, migrations, workflows, atau konfigurasi infrastruktur."
+          : "Kerjakan sesuai tanggung jawab jabatan. Berikan hasil konkret, langkah yang disarankan, risiko, dan data yang masih dibutuhkan.",
         "Jangan mengaku telah mengubah sistem eksternal. Jangan melakukan tindakan keuangan, saldo, pembayaran, order, autentikasi, atau keamanan."
       ].join("\n");
       const response = await fetch("https://router.bangunweb.com/v1/chat/completions", {
@@ -67,8 +70,25 @@ Deno.serve(async (req: Request) => {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result?.error?.message || `Provider HTTP ${response.status}`);
-      const output = result?.choices?.[0]?.message?.content;
+      let output = result?.choices?.[0]?.message?.content;
       if (typeof output !== "string" || !output.trim()) throw new Error("Provider mengembalikan hasil kosong.");
+      if (wantsRepoChange) {
+        let proposal: any;
+        try {
+          const clean = output.trim().replace(/^\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}$/i, "");
+          proposal = JSON.parse(clean);
+        } catch {
+          throw new Error("CTO tidak mengembalikan JSON proposal repository yang valid.");
+        }
+        const githubResponse = await fetch(`${url}/functions/v1/office-github-agent`, {
+          method: "POST",
+          headers: { "Authorization": `Bearer ${token}`, "apikey": anonKey, "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "propose_change", taskId: task.id, employeeId: employee.id, ...proposal })
+        });
+        const githubResult = await githubResponse.json();
+        if (!githubResponse.ok || !githubResult?.ok) throw new Error(githubResult?.error || "Pengajuan perubahan GitHub gagal.");
+        output = `Draft Pull Request berhasil dibuat: ${githubResult.pullRequest.url}\\nBranch: ${githubResult.branch}\\nStatus: menunggu CI, QA, dan review CEO. Tidak ada perubahan yang digabung ke main.`;
+      }
       const conversationKey = `employee:${employee.id}`;
       await admin.from("office_tasks").update({ status: "review", result: { output: output.trim(), model: result.model || selectedModel } }).eq("id", task.id);
       await admin.from("office_messages").insert({ conversation_key: conversationKey, sender_type: "employee", sender_employee_id: employee.id, body: `Laporan tugas: ${task.title}\n\n${output.trim()}`, message_type: "handoff", metadata: { task_id: task.id, model: result.model || selectedModel } });
