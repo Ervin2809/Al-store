@@ -9,3 +9,5 @@
 @media(max-width:760px){.office-tools{grid-template-columns:1fr;gap:11px}.tool-panel{padding:14px}.chat-messages{height:200px}.form-row{grid-template-columns:1fr 1fr}}
 
 .compact-select{max-width:125px;min-width:90px;border:1px solid #3a2b52;border-radius:8px;background:#0c0915;color:#d9c9f0;padding:7px;font-size:9px}.identity-form{margin-top:16px}.identity-form label{display:grid;gap:6px;font-size:10px;color:#b9a9cd}.identity-form .enable-label{display:flex;align-items:center;gap:8px}.identity-form .enable-label input{width:auto}
+
+.task-row{align-items:flex-start}.task-actions{display:flex;flex-direction:column;gap:6px;align-items:stretch}.run-task-button{border:1px solid #7955a7;background:#3a2456;color:#e9dcff;border-radius:8px;padding:7px 9px;font-size:9px;font-weight:800;white-space:nowrap}.run-task-button:disabled{opacity:.4}.task-output{max-width:230px;line-height:1.45}.compact-select{max-width:125px}
