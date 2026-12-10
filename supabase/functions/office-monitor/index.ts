@@ -190,9 +190,23 @@ Deno.serve(async(req:Request)=>{
         .in("status",["queued","backlog"]).eq("requires_ceo_approval",false).not("assigned_to","is",null)
         .order("created_at",{ascending:true}).limit(2);
       for(const task of queue||[]){
-        // Repository-change tasks must run through the CEO-authenticated office-agent-runtime,
-        // not the background monitor's report-only runner.
-        if(/\[GITHUB_CHANGE\]/i.test(task.description||""))continue;
+        if(/\[GITHUB_CHANGE\]/i.test(task.description||"")){
+          try {
+            const runtimeResponse = await fetch(url + "/functions/v1/office-agent-runtime", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "apikey": Deno.env.get("SUPABASE_ANON_KEY") || "", "x-office-internal-secret": expected },
+              body: JSON.stringify({ action: "run_task", taskId: task.id, employeeId: task.assigned_to })
+            });
+            const runtimeResult = await runtimeResponse.json();
+            if (!runtimeResponse.ok || !runtimeResult?.ok) throw new Error(runtimeResult?.error || "Runtime gagal menjalankan tugas CTO.");
+            autoRunCount++;
+          } catch (error) {
+            const reason = String(error).slice(0, 300);
+            await db.from("office_tasks").update({ status: "blocked", result: { error: reason, source: "office-monitor" } }).eq("id", task.id).in("status", ["queued","backlog"]);
+            await db.from("office_activities").insert({ task_id: task.id, employee_id: task.assigned_to, activity_type: "task_runtime_error", summary: "Runtime CTO gagal dipanggil oleh monitor", details: { error: reason } });
+          }
+          continue;
+        }
         const {data:employee}=await db.from("office_employees").select("id,title,department,display_name,personality,model_config")
           .eq("id",task.assigned_to).eq("is_enabled",true).maybeSingle();
         if(!employee)continue;
