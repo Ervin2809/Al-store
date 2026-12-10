@@ -11,6 +11,15 @@ Deno.serve(async(req:Request)=>{
  if(!token||!chatId||!webhookSecret)return json(503,{error:"Office Telegram belum dikonfigurasi. Tambahkan tiga secret khusus kantor."});
  const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
  const path=new URL(req.url).pathname;
+ if(path.endsWith("/notify")){
+  const internal=req.headers.get("x-office-monitor-secret")||"";
+  const {data:cfg}=await db.from("ai_config").select("value").eq("key","webhook_secret").maybeSingle();
+  if(!cfg?.value||internal!==cfg.value)return json(401,{error:"Unauthorized"});
+  let payload:any;try{payload=await req.json()}catch{return json(400,{error:"Invalid JSON"})}
+  const message=String(payload?.text||"").slice(0,3900);if(!message)return json(400,{error:"Message required"});
+  const sent=await api(token,"sendMessage",{chat_id:chatId,text:message,disable_web_page_preview:true});
+  return json(sent.ok?200:502,{ok:sent.ok});
+ }
  if(path.endsWith("/setup")){
   const auth=req.headers.get("Authorization")||"";
   const jwt=auth.startsWith("Bearer ")?auth.slice(7):"";
