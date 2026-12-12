@@ -440,6 +440,7 @@ function initScene() {
   R.target = new T.Vector3(0, 0, 12);
   R.hemi = new T.HemisphereLight(0xeaf6ff, 0x8d7f66, 0.82); R.scene.add(R.hemi);
   R.kaca = new T.MeshBasicMaterial({ color: 0x9cc3ff }); R.lampMat = new T.MeshBasicMaterial({ color: 0x8d8d85 }); R.pijar = new T.MeshBasicMaterial({ color: 0xffd873, transparent: true, opacity: 0, depthWrite: false });
+  R.halo = new T.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0, depthWrite: false });
   var sun = new T.DirectionalLight(0xfff0c8, 0.72); R.scene.add(sun); R.scene.add(sun.target); R.sun = sun;
   R.renderer.shadowMap.enabled = true; R.renderer.shadowMap.type = T.PCFSoftShadowMap;
   R.renderer.shadowMap.autoUpdate = false; // hanya dihitung saat kantor dibangun, hemat baterai HP
@@ -479,7 +480,7 @@ function computeLayout() {
   var lantai = { ngopi: 0, makan: 0, istirahat: 1, main_game: 1 };
   Object.keys(lantai).forEach(function (k) { L.spots[k].forEach(function (p) { p.f = lantai[k]; }); });
   extraSpots(L);
-  L.out = { minX: -70, maxX: 67, minZ: -38, maxZ: L.maxZ + 34 };
+  L.out = { minX: -80, maxX: 67, minZ: -38, maxZ: L.maxZ + 46 };
   L.lihat = { minX: -34, maxX: 39, minZ: -28, maxZ: L.maxZ + 4 }; // luas halaman luar
   return L;
 }
@@ -593,6 +594,7 @@ function buildWorld() {
   applySun(L);
   buildLife(R.world, L);
   setFloor(R.view);
+  buildCeiling(L);
   jamBar(); updateSky();
   // petakan kursi/slot
   R.hits = [];
@@ -822,6 +824,7 @@ function updateLife(t) {
     var u = c.off + c.arah * t * 0.022, q = roadAt(L, u), r = roadAt(L, u + c.arah * 0.004), dx = r.x - q.x, dz = r.z - q.z, d = Math.hypot(dx, dz) || 1;
     c.g.position.set(q.x - dz / d * 0.85, 0, q.z + dx / d * 0.85); c.g.rotation.y = Math.atan2(-dz, dx);
   });
+  if (R.ombak) R.ombak.forEach(function (o, i) { o.position.z = L.maxZ + 45 - ((t * 0.9 + i * 4) % 16); });
   updateResidents(t);
   life.flies.forEach(function (f, i) { f.m.position.set(f.x + Math.sin(t * 0.9 + i * 2) * 1.4, 0.8 + Math.sin(t * 2.3 + i) * 0.35, f.z + Math.cos(t * 1.1 + i) * 1.1); f.m.scale.x = 0.35 + Math.abs(Math.sin(t * 14 + i)); });
   life.ducks.forEach(function (d, i) { var a = t * 0.35 + i * 2.1; d.g.position.set(Math.cos(a) * 2.8, 0.14 + Math.sin(t * 3 + i) * 0.03, d.z + Math.sin(a) * 1.5); d.g.rotation.y = Math.atan2(Math.sin(a), -Math.cos(a)); });
@@ -919,7 +922,7 @@ function updateSky() {
   var benda = lampu > 0.85 ? "radial-gradient(circle at 80% 14%, #f4f6ff 0 3%, rgba(200,210,255,.3) 5%, transparent 11%)," : "radial-gradient(circle at " + Math.round(clamp((j - 5) / 14, 0, 1) * 80 + 10) + "% 11%, #fffbe0 0, #ffd76a 4%, transparent 17%),";
   $("#cv").style.background = bintang + benda + "linear-gradient(180deg, " + atas + " 0%, " + bawah + " 70%)";
   R.sun.color.copy(campur(a[3], b[3])); R.sun.intensity = n(4); R.hemi.intensity = n(5);
-  if (R.lampMat) { R.lampMat.color.copy(new T.Color("#8d8d85").lerp(new T.Color("#fff1a8"), lampu)); R.pijar.opacity = lampu * 0.33; R.kaca.color.copy(new T.Color("#9cc3ff").lerp(new T.Color("#ffd873"), lampu)); }
+  if (R.lampMat) { R.lampMat.color.copy(new T.Color("#8d8d85").lerp(new T.Color("#fff1a8"), lampu)); R.pijar.opacity = lampu * 0.33; if (R.halo) R.halo.opacity = lampu * 0.3; R.kaca.color.copy(new T.Color("#9cc3ff").lerp(new T.Color("#ffd873"), lampu)); }
   var el = $("#jam");
   if (el) { var hh = Math.floor(j), mm = Math.floor((j % 1) * 60); el.textContent = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"][w.hari] + " " + (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm + " · " + fase(j) + (R.clock.mode === "cepat" ? " ⏩" : ""); }
 }
@@ -952,7 +955,12 @@ var OBROLAN = {
   nonton: ["Seru banget filmnya", "Giliran gua dong", "Wah kalah lagi"],
   tidur: ["Zzz…", "Zzz…", "Hmm… lima menit lagi"],
   bola: ["Oper sini!", "Tembak!", "Jaga dia!", "Bagus!"],
-  gereja: ["Puji Tuhan", "Khotbahnya bagus ya"]
+  gereja: ["Puji Tuhan", "Khotbahnya bagus ya"],
+  telp: ["Halo? Iya, kenapa?", "Iya, sebentar lagi ya", "Lagi di luar nih", "Oke, nanti kabari"],
+  kafe: ["Kopi susunya enak", "Wifinya kenceng nggak?", "Pesan satu lagi ah"],
+  nongkrong: ["Gas ke mana kita?", "Motor baru tuh?", "Santai, masih sore", "Ada yang lihat si Budi?"],
+  pantai: ["Anginnya enak banget", "Ombaknya gede ya", "Foto dulu yuk!", "Jagung bakarnya satu!"],
+  sayang: ["Kamu cantik hari ini", "Besok jalan lagi ya", "Udah makan, sayang?", "\u2764\uFE0F"]
 };
 function acak(a) { return a[Math.floor(Math.random() * a.length)]; }
 function kalimat(jenis) {
@@ -972,7 +980,7 @@ function agentChat(av, t, diam) {
   if (t >= av.nextChat) {
     if (av.chat) { balon(av, av.group, null); av.nextChat = t + 6 + Math.random() * 10; }
     else {
-      var s = av.status, jenis = av.tgt && av.tgt.lie ? "tidur" : s === "kerja" ? "kerja" : s === "makan" ? "makan" : s === "main_game" ? "nonton" : s === "gereja" ? "gereja" : "umum";
+      var s = av.status, jenis = av.mhp === "telp" ? "telp" : s === "pantai" ? "pantai" : av.tgt && av.tgt.lie ? "tidur" : s === "kerja" ? "kerja" : s === "makan" ? "makan" : s === "main_game" ? "nonton" : s === "gereja" ? "gereja" : "umum";
       balon(av, av.group, kalimat(jenis), 2.85); av.nextChat = t + 3.5;
     }
   }
@@ -981,11 +989,12 @@ function agentChat(av, t, diam) {
 
 /* ---------- rumah, warung, motor ---------- */
 var BARIS = 6;
-function rumahPos(i) { return { x: i < BARIS ? -54 : -63, z: -28 + (i % BARIS) * 11, row: i % BARIS, col: i < BARIS ? "A" : "B" }; }
+function rumahPos(i) { var k = Math.floor(i / BARIS); return { x: [-54, -63, -73][k], z: -28 + (i % BARIS) * 11, row: i % BARIS, col: "ABC"[k] }; }
 function buildHomes(W, L) {
   var cat = [0xfff1d6, 0xd0ebff, 0xffdeeb, 0xd3f9d8], atap = [0xc0392b, 0x1864ab, 0x862e9c, 0x2b8a3e];
   box(W, 2, 0.04, 62, 0xd9d2c3, -49, GY + 0.04, -0.5); box(W, 2, 0.045, 62, 0xd9d2c3, -58.6, GY + 0.045, -0.5);
-  for (var i = 0; i < BARIS * 2; i++) {
+  box(W, 2, 0.047, 62, 0xd9d2c3, -68, GY + 0.047, -0.5);
+  for (var i = 0; i < BARIS * 3; i++) {
     var p = rumahPos(i), x = p.x, z = p.z, c = cat[i % 4];
     box(W, 8, 0.08, 7.6, 0xcfa97e, x, GY + 0.08, z);
     box(W, 0.2, 2.3, 7.6, c, x - 4, 1, z); box(W, 8, 1.5, 0.2, c, x, 0.6, z - 3.8); box(W, 0.6, 0.25, 8, atap[i % 4], x - 4, 2.2, z);
@@ -1007,11 +1016,60 @@ function makeMotor(W, warna) {
   return g;
 }
 
+/* ---------- pantai, coffee shop, perempatan ---------- */
+function diHalaman(z) { return z === "gereja" || z === "luar" || z === "pantai"; }
+function buildNight(W, L) {
+  var m = L.maxZ, i;
+  // pantai
+  box(W, 46, 0.08, 16, 0xf2d79b, 43.5, GY + 0.05, m + 20);
+  box(W, 46, 0.09, 18, 0x1c8fd1, 43.5, GY + 0.06, m + 37);
+  R.ombak = []; for (i = 0; i < 4; i++) { var o = box(W, 45, 0.05, 0.45, 0xe7f8ff, 43.5, GY + 0.13, m + 29 + i * 4); o.userData.hidup = true; R.ombak.push(o); }
+  [23, 31, 40, 49, 58, 64].forEach(function (x, k) { var z = m + 13 + (k % 2); cyl(W, 0.22, 3.2, 0x8a6544, x, GY + 1.6, z, 8); for (var d = 0; d < 6; d++) { var daun = box(W, 1.7, 0.08, 0.45, 0x2f9e44, x + Math.cos(d) * 0.75, 3.15, z + Math.sin(d) * 0.75); daun.rotation.y = -d; } });
+  [28, 46, 60].forEach(function (x) { for (var d = 0; d < 4; d++) { var k = box(W, 1.1, 0.18, 0.18, 0x6b4a32, x, 0.05, m + 24.5); k.rotation.y = d * 0.8; } ball(W, 0.35, 0xff8c42, x, 0.35, m + 24.5).material = R.lampMat; ball(W, 0.7, 0xff8c42, x, 0.45, m + 24.5).material = R.halo; });
+  [[35, 0xe03131], [52, 0x7048e8]].forEach(function (s) { box(W, 2.4, 0.9, 1.1, 0x8a6544, s[0], 0.4, m + 12.8); box(W, 2.8, 0.15, 1.5, s[1], s[0], 2.1, m + 12.8); box(W, 0.1, 1.3, 0.1, 0x495057, s[0] - 1.2, 1.4, m + 12.8); box(W, 0.1, 1.3, 0.1, 0x495057, s[0] + 1.2, 1.4, m + 12.8); });
+  for (i = 0; i <= 40; i += 2) ball(W, 0.14, 0xfff3bf, 23 + i, 2.7 - Math.sin(i / 8 * Math.PI) * 0.2, m + 14).material = R.lampMat;
+  [[30, m + 35], [55, m + 40]].forEach(function (q, k) { box(W, 3.4, 0.5, 1.2, k ? 0xfab005 : 0xe03131, q[0], 0.25, q[1]); box(W, 0.12, 2, 0.12, 0xf8f9fa, q[0], 1.4, q[1]); box(W, 0.06, 1.3, 1, 0xffffff, q[0], 1.7, q[1] + 0.55); });
+  bigSign(W, "Pantai", "#1c7ed6", 43.5, 5, m + 26, 240);
+  // coffee shop
+  box(W, 12.5, 0.08, 12, 0xb08968, -36.7, GY + 0.08, m + 18);
+  box(W, 12.5, 3, 0.25, 0x5c3d2e, -36.7, 1.4, m + 23.9); box(W, 4, 1, 0.9, 0x8a6544, -36.7, 0.45, m + 22.4); box(W, 0.7, 0.55, 0.5, 0x212529, -37.6, 1.2, m + 22.4);
+  for (i = 0; i < 6; i++) { var x = -40.5 + (i % 3) * 3.8, z = m + 15 + Math.floor(i / 3) * 4; cyl(W, 0.5, 0.07, 0xf2f0fa, x, 0.68, z, 14); cyl(W, 0.07, 0.68, 0x495057, x, 0.34, z, 8); cyl(W, 0.1, 0.18, 0xffffff, x - 0.2, 0.81, z, 8); [-0.95, 0.95].forEach(function (dx) { box(W, 0.5, 0.12, 0.5, 0x5c3d2e, x + dx, 0.34, z); }); }
+  for (i = 0; i <= 12; i += 1.5) ball(W, 0.13, 0xfff3bf, -42.7 + i, 3, m + 12.4).material = R.lampMat;
+  bigSign(W, "Coffee Shop", "#8a6544", -36.7, 4, m + 23.6, 300);
+  // perempatan & pertigaan: jalan silang, zebra cross, lampu merah
+  roadStrip(W, { x: 22, z: m - 0.5 }, { x: 22, z: m + 13 }, 3, 0x4f515e, GY + 0.075);
+  roadStrip(W, { x: -7, z: m + 4 }, { x: -7, z: m + 13 }, 3, 0x4f515e, GY + 0.075);
+  [[22, m + 2.6], [22, m + 10.4], [-7, m + 10.2]].forEach(function (q) { for (var d = -1.2; d <= 1.2; d += 0.6) box(W, 0.3, 0.02, 1.2, 0xffffff, q[0] + d, GY + 0.1, q[1]); });
+  [[19.8, m + 2.5], [24.2, m + 10.5], [-9.2, m + 10]].forEach(function (q) { cyl(W, 0.09, 2.8, 0x343a40, q[0], GY + 1.4, q[1], 8); box(W, 0.35, 0.9, 0.3, 0x212529, q[0], 2.9, q[1]); [[3.17, 0xfa5252], [2.9, 0xffd43b], [2.63, 0x40c057]].forEach(function (c) { box(W, 0.18, 0.18, 0.34, c[1], q[0], c[0], q[1]); }); lamp(W, q[0] + 1, q[1]); });
+  // lampu tambahan di halaman
+  [[-12.6, -8], [-12.6, 6], [-12.6, 20], [-12.6, 33], [-16, m + 3], [3, m + 3], [13, m + 3], [-27, m + 3], [-51, -22], [-51, 0], [-51, 22], [-60.5, -11], [-60.5, 11], [-70, -22], [-70, 0], [-70, 22], [-52, 40], [27, m + 13], [45, m + 13], [62, m + 13]].forEach(function (q) { lamp(W, q[0], q[1]); });
+}
+
+/* ---------- atap & dinding dalam, hanya untuk mode main ---------- */
+function buildCeiling(L) {
+  if (R.atap) R.atap.forEach(function (g) { R.scene.remove(g); });
+  var cx = (L.minX + L.maxX) / 2, cz = (L.minZ + L.maxZ) / 2, bw = L.maxX - L.minX, bd = L.maxZ - L.minZ;
+  var plafon = new T.MeshBasicMaterial({ color: 0xe9e7f2 }), neon = new T.MeshBasicMaterial({ color: 0xffffff }), band = new T.MeshBasicMaterial({ color: 0xcfcde6 }), kaca = new T.MeshBasicMaterial({ color: 0xa5d8ff, transparent: true, opacity: 0.28, depthWrite: false });
+  R.atap = [0, 1, 2].map(function (i) {
+    var g = new T.Group(); g.position.y = i * FH; g.visible = false; R.scene.add(g);
+    var put = function (w, hh, d, mt, x, y, z) { var b = box(g, w, hh, d, 0xffffff, x, y, z); b.material = mt; };
+    put(bw, 0.1, bd, plafon, cx, 3.25, cz);
+    for (var x = L.minX + 3; x < L.maxX; x += 5.5) for (var z = L.minZ + 3; z < L.maxZ; z += 5.5) put(1.6, 0.05, 0.5, neon, x, 3.18, z);
+    [[bw, 0.12, cx, L.minZ - 0.05], [bw, 0.12, cx, L.maxZ + 0.02], [0.12, bd, L.minX - 0.05, cz], [0.12, bd, L.maxX + 0.02, cz]].forEach(function (w) { put(w[0], 0.85, w[1], band, w[2], 2.8, w[3]); put(w[0], 1.85, w[1], kaca, w[2], 1.45, w[3]); });
+    for (var px = L.minX; px <= L.maxX; px += bw / 6) { put(0.18, 2.4, 0.18, band, px, 1.2, L.minZ - 0.05); put(0.18, 2.4, 0.18, band, px, 1.2, L.maxZ + 0.02); }
+    for (var pz = L.minZ; pz <= L.maxZ; pz += bd / 8) { put(0.18, 2.4, 0.18, band, L.minX - 0.05, 1.2, pz); put(0.18, 2.4, 0.18, band, L.maxX + 0.02, 1.2, pz); }
+    return g;
+  });
+}
+function showCeiling(f) { if (R.atap) R.atap.forEach(function (g, i) { g.visible = i === f; }); }
+
 /* ---------- jalur jalan kaki ---------- */
 function jalurNodes(L) {
   var m = L.maxZ, N = { X1: [-19, -6], X2: [-19, 14], X3: [-19, m + 1.7], C: [-26, m + 1.7], S: [-7, m + 1.7], E: [26, m + 1.7], G: [-7, m + 12.5], T1: [-11.4, -9], T2: [11, -9], P: [26, -6], Q: [38, 9], K: [49.5, 9], W: [-52, 45.5] };
   var E = [["X1", "X2"], ["X2", "X3"], ["X3", "S"], ["X3", "C"], ["S", "E"], ["S", "G"], ["X1", "T1"], ["T1", "T2"], ["T2", "P"], ["P", "Q"], ["Q", "K"], ["E", "P"], ["A2", "X1"], ["A4", "X2"], ["A5", "W"]];
-  for (var r = 0; r < BARIS; r++) { var z = -28 + r * 11; N["A" + r] = [-49, z]; N["B" + r] = [-58.6, z]; E.push(["A" + r, "B" + r]); if (r) E.push(["A" + (r - 1), "A" + r], ["B" + (r - 1), "B" + r]); }
+  for (var r = 0; r < BARIS; r++) { var z = -28 + r * 11; N["A" + r] = [-49, z]; N["B" + r] = [-58.6, z]; N["C" + r] = [-68, z]; if (r) E.push(["A" + (r - 1), "A" + r], ["B" + (r - 1), "B" + r], ["C" + (r - 1), "C" + r]); }
+  [0, 2, 4].forEach(function (r) { var z = -22.5 + r * 11; N["GA" + r] = [-49, z]; N["GB" + r] = [-58.6, z]; N["GC" + r] = [-68, z]; E.push(["A" + r, "GA" + r], ["GA" + r, "A" + (r + 1)], ["B" + r, "GB" + r], ["GB" + r, "B" + (r + 1)], ["C" + r, "GC" + r], ["GC" + r, "C" + (r + 1)], ["GA" + r, "GB" + r], ["GB" + r, "GC" + r]); });
+  N.CF = [-37, m + 11]; N.PT = [22, m + 12]; E.push(["C", "CF"], ["E", "PT"], ["S", "PT"]);
   var adj = {}; E.forEach(function (e) { (adj[e[0]] = adj[e[0]] || []).push(e[1]); (adj[e[1]] = adj[e[1]] || []).push(e[0]); });
   return { pos: N, adj: adj };
 }
@@ -1048,7 +1106,9 @@ function makeNpc(W, x, z, baju, skala) {
   box(g, 0.5, 0.62, 0.3, baju, 0, 1.11, 0); box(g, 0.36, 0.36, 0.34, 0xe8b98f, 0, 1.6, 0); box(g, 0.4, 0.14, 0.38, 0x2b1d14, 0, 1.82, 0.01);
   box(g, 0.06, 0.06, 0.02, 0x15142e, -0.09, 1.62, -0.175); box(g, 0.06, 0.06, 0.02, 0x15142e, 0.09, 1.62, -0.175);
   var limb = function (lx, ly, w, hh, warna) { var a = new T.Group(); a.position.set(lx, ly, 0); g.add(a); box(a, w, hh, w, warna, 0, -hh / 2, 0); return a; };
-  return { g: g, skala: skala, legL: limb(-0.13, 0.8, 0.2, 0.8, 0x2a2850), legR: limb(0.13, 0.8, 0.2, 0.8, 0x2a2850), armL: limb(-0.34, 1.38, 0.13, 0.56, baju), armR: limb(0.34, 1.38, 0.13, 0.56, baju) };
+  var o = { g: g, skala: skala, legL: limb(-0.13, 0.8, 0.2, 0.8, 0x2a2850), legR: limb(0.13, 0.8, 0.2, 0.8, 0x2a2850), armL: limb(-0.34, 1.38, 0.13, 0.56, baju), armR: limb(0.34, 1.38, 0.13, 0.56, baju) };
+  o.hp = new T.Group(); o.hp.visible = false; o.armR.add(o.hp); box(o.hp, 0.14, 0.27, 0.06, 0x111111, 0, -0.66, -0.07); box(o.hp, 0.11, 0.21, 0.01, 0x74c0fc, 0, -0.66, -0.11);
+  return o;
 }
 function ayun(n, s) { n.legL.rotation.x = s; n.legR.rotation.x = -s; n.armL.rotation.x = -s * 0.8; n.armR.rotation.x = s * 0.8; }
 function tempat(area, node, x, z, pose, jenis, rot, via) { return { area: area, node: node, x: x, z: z, pose: pose, jenis: jenis, rot: rot || 0, via: via || [] }; }
@@ -1067,6 +1127,10 @@ function dunia(L) {
   [[-7.6, -11, -2.6], [7.6, -11, 2.6]].forEach(function (b) { T_.taman.push(tempat("taman", "T" + (b[0] < 0 ? 1 : 2), b[0], b[1], "duduk", "umum", b[2])); });
   [[-2, -9.5], [2, -9.5], [8.6, -8.2], [-9, -8.6]].forEach(function (q, k) { T_.taman.push(tempat("taman", k % 2 ? "T2" : "T1", q[0], q[1], "berdiri", "umum", k * 1.6)); });
   churchSeats(L).forEach(function (s) { T_.gereja.push(tempat("gereja", "C", s.x, s.z, "duduk", "gereja", 0, [{ x: c.cx, z: c.z1 - 0.6 }, { x: c.cx, z: s.z + 1 }])); });
+  T_.kafe = []; T_.nongkrong = []; T_.pantai = [];
+  for (var k = 0; k < 6; k++) { var kx = -40.5 + (k % 3) * 3.8, kz = m + 15 + Math.floor(k / 3) * 4; [-0.95, 0.95].forEach(function (dx) { T_.kafe.push(tempat("kafe", "CF", kx + dx, kz, "duduk", "kafe", dx < 0 ? -P / 2 : P / 2)); }); }
+  [[19, m + 11], [26, m + 11], [-11, m + 11], [28, m + 1]].forEach(function (q) { [[0, 0, -P / 2], [1.1, 0, P / 2], [0.55, 0.9, 0], [-0.9, 0.7, -2.2]].forEach(function (o) { T_.nongkrong.push(tempat("nongkrong", "PT", q[0] + o[0], q[1] + o[1], "berdiri", "nongkrong", o[2])); }); });
+  for (var i5 = 0; i5 < 40; i5++) { var pas = Math.floor(i5 / 2), px = 23 + (pas % 10) * 4.2 + (i5 % 2) * 0.85, pz = m + 15 + Math.floor(pas / 10) * 5 + (pas % 3) * 0.7; T_.pantai.push(tempat("pantai", "PT", px, pz, pas % 2 ? "duduk" : "berdiri", "pantai", P)); }
   return T_;
 }
 function tempatRumah(n, mana) {
@@ -1075,13 +1139,21 @@ function tempatRumah(n, mana) {
   return tempat("rumah", node, p.x + 2.8, p.z + (n.kamar ? 2 : -2), "duduk", mana === "nonton" ? "nonton" : "umum", -Math.PI / 2, via);
 }
 function jadwal(n, w, giliran) { // mengembalikan nama tempat sesuai jam
-  var j = (w.jam - n.telat + 24) % 24, libur = w.hari === 0, pilih = function (a) { return a[(giliran + n.i) % a.length]; };
+  var j = (w.jam - n.telat + 24) % 24, libur = w.hari === 0, pilih = function (a) { return a[(giliran + (n.pacar ? n.pacar.i : n.i)) % a.length]; };
+  if (w.hari === 6 && j >= 18.5 && j < (n.peran === "murid" ? 21 : 23)) return "pantai"; // malam minggu
+  if (n.peran === "pemuda") {
+    if (j >= (w.hari === 6 ? 24 : 23.5) || j < 6) return "tidur";
+    if (j < 8) return "teras";
+    if (libur && j < 10) return "gereja";
+    if (j >= 19) return pilih(["nongkrong", "kafe", "taman", "nongkrong"]);
+    return pilih(["kafe", "teras", "taman", "warung"]);
+  }
   if (n.peran === "begadang") { if (j >= 2 && j < 9) return "tidur"; if (j >= 21 || j < 2) return pilih(["warung", "warung", "taman"]); }
   else if (j >= 21 || j < 5) return "tidur";
   if (j < 6.25) return "teras";
   if (libur && j >= 8 && j < 10) return "gereja";
   if (j >= 18 && j < 19) return "teras";
-  if (j >= 19) return pilih(["nonton", "warung", "nonton", "teras"]);
+  if (j >= 19) return pilih(n.peran === "murid" ? ["nonton", "teras"] : ["nonton", "warung", "kafe", "teras"]);
   if (n.peran === "murid") {
     if (!libur && j >= 6.25 && j < 12.5) return j >= 9.5 && j < 10 ? "kantin" : "kelas";
     if (j >= 15.5 && j < 18) return "lapang";
@@ -1104,20 +1176,33 @@ function resetResidents() { var N = R.npc; if (!N) return; N.list.forEach(functi
 function buildResidents(W, L) {
   R.jalur = jalurNodes(L); R.dunia = dunia(L);
   var warna = [0xe03131, 0x1c7ed6, 0x40c057, 0xfab005, 0x7048e8, 0xf06595, 0x22b8cf, 0xff8c42];
-  var peran = [], i; for (i = 0; i < 8; i++) peran.push("murid"); for (i = 0; i < 3; i++) peran.push("guru"); for (i = 0; i < 8; i++) peran.push("pekerja"); peran.push("santai", "santai", "santai", "begadang", "begadang");
+  var peran = [], i; for (i = 0; i < 8; i++) peran.push("murid"); for (i = 0; i < 3; i++) peran.push("guru"); for (i = 0; i < 8; i++) peran.push("pekerja"); peran.push("santai", "santai", "santai", "begadang", "begadang"); for (i = 0; i < 8; i++) peran.push("pemuda"); peran.push("tua", "tua", "tua", "tua");
   var hitung = {}, N = R.npc = { list: [], match: null }, m = L.maxZ;
   peran.forEach(function (p, idx) {
-    var rumah = idx % (BARIS * 2), n = makeNpc(W, 0, 0, warna[idx % 8], p === "murid" ? 0.75 : 1);
-    n.i = idx; n.peran = p; n.no = hitung[p] || 0; hitung[p] = n.no + 1; n.rumah = rumah; n.kamar = Math.floor(idx / (BARIS * 2)); n.telat = ((idx * 7) % 12) / 60; n.v = 2 + (idx % 4) * 0.25; n.jeda = 0; n.nextChat = 0;
+    var rumah = idx % (BARIS * 3), n = makeNpc(W, 0, 0, warna[idx % 8], p === "murid" ? 0.75 : 1);
+    n.i = idx; n.peran = p; n.no = hitung[p] || 0; hitung[p] = n.no + 1; n.rumah = rumah; n.kamar = Math.floor(idx / (BARIS * 3)); n.telat = ((idx * 7) % 12) / 60; n.v = 2 + (idx % 4) * 0.25; n.jeda = 0; n.nextChat = 0;
     var hp = rumahPos(rumah);
     n.garasi = { x: hp.x + 4.6, z: hp.z + 3 + n.kamar * -6 };
     n.parkir = p === "pekerja" ? { x: 45 + (n.no % 2) * 1.6, z: 11 + Math.floor(n.no / 2) * 1.6 } : { x: -12 + n.no * 2, z: m + 11 };
     if (p === "guru") n.motor = makeMotor(W, warna[(idx + 3) % 8]);
     if (p === "pekerja") { if (n.no % 4 === 0) { var mb = new T.Group(); mb.userData.hidup = true; W.add(mb); car(mb, 0, 0, warna[(idx + 1) % 8]); mb.children[0].position.y = 0; n.motor = mb; n.mobil = true; } else n.motor = makeMotor(W, warna[(idx + 5) % 8]); }
+    if (p === "tua") box(n.g, 0.42, 0.16, 0.4, 0xd5d5d5, 0, 1.83, 0.01);
+    if (p === "pemuda" && n.no % 2) { box(n.g, 0.44, 0.45, 0.12, 0x2b1d14, 0, 1.55, 0.2); }
+    if ((p === "pemuda" || p === "tua") && n.no % 2) n.pacar = N.list[idx - 1];
     N.list.push(n);
   });
   resetResidents();
   buildMatch(W, L);
+}
+
+/* ---------- HP ---------- */
+function modeHp(i, t) { var k = (Math.floor(t / 17) + i * 5) % 7; return k === 0 ? "telp" : k === 3 ? "main" : ""; }
+function pakaiHp(n, t) {
+  var boleh = !n.ride && n.g.visible && !(n.at.jenis && /tidur|kerja|belajar|ajar|makan|bola|gereja/.test(n.at.jenis) && !n.path.length);
+  var m = boleh ? modeHp(n.i, t) : ""; if (n.path.length && m === "main") m = "";
+  n.hp.visible = !!m; n.mhp = m; n.armR.rotation.z = 0;
+  if (m === "telp") { n.armR.rotation.x = 2.55; n.armR.rotation.z = 0.38; }
+  else if (m === "main") { n.armR.rotation.x = 1.15; n.armL.rotation.x = 1.0; }
 }
 
 /* ---------- pertandingan bola ---------- */
@@ -1200,7 +1285,12 @@ function updateResidents(t) {
     var nama = jadwal(n, w, giliran);
     if (!n.path.length) { var pl = cariTempat(n, nama); if (pl.x !== n.at.x || pl.z !== n.at.z) { n.tujuan = pl; n.path = rute(n, pl); n.jeda = 0; balon(n, n.g, null); } }
     if (nama === "lapang" && !n.path.length && n.at.jenis === "bola") { pemain.push(n); return; }
-    n.diam = gerakNpc(n, dt, t);
+    var p = n.pacar;
+    if (p && p.path.length && !p.ride && n.path.length && n.tujuan.area === p.tujuan.area) { // gandengan: ikut di samping
+      n.x = p.x + Math.cos(p.yaw) * 0.75; n.z = p.z - Math.sin(p.yaw) * 0.75; n.yaw = p.yaw;
+      n.path = [n.tujuan]; n.diam = false; n.g.visible = true; n.g.position.set(n.x, GY, n.z); n.g.rotation.set(0, n.yaw, 0);
+      var ay = p.jeda > 0 ? 0 : Math.sin(t * p.v * 4) * 0.6; ayun(n, ay); n.armL.rotation.x = 0.15; p.armR.rotation.x = 0.15; n.hp.visible = false;
+    } else { n.diam = gerakNpc(n, dt, t); pakaiHp(n, t); }
   });
   updateMatch(dt, t, pemain);
   pemain.forEach(function (n) { n.diam = true; });
@@ -1216,7 +1306,7 @@ function updateResidents(t) {
     if (!n.nextChat) n.nextChat = t + 1 + Math.random() * 14;
     if (t >= n.nextChat) {
       if (n.chat) { balon(n, n.g, null); n.nextChat = t + (n.jeda > 0 ? 3 : 8 + Math.random() * 14); }
-      else if (!n.ride) { var jenis = n.jeda > 0 || n.path.length ? "umum" : n.at.jenis === "bola" && !R.npc.match.main ? "umum" : n.at.jenis; balon(n, n.g, kalimat(jenis), 2.5); n.nextChat = t + 3; }
+      else if (!n.ride) { var jenis = n.mhp === "telp" ? "telp" : n.pacar && Math.random() < 0.6 ? "sayang" : n.jeda > 0 || n.path.length ? "umum" : n.at.jenis === "bola" && !R.npc.match.main ? "umum" : n.at.jenis; balon(n, n.g, kalimat(jenis), 2.5); n.nextChat = t + 3; }
       else n.nextChat = t + 3;
     }
   }
@@ -1244,7 +1334,7 @@ function playBlocked(x, z) {
 }
 function playGo(f) { // f: 0..2 lantai, -1 halaman
   var P = R.play, L = R.L; P.f = f;
-  setFloor(f < 0 ? 2 : f);
+  setFloor(f < 0 ? 2 : f); showCeiling(f);
   P.solid = solidBoxes(f);
   if (f < 0) { P.x = 0; P.z = L.maxZ + 1.6; P.yaw = 0; }
   else { P.x = 0; P.z = L.pz0 + 3.4; P.yaw = 0; }
@@ -1282,7 +1372,7 @@ function startPlay() {
 function stopPlay() {
   var P = R.play; if (!P) return;
   window.removeEventListener("keydown", P.kd); window.removeEventListener("keyup", P.kd);
-  P.ui.remove(); R.play = null; if ($("#jambar")) $("#jambar").style.display = "flex";
+  P.ui.remove(); R.play = null; showCeiling(-1); if ($("#jambar")) $("#jambar").style.display = "flex";
   $("#statusbar").style.display = ""; var fb = $("#floorbar"); if (fb) fb.style.display = "flex";
   labelDepth(false); setFloor(P.view);
 }
@@ -1301,7 +1391,7 @@ function updatePlay(dt, t) {
   var dekat = null, jarak = 2.6;
   Object.keys(R.avatars).forEach(function (id) { var a = R.avatars[id]; if (!a.agent || !a.group.visible) return; var d = a.group.position.distanceTo(new T.Vector3(P.x, a.group.position.y, P.z)); if (d < jarak && Math.abs(a.group.position.y + 1.6 - cam.position.y) < 1.5) { jarak = d; dekat = a; } });
   P.info.style.display = dekat ? "block" : "none";
-  if (dekat) P.info.textContent = dekat.agent.name + " · " + (dekat.status === "gereja" ? "Gereja" : (ST[dekat.status] || ST.istirahat).label || dekat.status);
+  if (dekat) P.info.textContent = dekat.agent.name + " · " + (dekat.status === "gereja" ? "Gereja" : dekat.status === "pantai" ? "Di pantai" : (ST[dekat.status] || ST.istirahat).label || dekat.status);
 }
 
 /* ---------- pilihan lantai ---------- */
@@ -1343,6 +1433,7 @@ function bench(p, x, z, turn) {
 }
 function lamp(p, x, z) {
   cyl(p, 0.07, 2.4, 0x3d3b52, x, GY + 1.2, z, 8); ball(p, 0.26, 0xfff3bf, x, GY + 2.5, z).material = R.lampMat;
+  var halo = new T.Mesh(geoCache("halo", function () { return new T.SphereGeometry(0.75, 10, 8); }), R.halo); halo.position.set(x, GY + 2.5, z); p.add(halo);
   var m = new T.Mesh(geoCache("pijar", function () { return new T.CircleGeometry(2.4, 20); }), R.pijar); m.rotation.x = -Math.PI / 2; m.position.set(x, GY + 0.1, z); p.add(m);
 }
 function car(p, x, z, color) {
@@ -1418,6 +1509,7 @@ function buildOutdoor(W, L) {
   buildSchool(W, L);
   buildBranch(W, L);
   buildHomes(W, L);
+  buildNight(W, L);
 }
 function applySun(L) {
   var o = L.out, cx = (o.minX + o.maxX) / 2, cz = (o.minZ + o.maxZ) / 2, ext = Math.hypot(o.maxX - o.minX, o.maxZ - o.minZ) / 2 + 2;
@@ -1454,7 +1546,8 @@ function makeAvatar(a) {
   else if (gaya === 2) mk(0.44, 0.1, 0.44, rambut, 0, 0.27, 0, av.head);
   else mk(0.14, 0.4, 0.14, rambut, 0, -0.08, 0.26, av.head);
   var barang = function (parent) { var q = new T.Group(); q.visible = false; parent.add(q); return q; };
-  var P = av.props = { cup: barang(av.armR), sendok: barang(av.armR), bet: barang(av.armR), stik: barang(av.armR), konsol: barang(av.body) };
+  var P = av.props = { cup: barang(av.armR), sendok: barang(av.armR), bet: barang(av.armR), stik: barang(av.armR), konsol: barang(av.body), hp: barang(av.armR) };
+  box(P.hp, 0.14, 0.27, 0.06, 0x111111, 0, -0.66, -0.07); box(P.hp, 0.11, 0.21, 0.01, 0x74c0fc, 0, -0.66, -0.11);
   box(P.cup, 0.17, 0.19, 0.17, 0xffffff, 0, -0.74, -0.04); box(P.cup, 0.13, 0.03, 0.13, 0x6b3f1d, 0, -0.64, -0.04);
   box(P.sendok, 0.04, 0.34, 0.04, 0xced4da, 0, -0.84, 0); box(P.sendok, 0.1, 0.08, 0.05, 0xced4da, 0, -1.02, 0);
   box(P.bet, 0.3, 0.32, 0.05, 0xe03131, 0, -0.88, 0); box(P.bet, 0.07, 0.14, 0.05, 0xa8713f, 0, -0.69, 0);
@@ -1520,6 +1613,11 @@ function syncWorld() {
       var ke = counters.malam || 0; counters.malam = ke + 1;
       if (ke % 5 !== 4) { var kasur = bedSpot(R.L, ke); st = "istirahat"; tgt = Object.assign({ zone: "pantry", sy: 0.3 }, kasur); } // tiap orang ke-5 begadang
     }
+    var hr = jamNow().hari;
+    if (st !== "kerja" && st !== "gereja" && hr === 6 && jamku >= 18.5 && jamku < 21) {
+      var pn = counters.pantai || 0; counters.pantai = pn + 1; st = "pantai";
+      tgt = { zone: "pantai", f: 0, x: 25 + (pn % 10) * 3.4, z: R.L.maxZ + 22 + (pn % 3) * 0.6, rot: Math.PI, sit: false };
+    }
     av.status = st; av.agent = a;
     if (st === "jalan") {
       if (!av.wander) { av.wander = true; av.key = "jalan"; av.tgt = null; av.path = []; av.sitTo = 0; av.wanderT = 0.5; if (!av.placed) placeAt(av, { zone: "corr", f: 2, x: 0.2, z: R.L.pz0 * 0.5, rot: 0.6 }); }
@@ -1537,6 +1635,11 @@ function placeAt(av, t) { av.placed = true; av.f = t.f == null ? 2 : t.f; av.pos
 function arrive(av) { var t = av.tgt; if (!t) return; av.tyaw = t.rot || 0; av.sitTo = t.sit ? 1 : 0; av.sy = t.sy || 0.3; }
 function planPath(av, t) {
   var tf = t.f == null ? 2 : t.f, fin = { x: t.x, z: t.z, zone: t.zone, f: tf };
+  if (av.zone === "pantai" || t.zone === "pantai") {
+    var M = R.L.maxZ, mulut = [{ x: 0, z: M + 1.6, zone: "luar", f: 0 }, { x: 22, z: M + 2, zone: "luar", f: 0 }, { x: 22, z: M + 13, zone: "pantai", f: 0 }];
+    if (t.zone === "pantai") { if (av.zone === "pantai") return [fin]; return planPath(av, liftPos(R.L, 0)).concat(mulut, [fin]); }
+    return mulut.slice().reverse().concat([liftPos(R.L, 0)], planPath({ zone: "pantry", f: 0, pos: liftPos(R.L, 0) }, t));
+  }
   var diLuar = av.zone === "gereja" || av.zone === "luar";
   if (diLuar || t.zone === "gereja") {
     var G = R.L, c = churchRect(G), jalan = G.maxZ + 1.5;
@@ -1575,7 +1678,7 @@ function wanderPick(av) {
   else if (r < 0.8) t = { zone: "pantry", x: -8 + Math.random() * 16, z: L.pz0 + 2.2 + Math.random() * 3.5, rot: Math.random() * 6 };
   else { var ks = L.order, rm = L.rooms[ks[Math.floor(Math.random() * ks.length)]]; t = { zone: rm.slug, x: rm.cx + (Math.random() - 0.5) * 6, z: rm.cz + 2.4 + Math.random() * 0.6, rot: Math.random() * 6 }; }
   t.f = t.zone === "pantry" ? Math.floor(Math.random() * 3) : 2;
-  var teman = Object.keys(R.avatars).map(function (id) { return R.avatars[id]; }).filter(function (o) { return o !== av && !o.path.length && o.tgt && !o.tgt.lie && !o.tgt.swim && o.zone !== "gereja"; });
+  var teman = Object.keys(R.avatars).map(function (id) { return R.avatars[id]; }).filter(function (o) { return o !== av && !o.path.length && o.tgt && !o.tgt.lie && !o.tgt.swim && !diHalaman(o.zone); });
   if (teman.length) { var o = teman[Math.floor(Math.random() * teman.length)]; t = { zone: o.zone, f: o.f, x: o.pos.x + 0.9, z: o.pos.z + 0.5, rot: Math.PI / 3 }; }
   av.tgt = t; av.path = planPath(av, t);
 }
@@ -1599,6 +1702,7 @@ function updateAvatars(dt, t) {
     else {
       switch (av.status) {
         case "kerja": if (sit) { aL = 1.15 + Math.sin(t * 13 + av.ph) * 0.1; aR = 1.15 + Math.sin(t * 13 + av.ph + 1.7) * 0.1; hx = 0.12 + Math.sin(t * 0.9 + av.ph) * 0.05; } else hy = Math.sin(t * 0.7 + av.ph) * 0.3; break;
+        case "pantai": hy = Math.sin(t * 0.5 + av.ph) * 0.5; break;
         case "gereja": aL = aR = 0.9; hx = 0.18 + Math.sin(t * 0.8 + av.ph) * 0.05; break;
         case "ngobrol": aR = -0.3 + Math.sin(t * 3 + av.ph) * 0.55; hy = Math.sin(t * 1.3 + av.ph) * 0.5; break;
         case "ngopi": aR = 2.05 + Math.sin(t * 1.5 + av.ph) * 0.05; hy = Math.sin(t * 0.6 + av.ph) * 0.2; break;
@@ -1610,7 +1714,7 @@ function updateAvatars(dt, t) {
     }
     av.legL.rotation.x = lL * (1 - k) + (Math.PI / 2) * k; av.legR.rotation.x = lR * (1 - k) + (Math.PI / 2) * k;
     av.armL.rotation.x = aL; av.armR.rotation.x = aR; av.head.rotation.y = hy; av.head.rotation.x = hx;
-    av.group.position.set(av.pos.x, av.f * FH - av.sy * k + bob, av.pos.z); av.group.visible = av.f === R.view || av.zone === "gereja" || av.zone === "luar"; av.group.rotation.y = av.yaw;
+    av.group.position.set(av.pos.x, av.f * FH - av.sy * k + bob, av.pos.z); av.group.visible = av.f === R.view || diHalaman(av.zone); av.group.rotation.y = av.yaw;
     var diam = !walking && !av.path.length && av.tgt, renang = diam && av.tgt.swim;
     if (diam && av.tgt.use && !av.wander) used[av.tgt.use] = true;
     if (renang) { // bolak-balik di kolam
@@ -1631,12 +1735,17 @@ function updateAvatars(dt, t) {
     if (p.sendok.visible) { av.armR.rotation.x = 0.8 + Math.max(0, Math.sin(t * 3.2 + av.ph)) * 1.2; av.armL.rotation.x = 0.8; }
     if (p.bet.visible) { av.armR.rotation.x = 1.1 + Math.sin(t * 5 + av.ph) * 0.8; av.body.position.x = Math.sin(t * 2.5 + av.ph) * 0.18; }
     if (p.stik.visible) { av.armR.rotation.x = 1.25 + Math.sin(t * 2 + av.ph) * 0.2; av.armL.rotation.x = 1.3; av.body.rotation.x = -0.22; }
+    var hpm = !renang && !tidur && !p.cup.visible && !p.sendok.visible && !p.bet.visible && !p.stik.visible && !p.konsol.visible && !(av.status === "kerja" && !walking) && av.status !== "gereja" ? modeHp(av.ph * 10 | 0, t) : "";
+    if (walking && hpm === "main") hpm = "";
+    p.hp.visible = !!hpm; av.mhp = hpm; av.armR.rotation.z = 0;
+    if (hpm === "telp") { av.armR.rotation.x = 2.55; av.armR.rotation.z = 0.38; }
+    else if (hpm === "main") { av.armR.rotation.x = 1.15; av.armL.rotation.x = 1.0; av.head.rotation.x = -0.3; }
     if (av.bubble) av.bubble.visible = !walking && !renang && av.status !== "gereja";
     agentChat(av, t, !walking);
   }
   updateDevices(t, used);
   updateLife(t);
-  if (S.selected && R.avatars[S.selected]) { var sa = R.avatars[S.selected]; R.ring.position.set(sa.pos.x, sa.f * FH + 0.1, sa.pos.z); R.ring.visible = sa.f === R.view || sa.zone === "gereja" || sa.zone === "luar"; }
+  if (S.selected && R.avatars[S.selected]) { var sa = R.avatars[S.selected]; R.ring.position.set(sa.pos.x, sa.f * FH + 0.1, sa.pos.z); R.ring.visible = sa.f === R.view || diHalaman(sa.zone); }
 }
 function setRing(id) { if (R.ring) R.ring.visible = !!id; }
 
