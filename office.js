@@ -435,8 +435,8 @@ function initScene() {
   R.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   R.renderer.setClearColor(0x000000, 0);
   R.scene = new T.Scene();
-  R.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 300);
-  ISO_DIR = new T.Vector3(1, 0.95, 1).normalize().multiplyScalar(80);
+  R.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 500);
+  ISO_DIR = new T.Vector3(1, 0.95, 1).normalize().multiplyScalar(180);
   R.target = new T.Vector3(0, 0, 12);
   R.scene.add(new T.HemisphereLight(0xeaf6ff, 0x8d7f66, 0.82));
   var sun = new T.DirectionalLight(0xfff0c8, 0.72); R.scene.add(sun); R.scene.add(sun.target); R.sun = sun;
@@ -478,7 +478,8 @@ function computeLayout() {
   var lantai = { ngopi: 0, makan: 0, istirahat: 1, main_game: 1 };
   Object.keys(lantai).forEach(function (k) { L.spots[k].forEach(function (p) { p.f = lantai[k]; }); });
   extraSpots(L);
-  L.out = { minX: -34, maxX: 39, minZ: -28, maxZ: L.maxZ + 4 }; // luas halaman luar
+  L.out = { minX: -48, maxX: 67, minZ: -38, maxZ: L.maxZ + 34 };
+  L.lihat = { minX: -34, maxX: 39, minZ: -28, maxZ: L.maxZ + 4 }; // luas halaman luar
   return L;
 }
 function pantrySpots(L) {
@@ -775,7 +776,7 @@ function addScreen(use, meshes, kind) { meshes.forEach(function (m) { m.material
 function updateDevices(t, used) {
   if (!R.fx) return;
   R.fx.pcTex.offset.y = (t * 0.5) % 1; R.fx.tvTex.offset.x = (Math.floor(t * 3) % 8) / 8; R.fx.airTex.offset.set((t * 0.05) % 1, (t * 0.08) % 1);
-  R.devices.forEach(function (d) { var m = used[d.use] ? R.fx[d.kind] : R.fx.off; d.meshes.forEach(function (x) { x.material = m; }); });
+  R.devices.forEach(function (d) { var m = d.kind === "pc" || used[d.use] ? R.fx[d.kind] : R.fx.off; d.meshes.forEach(function (x) { x.material = m; }); });
   R.balls.forEach(function (b, i) {
     var on = used[b.use];
     if (b.use === "pingpong") b.m.position.set(on ? b.x + Math.sin(t * 5) * 1.4 : b.x - 0.9, on ? b.y + Math.abs(Math.cos(t * 5)) * 0.45 : b.y, b.z);
@@ -805,10 +806,10 @@ function buildFood(F0, L) {
 function buildLife(W, L) {
   var life = R.life = { birds: [], cars: [], flies: [], ducks: [], steam: [], splash: [] };
   for (var i = 0; i < 6; i++) { var b = new T.Group(); W.add(b); box(b, 0.14, 0.12, 0.34, 0x343a40, 0, 0, 0); var kiri = box(b, 0.55, 0.04, 0.2, 0x495057, -0.32, 0, 0), kanan = box(b, 0.55, 0.04, 0.2, 0x495057, 0.32, 0, 0); life.birds.push({ g: b, l: kiri, r: kanan }); }
-  box(W, L.out.maxX - L.out.minX, 0.03, 1.5, 0x565866, (L.out.minX + L.out.maxX) / 2, GY + 0.02, L.maxZ + 3.1);
-  [0xe03131, 0xfab005, 0x1c7ed6].forEach(function (warna, n) { var g = new T.Group(); W.add(g); car(g, 0, 0, warna); life.cars.push({ g: g, off: n * 24 }); });
+  [0xe03131, 0xfab005, 0x1c7ed6].forEach(function (warna, n) { var g = new T.Group(); W.add(g); car(g, 0, 0, warna); life.cars.push({ g: g, off: n / 3, arah: n === 1 ? -1 : 1 }); });
+  buildResidents(W, L);
   for (var f = 0; f < 8; f++) life.flies.push({ m: box(W, 0.18, 0.03, 0.14, [0xff5d8f, 0xffd43b, 0xb197fc, 0xff8c42][f % 4], 0, 0, 0), x: f % 2 ? 8.4 : -8.4, z: L.minZ - 4.2 });
-  var zk = L.out.minZ + 5.2;
+  var zk = -22.8;
   for (var d = 0; d < 3; d++) { var bebek = new T.Group(); W.add(bebek); ball(bebek, 0.28, 0xfff3bf, 0, 0, 0); ball(bebek, 0.16, 0xfff3bf, 0, 0.27, -0.22); box(bebek, 0.1, 0.06, 0.14, 0xff8c42, 0, 0.25, -0.4); life.ducks.push({ g: bebek, z: zk }); }
   for (var k = 0; k < 6; k++) life.steam.push({ m: ball(R.floors[0], 0.11, 0xf8f9fa, 0, 0, 0), x: 5.0, z: L.pz0 + 0.7 });
   for (var q = 0; q < 16; q++) life.splash.push(ball(R.floors[1], 0.09, 0xffffff, 0, -3, 0));
@@ -819,13 +820,138 @@ function buildLife(W, L) {
 function updateLife(t) {
   var life = R.life, L = R.L; if (!life) return;
   life.birds.forEach(function (b, i) { var a = t * 0.22 + i * 0.5, r = 17 + (i % 3) * 3; b.g.position.set(4 + Math.cos(a) * r, 12 + Math.sin(t + i) * 0.6 + (i % 3), 6 + Math.sin(a) * r); b.g.rotation.y = -a; var kep = Math.sin(t * 9 + i) * 0.6; b.l.rotation.z = -kep; b.r.rotation.z = kep; });
-  var lebar = L.out.maxX - L.out.minX - 4;
-  life.cars.forEach(function (c) { c.g.position.set(L.out.minX + 2 + ((t * 5 + c.off) % lebar), 0, L.maxZ + 3.1); });
+  life.cars.forEach(function (c) {
+    var u = c.off + c.arah * t * 0.022, q = roadAt(L, u), r = roadAt(L, u + c.arah * 0.004), dx = r.x - q.x, dz = r.z - q.z, d = Math.hypot(dx, dz) || 1;
+    c.g.position.set(q.x - dz / d * 0.85, 0, q.z + dx / d * 0.85); c.g.rotation.y = Math.atan2(-dz, dx);
+  });
+  updateResidents(t);
   life.flies.forEach(function (f, i) { f.m.position.set(f.x + Math.sin(t * 0.9 + i * 2) * 1.4, 0.8 + Math.sin(t * 2.3 + i) * 0.35, f.z + Math.cos(t * 1.1 + i) * 1.1); f.m.scale.x = 0.35 + Math.abs(Math.sin(t * 14 + i)); });
   life.ducks.forEach(function (d, i) { var a = t * 0.35 + i * 2.1; d.g.position.set(Math.cos(a) * 2.8, 0.14 + Math.sin(t * 3 + i) * 0.03, d.z + Math.sin(a) * 1.5); d.g.rotation.y = Math.atan2(Math.sin(a), -Math.cos(a)); });
   life.steam.forEach(function (u, i) { var f = (t * 0.5 + i / 6) % 1; u.m.position.set(u.x + Math.sin(t * 2 + i) * 0.12, 1.4 + f * 1.1, u.z); var k = 0.4 + Math.sin(f * Math.PI); u.m.scale.set(k, k, k); });
   var perenang = Object.keys(R.avatars).map(function (id) { return R.avatars[id]; }).filter(function (a) { return a.tgt && a.tgt.swim && !a.path.length; });
   life.splash.forEach(function (m, i) { var a = perenang[i % 4]; if (!a) { m.position.set(0, -3, 0); return; } var f = (t * 1.8 + i * 0.13) % 1; m.position.set(a.pos.x + Math.cos(i * 2.4) * f * 0.8, 0.45 + Math.sin(f * Math.PI) * 0.45, a.pos.z + Math.sin(i * 2.4) * f * 0.8); });
+}
+
+/* ---------- jalan berkelok ---------- */
+function roadPoints(L) {
+  var m = L.maxZ;
+  return [[-42, m + 6], [-16, m + 4], [10, m + 9], [34, m + 4], [43, 30], [40, 10], [45, -14], [34, -33], [8, -34], [-16, -31], [-40, -34], [-44, -8], [-38, 14], [-45, 30]];
+}
+function roadAt(L, u) { // titik pada kurva tertutup, u = 0..1
+  var p = roadPoints(L), n = p.length, s = (((u % 1) + 1) % 1) * n, i = Math.floor(s), f = s - i;
+  var a = p[(i + n - 1) % n], b = p[i % n], c = p[(i + 1) % n], d = p[(i + 2) % n];
+  var cr = function (k) { return 0.5 * (2 * b[k] + (c[k] - a[k]) * f + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * f * f + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * f * f * f); };
+  return { x: cr(0), z: cr(1) };
+}
+function roadStrip(W, a, b, lebar, warna, y) {
+  var dx = b.x - a.x, dz = b.z - a.z, len = Math.round((Math.hypot(dx, dz) + 0.35) * 10) / 10;
+  var m = box(W, lebar, 0.03, len, warna, (a.x + b.x) / 2, y, (a.z + b.z) / 2); m.rotation.y = Math.atan2(dx, dz);
+}
+function buildRoad(W, L) {
+  var N = 220;
+  for (var i = 0; i < N; i++) {
+    var a = roadAt(L, i / N), b = roadAt(L, (i + 1) / N);
+    roadStrip(W, a, b, 4.2, 0xcfc9ba, GY + 0.012 + (i % 2) * 0.002);
+    roadStrip(W, a, b, 3.4, 0x4f515e, GY + 0.03 + (i % 2) * 0.002);
+    if (i % 3 === 0) roadStrip(W, a, b, 0.14, 0xffd43b, GY + 0.055);
+    if (i % 14 === 7) { var dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1; lamp(W, a.x + dz / d * 2.7, a.z - dx / d * 2.7); }
+  }
+  // gang ke sekolah dan ke kantor cabang
+  roadStrip(W, { x: -7, z: L.maxZ + 5 }, { x: -7, z: L.maxZ + 14 }, 2.6, 0xd9d2c3, GY + 0.07);
+  roadStrip(W, { x: 41, z: 9 }, { x: 50, z: 9 }, 2.6, 0xd9d2c3, GY + 0.07);
+}
+
+/* ---------- sekolah & kantor cabang ---------- */
+function bigSign(W, text, color, x, y, z, w) { var t = textSprite(text, { w: w, h: 72, stroke: color, dot: color, sw: w / 80 }); t.position.set(x, y, z); W.add(t); }
+function schoolRect(L) { return { x0: -30, x1: 16, z0: L.maxZ + 14, z1: L.maxZ + 32 }; }
+function buildSchool(W, L) {
+  var c = schoolRect(L), z0 = c.z0, tembok = 0xfff1d6, atap = 0xc0392b;
+  box(W, 46, 0.05, 18, 0xd9c7a3, -7, GY + 0.04, z0 + 9);
+  // tiga ruang kelas, bagian depan terbuka
+  [-24, -13, -2].forEach(function (x, k) {
+    box(W, 10, 0.08, 7, 0xb9d7ea, x, GY + 0.09, z0 + 4);
+    box(W, 10, 2.8, 0.25, tembok, x, 1.27, z0 + 0.5); box(W, 10.3, 0.35, 0.6, atap, x, 2.8, z0 + 0.5);
+    box(W, 0.25, 1.5, 7, tembok, x - 5, 0.62, z0 + 4); box(W, 0.25, 1.5, 7, tembok, x + 5, 0.62, z0 + 4);
+    [-3.4, 3.4].forEach(function (dx) { box(W, 3, 0.45, 0.2, atap, x + dx, 0.1, z0 + 7.5); });
+    box(W, 4, 1.3, 0.1, 0x1b4332, x, 1.45, z0 + 0.7); box(W, 1.2, 0.07, 0.05, 0xffffff, x - 0.8, 1.7, z0 + 0.77);
+    for (var r = 0; r < 2; r++) [-2.6, 0, 2.6].forEach(function (dx) { box(W, 1.3, 0.1, 0.7, 0xa8713f, x + dx, 0.55, z0 + 3 + r * 2); box(W, 0.1, 0.6, 0.1, 0x495057, x + dx, 0.25, z0 + 3 + r * 2); });
+    bigSign(W, "Kelas " + (k + 1), "#1c7ed6", x, 3.6, z0 + 0.6, 200);
+  });
+  // lapangan bola + gawang + tiang bendera
+  box(W, 17, 0.07, 8, 0x3f9e4d, -13, GY + 0.08, z0 + 13); box(W, 0.15, 0.09, 8, 0xffffff, -13, GY + 0.09, z0 + 13);
+  [-21.2, -4.8].forEach(function (x) { [-1.6, 1.6].forEach(function (dz) { box(W, 0.14, 1.5, 0.14, 0xffffff, x, 0.6, z0 + 13 + dz); }); box(W, 0.14, 0.14, 3.34, 0xffffff, x, 1.35, z0 + 13); });
+  cyl(W, 0.08, 5.5, 0xced4da, 8, GY + 2.75, z0 + 4, 8); box(W, 1.6, 0.5, 0.06, 0xe03131, 8.85, 5.1, z0 + 4); box(W, 1.6, 0.5, 0.06, 0xffffff, 8.85, 4.6, z0 + 4);
+  [[12, 3], [13, 9], [10, 15], [-29, 12]].forEach(function (q) { tree(W, q[0], z0 + q[1], 1.1); });
+  bigSign(W, "Sekolah", "#c0392b", -7, 5.2, z0 + 9, 260);
+}
+function buildBranch(W, L) {
+  box(W, 17, 0.08, 26, 0xc9c7e0, 57.5, GY + 0.07, 11);
+  // gedung tinggi di belakang
+  box(W, 16, 8, 6, 0x5f7a99, 57.5, 3.9, -5); box(W, 16.4, 0.4, 6.4, 0x2d3e55, 57.5, 8, -5);
+  for (var lt = 0; lt < 3; lt++) for (var j = 0; j < 6; j++) box(W, 1.7, 1.4, 0.1, 0xa5d8ff, 51 + j * 2.6, 1.6 + lt * 2.3, -1.95);
+  // ruang kerja terbuka
+  box(W, 0.25, 1.6, 20, 0xdcdaf0, 65.8, 0.65, 12); box(W, 16, 0.45, 0.2, 0x9d92ff, 57.5, 0.1, 23.9);
+  var n = 0;
+  for (var r = 0; r < 4; r++) [53, 58, 63].forEach(function (x) { var dg = makeDesk(W, x, 4 + r * 4.6, [0x22b8cf, 0x40c057, 0xf59f00][n % 3], n % 2 === 0); addScreen("pc:cabang:" + n, dg.userData.screens, "pc"); n++; });
+  plant(W, 50.5, 23, 1.6); plant(W, 64.8, 23, 1.6);
+  bigSign(W, "Kantor Cabang", "#22b8cf", 57.5, 9.4, -5, 360);
+}
+
+/* ---------- warga (NPC): bukan agen, hanya penghuni halaman ---------- */
+function makeNpc(W, x, z, baju, skala) {
+  var g = new T.Group(); g.position.set(x, GY, z); g.scale.set(skala, skala, skala); g.userData.hidup = true; W.add(g);
+  box(g, 0.5, 0.62, 0.3, baju, 0, 1.11, 0); box(g, 0.36, 0.36, 0.34, 0xe8b98f, 0, 1.6, 0); box(g, 0.4, 0.14, 0.38, 0x2b1d14, 0, 1.82, 0.01);
+  box(g, 0.06, 0.06, 0.02, 0x15142e, -0.09, 1.62, -0.175); box(g, 0.06, 0.06, 0.02, 0x15142e, 0.09, 1.62, -0.175);
+  var limb = function (lx, ly, w, hh, warna) { var a = new T.Group(); a.position.set(lx, ly, 0); g.add(a); box(a, w, hh, w, warna, 0, -hh / 2, 0); return a; };
+  return { g: g, legL: limb(-0.13, 0.8, 0.2, 0.8, 0x2a2850), legR: limb(0.13, 0.8, 0.2, 0.8, 0x2a2850), armL: limb(-0.34, 1.38, 0.13, 0.56, baju), armR: limb(0.34, 1.38, 0.13, 0.56, baju) };
+}
+function buildResidents(W, L) {
+  var N = R.npc = { jalan: [], diam: [], bola: [], ball: null }, m = L.maxZ, sc = schoolRect(L);
+  var warna = [0xe03131, 0x1c7ed6, 0x40c057, 0xfab005, 0x7048e8, 0xf06595, 0x22b8cf, 0xff8c42];
+  var rute = [
+    [[-11.4, -6], [-11.4, 30], [-12.2, 30], [-12.2, -6]],
+    [[-9, -6], [9, -6], [9, -9], [-9, -9]],
+    [[25, 4], [26, 4], [26, 33], [25, 33]],
+    [[-20, m + 1.7], [22, m + 1.7], [22, m + 2.3], [-20, m + 2.3]],
+    [[-7, m + 13], [6, m + 15], [6, m + 23], [11, m + 23], [11, m + 13]],
+    [[48, 8], [48, 24], [49, 24], [49, 8]]
+  ];
+  rute.forEach(function (r, i) {
+    var panjang = 0, seg = r.map(function (a, j) { var b = r[(j + 1) % r.length], d = Math.hypot(b[0] - a[0], b[1] - a[1]); panjang += d; return { a: a, b: b, d: d }; });
+    for (var k = 0; k < 3; k++) N.jalan.push(Object.assign(makeNpc(W, r[0][0], r[0][1], warna[(i * 3 + k) % 8], k === 2 ? 0.75 : 1), { seg: seg, panjang: panjang, off: k * panjang / 3 + i, v: 1.1 + ((i + k) % 3) * 0.35 }));
+  });
+  var diam = function (x, z, c, sk, duduk, rot, gaya) { var n = makeNpc(W, x, z, c, sk); n.g.rotation.y = rot; n.duduk = duduk; n.gaya = gaya; n.y = duduk ? GY - 0.25 * sk : GY; N.diam.push(n); };
+  [-24, -13, -2].forEach(function (x) { // murid & guru
+    for (var r = 0; r < 2; r++) [-2.6, 0, 2.6].forEach(function (dx, j) { diam(x + dx, sc.z0 + 3.75 + r * 2, warna[(j + r * 3) % 8], 0.72, true, 0, "tulis"); });
+    diam(x + 1.6, sc.z0 + 1.6, 0x343a40, 1, false, Math.PI, "ajar");
+  });
+  for (var d = 0; d < 9; d++) diam(53 + (d % 3) * 5, 5 + Math.floor(d / 3) * 4.6, warna[(d + 2) % 8], 1, true, 0, "tulis");
+  diam(-7.6, L.minZ - 7, 0x7048e8, 1, true, -2.6, "santai"); diam(7.6, L.minZ - 7, 0xe8590c, 1, true, 2.6, "santai");
+  diam(8.6, -8.2, 0x2b8a3e, 1, false, 0.6, "siram"); diam(-24, m + 1.4, 0xffffff, 1, false, 2.2, "ajar");
+  for (var b = 0; b < 6; b++) N.bola.push(Object.assign(makeNpc(W, -13, sc.z0 + 13, b % 2 ? 0xe03131 : 0x1c7ed6, 0.75), { i: b }));
+  N.ball = ball(W, 0.22, 0xffffff, -13, 0.15, sc.z0 + 13); N.ball.userData.hidup = true; N.z = sc.z0 + 13;
+}
+function ayun(n, s) { n.legL.rotation.x = s; n.legR.rotation.x = -s; n.armL.rotation.x = -s * 0.8; n.armR.rotation.x = s * 0.8; }
+function updateResidents(t) {
+  var N = R.npc; if (!N) return;
+  N.jalan.forEach(function (n) {
+    var d = (n.off + t * n.v) % n.panjang, i = 0; while (i < n.seg.length - 1 && d > n.seg[i].d) { d -= n.seg[i].d; i++; }
+    var s = n.seg[i], f = s.d ? d / s.d : 0, dx = s.b[0] - s.a[0], dz = s.b[1] - s.a[1];
+    n.g.position.set(s.a[0] + dx * f, GY + Math.abs(Math.sin(t * n.v * 4 + n.off)) * 0.04, s.a[1] + dz * f); n.g.rotation.y = Math.atan2(-dx, -dz); ayun(n, Math.sin(t * n.v * 4 + n.off) * 0.6);
+  });
+  N.diam.forEach(function (n, i) {
+    n.g.position.y = n.y + Math.sin(t * 2 + i) * 0.012;
+    if (n.duduk) { n.legL.rotation.x = n.legR.rotation.x = Math.PI / 2; }
+    if (n.gaya === "tulis") { n.armL.rotation.x = 1.1; n.armR.rotation.x = 1.1 + Math.sin(t * 9 + i) * 0.12; }
+    else if (n.gaya === "ajar") { n.armR.rotation.x = 1.6 + Math.sin(t * 2.4 + i) * 0.6; }
+    else if (n.gaya === "siram") { n.armL.rotation.x = n.armR.rotation.x = 1.0 + Math.sin(t * 1.5) * 0.25; }
+  });
+  var bx = -13 + Math.sin(t * 0.7) * 6.5, bz = N.z + Math.sin(t * 1.3) * 2.6;
+  N.ball.position.set(bx, 0.15 + Math.abs(Math.sin(t * 5)) * 0.3, bz);
+  N.bola.forEach(function (n) {
+    var tx = -13 + Math.sin(t * 0.7 - 0.35 - n.i * 0.22) * 6.5 + ((n.i % 3) - 1) * 1.3, tz = N.z + Math.sin(t * 1.3 - 0.4 - n.i * 0.2) * 2.6 + (n.i % 2 ? 0.9 : -0.9);
+    var dx = tx - n.g.position.x, dz = tz - n.g.position.z; n.g.position.set(tx, GY, tz); if (dx || dz) n.g.rotation.y = Math.atan2(-dx, -dz); ayun(n, Math.sin(t * 9 + n.i) * 0.8);
+  });
 }
 
 /* ---------- mode main: jalan sendiri pakai analog ---------- */
@@ -971,7 +1097,7 @@ function buildOutdoor(W, L) {
   box(W, 1.6, 0.04, 16, 0xd9d2c3, 0, GY + 0.03, L.minZ - 10);
 
   // ----- air terjun (di belakang gedung) -----
-  var back = o.minZ + 1.6;
+  var back = -26.4;
   [[-6.2, 2.6, 2.4, 0x8d8a86], [-3.9, 3.8, 2.2, 0x7b7874], [0, 4.6, 2.0, 0x6f6c69], [3.9, 3.6, 2.2, 0x807d79], [6.2, 2.2, 2.4, 0x938f8a]].forEach(function (k, i) {
     var wd = i === 2 ? 5.8 : 2.6; box(W, wd, k[1], k[2], k[3], k[0], GY + k[1] / 2, back);
     ball(W, 0.95, k[3], k[0] + (i < 2 ? -0.5 : i > 2 ? 0.5 : -2.6), GY + k[1], back);
@@ -1017,12 +1143,15 @@ function buildOutdoor(W, L) {
   cyl(PK, 0.07, 2, 0x3d3b52, 12, GY + 1, p0 - 1.2, 8);
   var sign = textSprite("P  Parkir", { w: 260, h: 72, bg: "#1c7ed6", stroke: "#ffffff", sw: 2.2 }); sign.position.set(12, GY + 2.4, p0 - 1.2); PK.add(sign);
   buildChurch(W, L);
+  buildRoad(W, L);
+  buildSchool(W, L);
+  buildBranch(W, L);
 }
 function applySun(L) {
   var o = L.out, cx = (o.minX + o.maxX) / 2, cz = (o.minZ + o.maxZ) / 2, ext = Math.hypot(o.maxX - o.minX, o.maxZ - o.minZ) / 2 + 2;
   var sun = R.sun, c = sun.shadow.camera;
-  sun.target.position.set(cx, 0, cz); sun.position.set(cx + 22, 42, cz - 4);
-  c.left = c.bottom = -ext; c.right = c.top = ext; c.near = 1; c.far = 140; c.updateProjectionMatrix();
+  sun.target.position.set(cx, 0, cz); sun.position.set(cx + 66, 126, cz - 12);
+  c.left = c.bottom = -ext; c.right = c.top = ext; c.near = 1; c.far = 340; c.updateProjectionMatrix();
   R.world.traverse(function (m) { if (m.isMesh) { var mt = m.material; m.receiveShadow = true; m.castShadow = !mt.transparent && !mt.isMeshBasicMaterial; } });
   R.renderer.shadowMap.needsUpdate = true;
 }
@@ -1243,13 +1372,13 @@ function resize() {
 function fitCamera(reset) {
   if (!R.ok || !R.L) return;
   var st = $("#stage"), w = st.clientWidth, hh = st.clientHeight; if (!w || !hh) return;
-  var asp = w / hh, L = R.L.out;
+  var asp = w / hh, L = R.L.lihat;
   R.cam.zoom = 1; R.cam.position.copy(R.target).add(ISO_DIR); R.cam.lookAt(R.target); R.cam.updateMatrixWorld(); R.cam.updateProjectionMatrix();
   var inv = R.cam.matrixWorldInverse, mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
   [L.minX, L.maxX].forEach(function (x) { [L.minZ, L.maxZ].forEach(function (z) { [-0.6, 2 * FH + 3.4].forEach(function (y) { var v = new T.Vector3(x, y, z).applyMatrix4(inv); mnx = Math.min(mnx, v.x); mxx = Math.max(mxx, v.x); mny = Math.min(mny, v.y); mxy = Math.max(mxy, v.y); }); }); });
   var fw = mxx - mnx, fh = mxy - mny, bottomPad = 90 / hh * FRUS * 1.0;
   R.fit = Math.min((FRUS * asp) / (fw * 1.05), (FRUS - bottomPad) / (fh * 1.02));
-  R.minZ = R.fit * 0.85; R.maxZ = R.fit * 8;
+  R.minZ = R.fit * 0.45; R.maxZ = R.fit * 8;
   if (reset || !R.fitted) { R.zoom = R.fit * (asp < 0.8 ? 2.4 : 1.2); R.fitted = true; R.target.set(4, 0, (R.L.minZ + R.L.maxZ) / 2); R.cx = (mnx + mxx) / 2; }
   R.zoom = clamp(R.zoom, R.minZ, R.maxZ); clampTarget(); placeCam();
 }
