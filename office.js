@@ -438,20 +438,27 @@ function initScene() {
   R.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 300);
   ISO_DIR = new T.Vector3(1, 0.95, 1).normalize().multiplyScalar(80);
   R.target = new T.Vector3(0, 0, 12);
-  R.scene.add(new T.HemisphereLight(0xdcd8ff, 0x2a2650, 0.95));
-  var sun = new T.DirectionalLight(0xffffff, 0.75); sun.position.set(14, 30, 8); R.scene.add(sun);
+  R.scene.add(new T.HemisphereLight(0xeaf6ff, 0x8d7f66, 0.82));
+  var sun = new T.DirectionalLight(0xfff0c8, 0.72); R.scene.add(sun); R.scene.add(sun.target); R.sun = sun;
+  R.renderer.shadowMap.enabled = true; R.renderer.shadowMap.type = T.PCFSoftShadowMap;
+  R.renderer.shadowMap.autoUpdate = false; // hanya dihitung saat kantor dibangun, hemat baterai HP
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
+  $("#cv").style.background = "radial-gradient(circle at 84% 9%, #fffbe0 0, #ffe680 4%, rgba(255,230,128,.45) 9%, rgba(255,230,128,0) 24%), linear-gradient(180deg, #6fbdf5 0%, #bfe6ff 55%, #e9f7ff 100%)";
   R.world = new T.Group(); R.crowd = new T.Group(); R.scene.add(R.world); R.scene.add(R.crowd);
   var ring = new T.Mesh(new T.RingGeometry(0.55, 0.72, 28), new T.MeshBasicMaterial({ color: 0xa79bff, side: T.DoubleSide, transparent: true, opacity: 0.95, depthTest: false }));
   ring.rotation.x = -Math.PI / 2; ring.renderOrder = 5; ring.visible = false; R.scene.add(ring); R.ring = ring;
-  R.ok = true;
+  R.ok = true; R.view = 2;
   bindInput();
   if (window.ResizeObserver) new ResizeObserver(resize).observe($("#stage")); else window.addEventListener("resize", resize);
   document.addEventListener("visibilitychange", function () { R.last = 0; });
   $("#cv").addEventListener("webglcontextlost", function (e) { e.preventDefault(); toast("Tampilan 3D terhenti (memori grafis penuh). Muat ulang halaman.", "warn"); });
   requestAnimationFrame(loop);
+  setInterval(function () { if (S.agents.length) syncWorld(); }, 20000);
 }
 
 /* ---------- layout & dunia ---------- */
+var FH = 3.4; // tinggi tiap lantai: 0 = dapur & gudang, 1 = santai, 2 = kantor
+function liftPos(L, f) { return { x: 0, z: L.pz0 + 2.2, zone: "pantry", f: f }; }
 function computeLayout() {
   var divs = S.divisions, rows = Math.max(1, Math.ceil(divs.length / 2));
   var L = { rooms: {}, rows: rows, order: [] };
@@ -466,8 +473,12 @@ function computeLayout() {
     L.order.push(d.slug);
   });
   var lastCz = (rows - 1) * 8; L.pz0 = lastCz + 4.5; L.pcz = L.pz0 + 3.5; L.entry = { x: 0, z: L.pz0 + 1 };
-  L.minX = -10; L.maxX = 10; L.minZ = -4; L.maxZ = L.pz0 + 7.5;
+  L.minX = -10; L.maxX = 24; L.minZ = -4; L.maxZ = L.pz0 + 7.5;
   L.spots = pantrySpots(L);
+  var lantai = { ngopi: 0, makan: 0, istirahat: 1, main_game: 1 };
+  Object.keys(lantai).forEach(function (k) { L.spots[k].forEach(function (p) { p.f = lantai[k]; }); });
+  extraSpots(L);
+  L.out = { minX: -34, maxX: 39, minZ: -28, maxZ: L.maxZ + 4 }; // luas halaman luar
   return L;
 }
 function pantrySpots(L) {
@@ -484,7 +495,7 @@ function pantrySpots(L) {
   return s;
 }
 
-function disposeGroup(g) { while (g.children.length) { var c = g.children[0]; g.remove(c); if (c.material && c.material.map) c.material.map.dispose(); if (c.material && c.userData.ownMat) c.material.dispose(); } }
+function disposeGroup(g) { while (g.children.length) { var c = g.children[0]; g.remove(c); disposeGroup(c); if (c.material && c.material.map) c.material.map.dispose(); if (c.material && c.userData.ownMat) c.material.dispose(); } }
 
 function textSprite(lines, opt) {
   opt = opt || {};
@@ -501,7 +512,7 @@ function textSprite(lines, opt) {
   g.fillText(t, tx, H / 2 + 1);
   var tex = new T.CanvasTexture(c); tex.minFilter = T.LinearFilter; tex.generateMipmaps = false;
   var sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
-  sp.renderOrder = 10; sp.scale.set((opt.sw || 1.9), (opt.sw || 1.9) * H / W, 1); sp.userData.ownMat = true;
+  sp.material.depthTest = !!R.play; sp.renderOrder = 10; sp.scale.set((opt.sw || 1.9), (opt.sw || 1.9) * H / W, 1); sp.userData.ownMat = true;
   return sp;
 }
 
@@ -513,7 +524,7 @@ function makeDesk(parent, x, z, accent, wood) {
   box(g, 0.12, 0.16, 0.12, 0x2a2850, 0, 0.9, -0.2);
   [-0.42, 0.42].forEach(function (mx) {
     box(g, 0.78, 0.5, 0.05, 0x15142e, mx, 1.22, -0.22);
-    var sc = box(g, 0.7, 0.42, 0.02, mix(accent, 0.35), mx, 1.22, -0.19, { basic: false }); sc.material = new T.MeshBasicMaterial({ color: mix(accent, 0.4) });
+    var sc = box(g, 0.7, 0.42, 0.02, mix(accent, 0.35), mx, 1.22, -0.19); (g.userData.screens = g.userData.screens || []).push(sc);
   });
   box(g, 0.6, 0.03, 0.22, 0x2a2850, 0, 0.84, 0.18);
   var ch = new T.Group(); ch.position.set(0, 0, 1.0); g.add(ch);
@@ -543,6 +554,9 @@ function buildWorld() {
   box(W, bw + 0.8, 0.06, 0.2, 0x7c5cff, cx0, -0.1, L.maxZ + 0.4);
   box(W, 0.2, 0.06, bd + 0.8, 0x7c5cff, L.maxX + 0.4, -0.1, cz0);
   box(W, bw, 0.12, bd, 0xc9c7e0, cx0, -0.06, cz0);
+  R.devices = []; R.balls = []; initFx();
+  var F = R.floors = [0, 1, 2].map(function (i) { var g = new T.Group(); g.position.y = i * FH; R.world.add(g); return g; });
+  W = F[2]; // lantai 3: kantor
   L.order.forEach(function (slug) {
     var r = L.rooms[slug], col = r.div.color || "#7c5cff", rw = 9, rd = 7;
     box(W, rw, 0.12, rd, mix(col, 0.82), r.cx, 0.0, r.cz);
@@ -562,27 +576,67 @@ function buildWorld() {
     if (r.col) box(W, 0.08, 0.5, rd, 0x9d92ff, r.cx + rw / 2 - 0.05, 0.3, r.cz, glass);
     else { var sg = (rd - 1.8) / 2; [-1, 1].forEach(function (s) { box(W, 0.08, 0.5, sg, 0x9d92ff, r.cx + rw / 2 - 0.05, 0.3, r.cz + s * (0.9 + sg / 2), glass); }); }
     // meja
-    r.desks.forEach(function (d, i) { makeDesk(W, d.x, d.z, hexNum(col), (i + L.order.indexOf(slug)) % 3 === 0); });
+    r.desks.forEach(function (d, i) { var dg = makeDesk(W, d.x, d.z, hexNum(col), (i + L.order.indexOf(slug)) % 3 === 0); addScreen("pc:" + slug + ":" + i, dg.userData.screens, "pc"); });
     plant(W, r.cx + (r.col ? 3.9 : -3.9), r.cz - 2.9, 1); plant(W, r.cx + (r.col ? 3.9 : -3.9), r.cz + 3.0, 0.85);
     var tag = textSprite(r.div.name, { w: 360, h: 72, stroke: col, dot: col, fs: 30, sw: 2.6 }); tag.position.set(r.cx - (r.col ? 1.8 : 1.3), 3.1, r.cz - rd / 2 + 0.4); W.add(tag);
   });
-  buildPantry(W, L, wallC, trim, WH);
+  buildLobby(W, L, wallC, trim, WH);
+  buildKitchen(F[0], L, wallC, trim, WH);
+  buildLounge(F[1], L, wallC, trim, WH);
+  buildWing(F[0], F[1], F[2], L);
+  F.forEach(function (g, i) { liftDoor(g, L); if (i) slab(g, L); if (i < 2) shell(g, L, wallC, trim); });
+  W = R.world;
+  buildOutdoor(W, L);
+  buildFood(F[0], L);
+  applySun(L);
+  buildLife(R.world, L);
+  setFloor(R.view);
   // petakan kursi/slot
   R.hits = [];
 }
 function hexNum(s) { return new T.Color(s).getHex(); }
 
-function buildPantry(W, L, wallC, trim, WH) {
-  var z0 = L.pz0, pcz = L.pcz, P = Math.PI;
-  box(W, 19, 0.12, 7, 0xe6d3bd, 0, 0.0, pcz);
-  box(W, 8.2, 0.03, 4.4, 0x2f9e8f, 4.5, 0.075, z0 + 2.3); // karpet lounge
-  box(W, 6.2, 0.03, 3.4, 0x7c5cff, -7.0, 0.075, z0 + 5.9);
-  // dinding utara pantry dengan celah koridor
+function zoneWall(W, z0, wallC, trim, WH) {
   [[-5.1, 8.8], [5.1, 8.8]].forEach(function (s) { box(W, s[1], WH, 0.2, wallC, s[0], WH / 2, z0 + 0.1); box(W, s[1], 0.18, 0.26, trim, s[0], WH, z0 + 0.1); });
-  windowsOn(W, -5.1, z0 + 0.1, 7, "x", 3); windowsOn(W, 5.1, z0 + 0.1, 7, "x", 3);
-  box(W, 0.2, WH, 7, wallC, -9.4, WH / 2, pcz); box(W, 0.26, 0.18, 7, trim, -9.4, WH, pcz); windowsOn(W, -9.4, pcz, 5, "z", 2);
-  box(W, 19, 0.5, 0.08, 0x9d92ff, 0, 0.3, z0 + 6.95, { transparent: true, opacity: 0.38 });
-  box(W, 0.08, 0.5, 7, 0x9d92ff, 9.45, 0.3, pcz, { transparent: true, opacity: 0.38 });
+}
+function sign(W, text, color, x, z, w) { var t = textSprite(text, { w: w || 380, h: 72, stroke: color, dot: color, sw: 2.8 }); t.position.set(x, 3.0, z); W.add(t); }
+function slab(g, L) { var cz = (L.minZ + L.maxZ) / 2, bd = L.maxZ - L.minZ, cx = (L.minX + L.maxX) / 2, bw = L.maxX - L.minX; box(g, bw + 0.8, 0.3, bd + 0.8, 0x39356f, cx, -0.27, cz); box(g, bw, 0.12, bd, 0xc9c7e0, cx, -0.07, cz); }
+// dinding luar lantai 1 & 2 (belakang + barat penuh, depan + timur rendah supaya isi terlihat)
+function shell(g, L, wallC, trim) {
+  var cz = (L.minZ + L.maxZ) / 2, bd = L.maxZ - L.minZ, hh = FH - 0.42, glass = { transparent: true, opacity: 0.38 };
+  var cx = (L.minX + L.maxX) / 2, bw = L.maxX - L.minX, E = L.maxX;
+  box(g, bw, hh, 0.2, wallC, cx, hh / 2, L.minZ + 0.1); windowsOn(g, cx, L.minZ + 0.1, bw - 2, "x", 10);
+  box(g, 0.2, hh, bd, wallC, -9.9, hh / 2, cz); windowsOn(g, -9.9, cz, bd - 2, "z", 10);
+  box(g, bw, 0.5, 0.08, 0x9d92ff, cx, 0.3, L.maxZ - 0.05, glass); box(g, 0.08, 0.5, bd, 0x9d92ff, E - 0.05, 0.3, cz, glass);
+  [L.minZ + 0.2, cz, L.maxZ - 0.2].forEach(function (z) { box(g, 0.35, FH - 0.3, 0.35, trim, E - 0.2, (FH - 0.3) / 2, z); });
+  box(g, 0.35, FH - 0.3, 0.35, trim, -9.8, (FH - 0.3) / 2, L.maxZ - 0.2);
+}
+function liftDoor(g, L) {
+  var p = liftPos(L, 0);
+  box(g, 1.5, 0.05, 1.5, 0x495057, p.x, 0.1, p.z); box(g, 1.2, 0.06, 1.2, 0xffd43b, p.x, 0.11, p.z);
+  [-0.8, 0.8].forEach(function (dx) { box(g, 0.12, 2.3, 0.12, 0xadb5bd, p.x + dx, 1.15, p.z - 0.75); });
+  box(g, 1.72, 0.2, 0.2, 0x495057, p.x, 2.3, p.z - 0.75);
+  var t = textSprite("Lift", { w: 160, h: 64, sw: 1.0 }); t.position.set(p.x, 2.7, p.z - 0.75); g.add(t);
+}
+function rack(g, x, z, seed) {
+  var cols = [0xc99a5b, 0xb08050, 0x4dabf7, 0xe8590c, 0x69db7c];
+  [-1.5, 1.5].forEach(function (dx) { box(g, 0.1, 2.1, 0.8, 0x495057, x + dx, 1.05, z); });
+  [0.35, 1.05, 1.75].forEach(function (y, r) {
+    box(g, 3.1, 0.08, 0.85, 0xadb5bd, x, y, z);
+    for (var i = 0; i < 4; i++) box(g, 0.55, 0.45, 0.6, cols[(seed + r + i * 2) % cols.length], x - 1.05 + i * 0.7, y + 0.27, z);
+  });
+}
+function buildKitchen(W, L, wallC, trim, WH) {
+  var z0 = L.pz0;
+  box(W, 19.6, 0.04, z0 - L.minZ - 0.4, 0xb9bcc6, 0, 0.02, (L.minZ + z0) / 2); // lantai gudang
+  box(W, 19.6, 0.05, 7, 0xf1e3c8, 0, 0.03, L.pcz); // lantai dapur
+  zoneWall(W, z0, wallC, trim, WH);
+  // gudang persediaan
+  var n = 0;
+  for (var z = L.minZ + 2; z < z0 - 3; z += 3.6) [-6, 5].forEach(function (x) { rack(W, x, z, n++); });
+  for (var p = L.minZ + 3.8; p < z0 - 4; p += 7.2) { box(W, 1.6, 0.14, 1.6, 0x8a6544, -0.6, 0.09, p); box(W, 0.7, 0.7, 0.7, 0xc99a5b, -0.95, 0.51, p - 0.35); box(W, 0.7, 0.7, 0.7, 0xb08050, -0.2, 0.51, p + 0.3); box(W, 0.6, 0.6, 0.6, 0xc99a5b, -0.6, 1.16, p); }
+  sign(W, "Gudang Persediaan", "#22b8cf", -3.5, L.minZ + 0.8, 420);
+  // dapur
   // konter kopi
   box(W, 5, 0.95, 0.75, 0xf2f0fa, -6.0, 0.47, z0 + 0.7); box(W, 5.1, 0.07, 0.85, 0x6b4a32, -6.0, 0.98, z0 + 0.7);
   box(W, 0.5, 0.45, 0.4, 0x2a2850, -7.4, 1.25, z0 + 0.7); box(W, 0.3, 0.3, 0.3, 0xe8590c, -5.2, 1.18, z0 + 0.7);
@@ -592,16 +646,390 @@ function buildPantry(W, L, wallC, trim, WH) {
     var lg = new T.Mesh(new T.CylinderGeometry(0.08, 0.08, 0.75, 8), mat(0x4b4870)); lg.position.set(t[0], 0.38, t[1]); W.add(lg);
     [[-1.35, 0], [1.35, 0], [0, -1.35], [0, 1.35]].forEach(function (o) { box(W, 0.55, 0.1, 0.55, 0x2b2a52, t[0] + o[0], 0.46, t[1] + o[1]); });
   });
+  // kulkas, kompor, wastafel
+  box(W, 1.1, 2.1, 0.9, 0xe9ecef, 2.6, 1.05, z0 + 0.7); box(W, 0.06, 0.8, 0.08, 0x495057, 2.3, 1.3, z0 + 1.18);
+  box(W, 4.2, 0.95, 0.8, 0xf2f0fa, 6.2, 0.47, z0 + 0.7); box(W, 4.3, 0.07, 0.9, 0x495057, 6.2, 0.98, z0 + 0.7);
+  [5.0, 5.8].forEach(function (x) { box(W, 0.45, 0.06, 0.45, 0x1c1b38, x, 1.04, z0 + 0.7); });
+  box(W, 0.45, 0.3, 0.45, 0xe03131, 5.0, 1.22, z0 + 0.7); box(W, 0.8, 0.05, 0.55, 0x74c0fc, 7.4, 1.03, z0 + 0.7); box(W, 0.08, 0.3, 0.08, 0xadb5bd, 7.4, 1.18, z0 + 0.4);
+  plant(W, -8.7, z0 + 1.2, 1.2); plant(W, 9.0, z0 + 6.4, 1.1);
+  sign(W, "Dapur", "#f59f00", -3.8, z0 + 0.5, 240);
+}
+function buildLounge(W, L, wallC, trim, WH) {
+  var z0 = L.pz0, pcz = L.pcz;
+  box(W, 19.6, 0.04, z0 - L.minZ - 0.4, 0xe6d3bd, 0, 0.02, (L.minZ + z0) / 2);
+  box(W, 19, 0.05, 7, 0xd8d0f0, 0, 0.03, pcz);
+  box(W, 8.2, 0.03, 4.4, 0x2f9e8f, 4.5, 0.075, z0 + 2.3); // karpet lounge
+  box(W, 6.2, 0.03, 3.4, 0x7c5cff, -7.0, 0.075, z0 + 5.9);
+  zoneWall(W, z0, wallC, trim, WH);
   // sofa merah + meja kecil
   box(W, 4.2, 0.45, 1.1, 0xd9453a, 6.4, 0.3, z0 + 1.55); box(W, 4.2, 0.9, 0.3, 0xb8352c, 6.4, 0.65, z0 + 0.95);
   box(W, 0.3, 0.7, 1.1, 0xb8352c, 4.4, 0.45, z0 + 1.55); box(W, 0.3, 0.7, 1.1, 0xb8352c, 8.4, 0.45, z0 + 1.55);
   box(W, 1.6, 0.35, 0.8, 0xf2f0fa, 6.4, 0.2, z0 + 3.0);
   // sudut game: TV + bean bag
-  box(W, 0.12, 1.3, 2.4, 0x15142e, -9.15, 1.3, z0 + 5.9); var scr = box(W, 0.04, 1.1, 2.2, 0x9c36b5, -9.08, 1.3, z0 + 5.9); scr.material = new T.MeshBasicMaterial({ color: 0xc46bff });
+  box(W, 0.12, 1.3, 2.4, 0x15142e, -9.15, 1.3, z0 + 5.9); var scr = box(W, 0.04, 1.1, 2.2, 0x9c36b5, -9.08, 1.3, z0 + 5.9); addScreen("tv:game", [scr], "tv");
   box(W, 0.5, 0.5, 2.6, 0x2a2850, -9.0, 0.25, z0 + 5.9);
   [[-7.2, z0 + 5.3, 0xf06595], [-7.2, z0 + 6.4, 0x22b8cf], [-5.7, z0 + 5.85, 0xfab005]].forEach(function (b) { var bb = new T.Mesh(new T.SphereGeometry(0.55, 12, 8), mat(b[2])); bb.scale.y = 0.55; bb.position.set(b[0], 0.28, b[1]); W.add(bb); });
   plant(W, -8.7, z0 + 1.2, 1.2); plant(W, 9.0, z0 + 6.4, 1.1); plant(W, 0, z0 + 6.4, 0.9);
-  var tag = textSprite("Pantry & Lounge", { w: 380, h: 72, stroke: "#f59f00", dot: "#f59f00", sw: 2.7 }); tag.position.set(-3.8, 3.1, z0 + 0.5); W.add(tag);
+  // tempat tidur istirahat
+  for (var i = 0; i < 4; i++) { var z = L.minZ + 2.2 + i * 2.4; box(W, 2.6, 0.45, 1.3, 0x8a6544, -8.3, 0.25, z); box(W, 2.4, 0.18, 1.2, 0x74c0fc, -8.3, 0.55, z); box(W, 0.55, 0.18, 0.9, 0xffffff, -9.2, 0.7, z); }
+  // meja biliar
+  box(W, 3.4, 0.25, 1.9, 0x6b4a32, 4.5, 0.85, L.minZ + 6); box(W, 3.0, 0.05, 1.5, 0x2b8a3e, 4.5, 0.99, L.minZ + 6);
+  [[-1.4, -0.7], [1.4, -0.7], [-1.4, 0.7], [1.4, 0.7]].forEach(function (p) { box(W, 0.2, 0.75, 0.2, 0x4a2f1d, 4.5 + p[0], 0.37, L.minZ + 6 + p[1]); });
+  [[0, 0, 0xffffff], [0.6, 0.2, 0xe03131], [0.8, -0.1, 0xfab005], [-0.7, 0.3, 0x1c7ed6]].forEach(function (b) { R.balls.push({ use: "biliar", m: box(W, 0.14, 0.14, 0.14, b[2], 4.5 + b[0], 1.08, L.minZ + 6 + b[1]), x: 4.5 + b[0], y: 1.08, z: L.minZ + 6 + b[1] }); });
+  R.balls.push({ use: "pingpong", m: box(W, 0.13, 0.13, 0.13, 0xffffff, 3.6, 0.92, L.minZ + 13), x: 4.5, y: 0.92, z: L.minZ + 13 });
+  // tenis meja
+  box(W, 3.2, 0.1, 1.8, 0x1864ab, 4.5, 0.8, L.minZ + 13); box(W, 0.05, 0.25, 1.9, 0xffffff, 4.5, 0.97, L.minZ + 13);
+  [[-1.3, -0.7], [1.3, -0.7], [-1.3, 0.7], [1.3, 0.7]].forEach(function (p) { box(W, 0.12, 0.75, 0.12, 0x343a40, 4.5 + p[0], 0.38, L.minZ + 13 + p[1]); });
+  // ruang santai: sofa + TV
+  for (var k = 0; k < 2; k++) { var sz = L.minZ + 18 + k * 5; if (sz > z0 - 2) break;
+    box(W, 4, 0.04, 3, k ? 0xf06595 : 0x4c6ef5, -4, 0.07, sz); box(W, 3, 0.45, 1, k ? 0x2f9e8f : 0x7048e8, -4, 0.35, sz + 0.9); box(W, 3, 0.8, 0.25, k ? 0x2b8a7e : 0x5f3dc4, -4, 0.7, sz + 1.4); box(W, 1.3, 0.35, 0.7, 0xf2f0fa, -4, 0.22, sz - 0.3); box(W, 2, 1.1, 0.12, 0x15142e, -4, 1.1, sz - 1.4); addScreen("tv:" + k, [box(W, 1.8, 0.92, 0.02, 0x222233, -4, 1.1, sz - 1.32)], "tv"); plant(W, 8.6, sz, 1.2); }
+  sign(W, "Ruang Santai & Game", "#f06595", -3.5, L.minZ + 0.8, 440);
+}
+function buildLobby(W, L, wallC, trim, WH) {
+  var z0 = L.pz0, pcz = L.pcz;
+  box(W, 19, 0.12, 7, 0xe6e3f5, 0, 0.0, pcz);
+  zoneWall(W, z0, wallC, trim, WH);
+  box(W, 0.2, WH, 7, wallC, -9.4, WH / 2, pcz); windowsOn(W, -9.4, pcz, 5, "z", 2);
+  box(W, 19, 0.5, 0.08, 0x9d92ff, 0, 0.3, z0 + 6.95, { transparent: true, opacity: 0.38 });
+  box(W, 0.08, 0.5, 7, 0x9d92ff, 9.45, 0.3, pcz, { transparent: true, opacity: 0.38 });
+  // meja rapat
+  box(W, 4.4, 0.1, 1.7, 0x9a6a46, -4.8, 0.78, pcz); box(W, 3, 0.74, 0.5, 0x4b4870, -4.8, 0.37, pcz);
+  [-1.5, 0, 1.5].forEach(function (dx) { [-1.3, 1.3].forEach(function (dz) { box(W, 0.55, 0.1, 0.55, 0x2b2a52, -4.8 + dx, 0.46, pcz + dz); }); });
+  plant(W, 8.6, z0 + 1.2, 1.3); plant(W, 8.6, z0 + 6.2, 1.1);
+  sign(W, "Lobi & Ruang Rapat", "#7c5cff", -4.8, z0 + 0.5, 420);
+}
+
+/* ---------- sayap timur: ruang makan, kolam renang, aula ---------- */
+function buildWing(F0, F1, F2, L) {
+  var cz = (L.minZ + L.maxZ) / 2, bd = L.maxZ - L.minZ;
+  // lantai 1: ruang makan tambahan
+  box(F0, 13.6, 0.05, bd - 0.6, 0xf1e3c8, 17, 0.03, cz);
+  for (var z = L.minZ + 4; z < L.maxZ - 3; z += 5.5) [13.5, 20].forEach(function (x) {
+    cyl(F0, 1.0, 0.08, 0xf2f0fa, x, 0.78, z, 16); cyl(F0, 0.1, 0.75, 0x4b4870, x, 0.38, z, 8);
+    [[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5]].forEach(function (o) { box(F0, 0.55, 0.1, 0.55, 0xe8590c, x + o[0], 0.46, z + o[1]); });
+  });
+  sign(F0, "Ruang Makan", "#e8590c", 17, L.minZ + 0.8, 320);
+  // lantai 2: kolam renang
+  box(F1, 13.6, 0.05, bd - 0.6, 0xbfe3ee, 17, 0.03, cz);
+  box(F1, 9.4, 0.06, 18.4, 0x1971c2, 16.5, 0.07, 16);
+  [[16.5, 6.7, 9.8, 0.4], [16.5, 25.3, 9.8, 0.4], [11.8, 16, 0.4, 18.2], [21.2, 16, 0.4, 18.2]].forEach(function (w) { box(F1, w[2], 0.55, w[3], 0xffffff, w[0], 0.3, w[1]); });
+  var water = new T.Mesh(geoCache("pool", function () { return new T.BoxGeometry(9, 0.05, 18.2); }), R.fx.pool);
+  water.position.set(16.5, 0.4, 16); F1.add(water);
+  [12, 16, 20].forEach(function (z) { for (var x = 12.4; x < 21; x += 0.8) box(F1, 0.4, 0.12, 0.12, Math.round(x * 10) % 16 ? 0xe03131 : 0xffffff, x, 0.45, z); });
+  box(F1, 2.2, 0.12, 0.9, 0x22b8cf, 16.5, 0.75, 6.4); box(F1, 0.2, 0.7, 0.2, 0xadb5bd, 16.5, 0.35, 6.1);
+  [1, 4].forEach(function (z) { [13, 16, 19].forEach(function (x) { box(F1, 0.9, 0.25, 2, 0xffd43b, x, 0.3, z); box(F1, 0.9, 0.7, 0.2, 0xfab005, x, 0.6, z - 0.9); }); });
+  plant(F1, 22.8, 7, 1.3); plant(F1, 22.8, 25, 1.3); plant(F1, 11, 30, 1.2); plant(F1, 22.8, 33, 1.2);
+  sign(F1, "Kolam Renang", "#1c7ed6", 16.5, L.minZ + 0.8, 340);
+  // lantai 3: aula & taman dalam
+  box(F2, 13.6, 0.05, bd - 0.6, 0xe6e3f5, 17, 0.03, cz);
+  box(F2, 3, 0.12, 9, 0x9a6a46, 17, 0.78, 10); box(F2, 1, 0.72, 7, 0x4b4870, 17, 0.37, 10);
+  for (var c = 6.5; c <= 13.5; c += 1.4) [14.8, 19.2].forEach(function (x) { box(F2, 0.6, 0.1, 0.6, 0x2b2a52, x, 0.46, c); });
+  box(F2, 9, 0.05, 9, 0x74c365, 17, 0.08, 26);
+  [[13.5, 23], [20.5, 23], [13.5, 29], [20.5, 29]].forEach(function (q) { plant(F2, q[0], q[1], 1.8); });
+  bench(F2, 17, 29.5, Math.PI);
+  sign(F2, "Aula", "#7c5cff", 17, L.minZ + 0.8, 200);
+}
+
+/* ---------- gereja ---------- */
+function churchRect(L) { return { cx: -26, x0: -32, x1: -20, z0: L.maxZ - 18, z1: L.maxZ }; }
+function churchTime() {
+  if (/[?&]gereja=1/.test(location.search)) return true; // untuk uji coba
+  var d = new Date(); return d.getDay() === 0 && d.getHours() >= 8 && d.getHours() < 10;
+}
+function churchSeats(L) {
+  var c = churchRect(L), a = [];
+  for (var row = 0; row < 5; row++) [-3.6, -2.2, 2.2, 3.6].forEach(function (dx) { a.push({ x: c.cx + dx, z: c.z0 + 6 + row * 2.2, rot: 0, sit: true, sy: 0.3 }); });
+  return a;
+}
+function buildChurch(W, L) {
+  var c = churchRect(L), cz = (c.z0 + c.z1) / 2, len = c.z1 - c.z0, wall = 0xf8f4ea, roof = 0xb03a2e;
+  box(W, 12, 0.08, len, 0xd8c3a5, c.cx, GY + 0.06, cz); box(W, 1.8, 0.04, len, 0xc92a2a, c.cx, GY + 0.12, cz);
+  box(W, 12, 4.2, 0.3, wall, c.cx, 2, c.z0); box(W, 0.3, 3, len, wall, c.x0, 1.4, cz);
+  box(W, 12.4, 0.3, 0.6, roof, c.cx, 4.2, c.z0); box(W, 0.6, 0.25, len, roof, c.x0, 3, cz);
+  for (var i = 0; i < 4; i++) box(W, 0.08, 1.6, 1.1, [0x4dabf7, 0xffd43b, 0xff8787, 0x8ce99a][i], c.x0 + 0.2, 1.7, c.z0 + 3 + i * 4);
+  box(W, 0.3, 0.5, len, wall, c.x1, 0.2, cz); [-4, 4].forEach(function (dx) { box(W, 3.8, 0.5, 0.3, wall, c.cx + dx, 0.2, c.z1); });
+  box(W, 2.6, 7, 2.2, wall, c.cx, 3.4, c.z0 - 0.9);
+  var atap = new T.Mesh(geoCache("menara", function () { return new T.ConeGeometry(2, 2.6, 4); }), mat(roof)); atap.position.set(c.cx, 8.1, c.z0 - 0.9); atap.rotation.y = Math.PI / 4; W.add(atap);
+  box(W, 0.2, 1.5, 0.2, 0xffd43b, c.cx, 10, c.z0 - 0.9); box(W, 0.9, 0.2, 0.2, 0xffd43b, c.cx, 10.2, c.z0 - 0.9);
+  box(W, 0.3, 2.2, 0.1, 0x8a5a2b, c.cx, 2.6, c.z0 + 0.22); box(W, 1.3, 0.3, 0.1, 0x8a5a2b, c.cx, 3, c.z0 + 0.22);
+  box(W, 6, 0.3, 2.6, 0xa8713f, c.cx, 0.1, c.z0 + 1.6); box(W, 1.2, 1.1, 0.7, 0x6b4a32, c.cx, 0.75, c.z0 + 2.3);
+  for (var row = 0; row < 5; row++) [-2.9, 2.9].forEach(function (dx) { var z = c.z0 + 6 + row * 2.2; box(W, 2.6, 0.12, 0.55, 0x8a5a2b, c.cx + dx, 0.36, z); box(W, 2.6, 0.55, 0.1, 0x6b4a32, c.cx + dx, 0.66, z + 0.33); });
+  var t = textSprite("Gereja", { w: 240, h: 72, stroke: "#c92a2a", sw: 3 }); t.position.set(c.cx, 5.6, c.z0 + 0.6); W.add(t);
+}
+
+/* ---------- alat hidup saat dipakai ---------- */
+function screenTexture(kind) {
+  var c = document.createElement("canvas"); c.width = 64; c.height = 64; var g = c.getContext("2d");
+  g.fillStyle = kind === "pc" ? "#0b2447" : "#3b0764"; g.fillRect(0, 0, 64, 64);
+  var cols = kind === "pc" ? ["#7ee787", "#79c0ff", "#ffffff"] : ["#ff6b6b", "#ffd43b", "#40c057", "#22b8cf"];
+  for (var i = 0; i < 22; i++) { g.fillStyle = cols[i % cols.length]; if (kind === "pc") g.fillRect(4 + (i % 3) * 5, i * 3, 12 + (i * 17) % 34, 2); else g.fillRect((i * 29) % 56, (i * 43) % 56, 8 + i % 9, 8 + i % 7); }
+  var t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; return t;
+}
+function initFx() {
+  if (R.fx) return;
+  var pc = screenTexture("pc"), tv = screenTexture("tv"), air = waterTexture();
+  air.repeat.set(3, 3);
+  R.fx = { pcTex: pc, tvTex: tv, airTex: air, pc: new T.MeshBasicMaterial({ map: pc }), tv: new T.MeshBasicMaterial({ map: tv }), off: new T.MeshBasicMaterial({ color: 0x14141c }), pool: new T.MeshLambertMaterial({ map: air, transparent: true, opacity: 0.72 }) };
+}
+function addScreen(use, meshes, kind) { meshes.forEach(function (m) { m.material = R.fx.off; }); R.devices.push({ use: use, meshes: meshes, kind: kind }); }
+function updateDevices(t, used) {
+  if (!R.fx) return;
+  R.fx.pcTex.offset.y = (t * 0.5) % 1; R.fx.tvTex.offset.x = (Math.floor(t * 3) % 8) / 8; R.fx.airTex.offset.set((t * 0.05) % 1, (t * 0.08) % 1);
+  R.devices.forEach(function (d) { var m = used[d.use] ? R.fx[d.kind] : R.fx.off; d.meshes.forEach(function (x) { x.material = m; }); });
+  R.balls.forEach(function (b, i) {
+    var on = used[b.use];
+    if (b.use === "pingpong") b.m.position.set(on ? b.x + Math.sin(t * 5) * 1.4 : b.x - 0.9, on ? b.y + Math.abs(Math.cos(t * 5)) * 0.45 : b.y, b.z);
+    else b.m.position.set(on ? b.x + Math.sin(t * 1.7 + i * 2) * 0.55 : b.x, b.y, on ? b.z + Math.sin(t * 2.3 + i) * 0.35 : b.z);
+  });
+}
+function swimSpot(z, lane) { return { x: 16.5, z: z + lane, rot: -Math.PI / 2, sit: false, swim: true, f: 1 }; }
+function bedSpot(L, i) { return { x: -8.3, z: L.minZ + 2.2 + i * 2.4, rot: 0, sit: false, lie: true, f: 1 }; }
+function extraSpots(L) {
+  var P = Math.PI, z = L.minZ, sofa = function (k, dx) { return { x: -4 + dx, z: z + 18 + k * 5 + 0.9, rot: 0, sit: true, sy: 0.3, use: "tv:" + k, f: 1 }; };
+  var alat = function (use, x, dz, rot) { return { x: x, z: z + dz, rot: rot, sit: false, use: use, f: 1 }; };
+  var s = L.spots, bed = s.istirahat, main = s.main_game;
+  main.forEach(function (p) { p.use = "tv:game"; });
+  s.istirahat = [swimSpot(8, 1), bedSpot(L, 0), sofa(0, -0.6), bed[0], swimSpot(12, 2), sofa(1, -0.6), bed[1], bed[2], sofa(0, 0.6), bed[3], sofa(1, 0.6), bedSpot(L, 1), bedSpot(L, 2)];
+  s.main_game = [main[0], swimSpot(16, 2), alat("biliar", 2.3, 6, -P / 2), alat("pingpong", 2.4, 13, -P / 2), main[1], swimSpot(20, 2.5), alat("biliar", 6.7, 6, P / 2), alat("pingpong", 6.6, 13, P / 2), main[2]];
+}
+
+/* ---------- suasana hidup ---------- */
+function buildFood(F0, L) {
+  var meja = [[-2.5, L.pz0 + 3.8], [2.8, L.pz0 + 4.6]];
+  for (var z = L.minZ + 4; z < L.maxZ - 3; z += 5.5) meja.push([13.5, z], [20, z]);
+  meja.forEach(function (m, i) {
+    cyl(F0, 0.24, 0.04, 0xffffff, m[0] - 0.35, 0.85, m[1], 14); ball(F0, 0.14, [0xfab005, 0xe8590c, 0x69db7c][i % 3], m[0] - 0.35, 0.93, m[1]);
+    cyl(F0, 0.09, 0.22, 0x74c0fc, m[0] + 0.35, 0.93, m[1] + 0.2, 10);
+  });
+}
+function buildLife(W, L) {
+  var life = R.life = { birds: [], cars: [], flies: [], ducks: [], steam: [], splash: [] };
+  for (var i = 0; i < 6; i++) { var b = new T.Group(); W.add(b); box(b, 0.14, 0.12, 0.34, 0x343a40, 0, 0, 0); var kiri = box(b, 0.55, 0.04, 0.2, 0x495057, -0.32, 0, 0), kanan = box(b, 0.55, 0.04, 0.2, 0x495057, 0.32, 0, 0); life.birds.push({ g: b, l: kiri, r: kanan }); }
+  box(W, L.out.maxX - L.out.minX, 0.03, 1.5, 0x565866, (L.out.minX + L.out.maxX) / 2, GY + 0.02, L.maxZ + 3.1);
+  [0xe03131, 0xfab005, 0x1c7ed6].forEach(function (warna, n) { var g = new T.Group(); W.add(g); car(g, 0, 0, warna); life.cars.push({ g: g, off: n * 24 }); });
+  for (var f = 0; f < 8; f++) life.flies.push({ m: box(W, 0.18, 0.03, 0.14, [0xff5d8f, 0xffd43b, 0xb197fc, 0xff8c42][f % 4], 0, 0, 0), x: f % 2 ? 8.4 : -8.4, z: L.minZ - 4.2 });
+  var zk = L.out.minZ + 5.2;
+  for (var d = 0; d < 3; d++) { var bebek = new T.Group(); W.add(bebek); ball(bebek, 0.28, 0xfff3bf, 0, 0, 0); ball(bebek, 0.16, 0xfff3bf, 0, 0.27, -0.22); box(bebek, 0.1, 0.06, 0.14, 0xff8c42, 0, 0.25, -0.4); life.ducks.push({ g: bebek, z: zk }); }
+  for (var k = 0; k < 6; k++) life.steam.push({ m: ball(R.floors[0], 0.11, 0xf8f9fa, 0, 0, 0), x: 5.0, z: L.pz0 + 0.7 });
+  for (var q = 0; q < 16; q++) life.splash.push(ball(R.floors[1], 0.09, 0xffffff, 0, -3, 0));
+  life.birds.concat(life.cars, life.ducks).forEach(function (o) { o.g.userData.hidup = true; });
+  life.flies.concat(life.steam.map(function (u) { return u; })).forEach(function (o) { o.m.userData.hidup = true; });
+  life.splash.forEach(function (m) { m.userData.hidup = true; });
+}
+function updateLife(t) {
+  var life = R.life, L = R.L; if (!life) return;
+  life.birds.forEach(function (b, i) { var a = t * 0.22 + i * 0.5, r = 17 + (i % 3) * 3; b.g.position.set(4 + Math.cos(a) * r, 12 + Math.sin(t + i) * 0.6 + (i % 3), 6 + Math.sin(a) * r); b.g.rotation.y = -a; var kep = Math.sin(t * 9 + i) * 0.6; b.l.rotation.z = -kep; b.r.rotation.z = kep; });
+  var lebar = L.out.maxX - L.out.minX - 4;
+  life.cars.forEach(function (c) { c.g.position.set(L.out.minX + 2 + ((t * 5 + c.off) % lebar), 0, L.maxZ + 3.1); });
+  life.flies.forEach(function (f, i) { f.m.position.set(f.x + Math.sin(t * 0.9 + i * 2) * 1.4, 0.8 + Math.sin(t * 2.3 + i) * 0.35, f.z + Math.cos(t * 1.1 + i) * 1.1); f.m.scale.x = 0.35 + Math.abs(Math.sin(t * 14 + i)); });
+  life.ducks.forEach(function (d, i) { var a = t * 0.35 + i * 2.1; d.g.position.set(Math.cos(a) * 2.8, 0.14 + Math.sin(t * 3 + i) * 0.03, d.z + Math.sin(a) * 1.5); d.g.rotation.y = Math.atan2(Math.sin(a), -Math.cos(a)); });
+  life.steam.forEach(function (u, i) { var f = (t * 0.5 + i / 6) % 1; u.m.position.set(u.x + Math.sin(t * 2 + i) * 0.12, 1.4 + f * 1.1, u.z); var k = 0.4 + Math.sin(f * Math.PI); u.m.scale.set(k, k, k); });
+  var perenang = Object.keys(R.avatars).map(function (id) { return R.avatars[id]; }).filter(function (a) { return a.tgt && a.tgt.swim && !a.path.length; });
+  life.splash.forEach(function (m, i) { var a = perenang[i % 4]; if (!a) { m.position.set(0, -3, 0); return; } var f = (t * 1.8 + i * 0.13) % 1; m.position.set(a.pos.x + Math.cos(i * 2.4) * f * 0.8, 0.45 + Math.sin(f * Math.PI) * 0.45, a.pos.z + Math.sin(i * 2.4) * f * 0.8); });
+}
+
+/* ---------- mode main: jalan sendiri pakai analog ---------- */
+function solidBoxes(f) {
+  R.world.updateMatrixWorld(true);
+  var root = f < 0 ? R.world : R.floors[f], base = f < 0 ? 0 : f * FH, out = [];
+  (function scan(g) {
+    g.children.forEach(function (c) {
+      if (R.floors.indexOf(c) >= 0 || c.userData.hidup) return;
+      if (c.isMesh) { var b = new T.Box3().setFromObject(c); if (b.max.y - base > 0.45 && b.min.y - base < 1.4) out.push(b); }
+      scan(c);
+    });
+  })(root);
+  return out;
+}
+function playBlocked(x, z) {
+  var P = R.play, L = R.L, r = 0.24;
+  if (x < L.out.minX || x > L.out.maxX || z < L.out.minZ || z > L.out.maxZ) return true;
+  if (P.f < 0 && x > L.minX - 0.6 && x < L.maxX + 0.6 && z > L.minZ - 0.6 && z < L.maxZ + 0.6) return true;
+  if (P.f >= 0 && (x < L.minX + r || x > L.maxX - r || z < L.minZ + r || z > L.maxZ - r)) return true;
+  return P.solid.some(function (b) { return x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r; });
+}
+function playGo(f) { // f: 0..2 lantai, -1 halaman
+  var P = R.play, L = R.L; P.f = f;
+  setFloor(f < 0 ? 2 : f);
+  P.solid = solidBoxes(f);
+  if (f < 0) { P.x = 0; P.z = L.maxZ + 1.6; P.yaw = 0; }
+  else { P.x = 0; P.z = L.pz0 + 3.4; P.yaw = 0; }
+  P.pitch = -0.05;
+}
+function labelDepth(on) { R.scene.traverse(function (o) { if (o.isSprite) { o.material.depthTest = on; o.material.needsUpdate = true; } }); }
+function startPlay() {
+  if (!R.ok || !R.L || R.play) return;
+  closeAgentCard();
+  if (!R.fp) R.fp = new T.PerspectiveCamera(70, 1, 0.1, 300);
+  var st = $("#stage"), P = R.play = { jx: 0, jy: 0, keys: {}, view: R.view };
+  var ui = P.ui = h("div", ""); ui.style.cssText = "position:absolute;inset:0;z-index:4;touch-action:none;user-select:none";
+  var bar = h("div", ""); bar.style.cssText = "position:absolute;left:8px;right:8px;top:8px;display:flex;gap:6px;flex-wrap:wrap";
+  [[2, "L3"], [1, "L2"], [0, "L1"], [-1, "Halaman"]].forEach(function (f) { var b = h("button", "btn small", f[1]); b.type = "button"; b.onclick = function () { playGo(f[0]); }; bar.appendChild(b); });
+  var keluar = h("button", "btn small danger", "Keluar"); keluar.type = "button"; keluar.style.marginLeft = "auto"; keluar.onclick = stopPlay; bar.appendChild(keluar);
+  var info = P.info = h("div", ""); info.style.cssText = "position:absolute;left:50%;top:56px;transform:translateX(-50%);background:rgba(11,10,24,.82);padding:6px 12px;border-radius:12px;font-size:12px;white-space:nowrap;display:none";
+  var alas = h("div", ""); alas.style.cssText = "position:absolute;left:22px;bottom:26px;width:132px;height:132px;border-radius:50%;background:rgba(11,10,24,.45);border:2px solid rgba(255,255,255,.7);touch-action:none";
+  var knob = h("div", ""); knob.style.cssText = "position:absolute;left:37px;top:37px;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.9);pointer-events:none"; alas.appendChild(knob);
+  var tip = h("div", "", "Geser layar untuk menoleh"); tip.style.cssText = "position:absolute;right:14px;bottom:30px;font-size:11px;background:rgba(11,10,24,.6);padding:5px 9px;border-radius:9px;pointer-events:none";
+  [bar, info, alas, tip].forEach(function (e) { ui.appendChild(e); });
+  var joy = null, look = null;
+  function geser(e) { var r = alas.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy), m = 48; if (d > m) { dx *= m / d; dy *= m / d; } P.jx = dx / m; P.jy = dy / m; knob.style.transform = "translate(" + dx + "px," + dy + "px)"; }
+  alas.onpointerdown = function (e) { e.stopPropagation(); joy = e.pointerId; alas.setPointerCapture(joy); geser(e); };
+  alas.onpointermove = function (e) { if (e.pointerId === joy) geser(e); };
+  alas.onpointerup = alas.onpointercancel = function (e) { if (e.pointerId !== joy) return; joy = null; P.jx = P.jy = 0; knob.style.transform = ""; };
+  ui.onpointerdown = function (e) { if (e.target !== ui || look) return; look = { id: e.pointerId, x: e.clientX, y: e.clientY }; ui.setPointerCapture(e.pointerId); };
+  ui.onpointermove = function (e) { if (!look || e.pointerId !== look.id) return; P.yaw -= (e.clientX - look.x) * 0.006; P.pitch = clamp(P.pitch - (e.clientY - look.y) * 0.004, -0.9, 0.7); look.x = e.clientX; look.y = e.clientY; };
+  ui.onpointerup = ui.onpointercancel = function (e) { if (look && e.pointerId === look.id) look = null; };
+  P.kd = function (e) { P.keys[e.key.toLowerCase()] = e.type === "keydown"; };
+  window.addEventListener("keydown", P.kd); window.addEventListener("keyup", P.kd);
+  st.appendChild(ui);
+  $("#statusbar").style.display = "none"; var fb = $("#floorbar"); if (fb) fb.style.display = "none";
+  labelDepth(true); playGo(2);
+}
+function stopPlay() {
+  var P = R.play; if (!P) return;
+  window.removeEventListener("keydown", P.kd); window.removeEventListener("keyup", P.kd);
+  P.ui.remove(); R.play = null;
+  $("#statusbar").style.display = ""; var fb = $("#floorbar"); if (fb) fb.style.display = "flex";
+  labelDepth(false); setFloor(P.view);
+}
+function updatePlay(dt, t) {
+  var P = R.play, k = P.keys;
+  var maju = -P.jy + (k.w || k.arrowup ? 1 : 0) - (k.s || k.arrowdown ? 1 : 0), samping = P.jx + (k.d || k.arrowright ? 1 : 0) - (k.a || k.arrowleft ? 1 : 0);
+  var sin = Math.sin(P.yaw), cos = Math.cos(P.yaw), v = 4.2 * dt;
+  var nx = P.x + (-sin * maju + cos * samping) * v, nz = P.z + (-cos * maju - sin * samping) * v;
+  if (!playBlocked(nx, P.z)) P.x = nx;
+  if (!playBlocked(P.x, nz)) P.z = nz;
+  var jalan = Math.abs(maju) + Math.abs(samping) > 0.1;
+  var st = $("#stage"), asp = st.clientWidth / (st.clientHeight || 1), cam = R.fp;
+  if (Math.abs(cam.aspect - asp) > 0.001) { cam.aspect = asp; cam.updateProjectionMatrix(); }
+  cam.position.set(P.x, (P.f < 0 ? GY : P.f * FH) + 1.6 + (jalan ? Math.sin(t * 10) * 0.04 : 0), P.z);
+  cam.rotation.set(P.pitch, P.yaw, 0, "YXZ");
+  var dekat = null, jarak = 2.6;
+  Object.keys(R.avatars).forEach(function (id) { var a = R.avatars[id]; if (!a.agent || !a.group.visible) return; var d = a.group.position.distanceTo(new T.Vector3(P.x, a.group.position.y, P.z)); if (d < jarak && Math.abs(a.group.position.y + 1.6 - cam.position.y) < 1.5) { jarak = d; dekat = a; } });
+  P.info.style.display = dekat ? "block" : "none";
+  if (dekat) P.info.textContent = dekat.agent.name + " · " + (dekat.status === "gereja" ? "Gereja" : (ST[dekat.status] || ST.istirahat).label || dekat.status);
+}
+
+/* ---------- pilihan lantai ---------- */
+function setFloor(v) {
+  R.view = v;
+  if (!R.floors) return;
+  R.floors.forEach(function (g, i) { g.visible = i <= v; g.traverse(function (o) { if (o.isSprite) o.visible = i === v; }); });
+  R.renderer.shadowMap.needsUpdate = true;
+  var bar = $("#floorbar");
+  if (!bar) {
+    bar = h("div", ""); bar.id = "floorbar"; bar.style.cssText = "position:absolute;left:8px;top:8px;display:flex;flex-direction:column;gap:6px;z-index:2";
+    [[2, "L3 Kantor"], [1, "L2 Santai"], [0, "L1 Dapur"]].forEach(function (f) {
+      var b = h("button", "btn small", f[1]); b.type = "button"; b.setAttribute("data-f", f[0]); b.onclick = function () { setFloor(f[0]); }; bar.appendChild(b);
+    });
+    var main = h("button", "btn small primary", "\uD83C\uDFAE Main"); main.type = "button"; main.onclick = startPlay; bar.appendChild(main);
+    $("#stage").appendChild(bar);
+  }
+  Array.prototype.forEach.call(bar.children, function (b) { if (b.hasAttribute("data-f")) b.classList.toggle("primary", +b.getAttribute("data-f") === v); });
+}
+
+/* ---------- halaman luar: taman, air terjun, parkir ---------- */
+function geoCache(k, make) { return R.geo[k] || (R.geo[k] = make()); }
+function cyl(p, r, hh, c, x, y, z, seg) { var m = new T.Mesh(geoCache("cy" + r + "," + hh + "," + (seg || 12), function () { return new T.CylinderGeometry(r, r, hh, seg || 12); }), mat(c)); m.position.set(x, y, z); p.add(m); return m; }
+function ball(p, r, c, x, y, z) { var m = new T.Mesh(geoCache("ic" + r, function () { return new T.IcosahedronGeometry(r, 0); }), mat(c, { flatShading: true })); m.position.set(x, y, z); p.add(m); return m; }
+var GY = -0.13; // tinggi permukaan tanah
+function tree(p, x, z, s) {
+  cyl(p, 0.2 * s, 1.2 * s, 0x7a5232, x, GY + 0.6 * s, z, 8);
+  ball(p, 0.95 * s, 0x3f9e4d, x, GY + 1.75 * s, z); ball(p, 0.65 * s, 0x55bd5f, x + 0.3 * s, GY + 2.45 * s, z + 0.1 * s);
+}
+function flowers(p, x, z, w, d) {
+  box(p, w, 0.14, d, 0x6b4a32, x, GY + 0.07, z);
+  var cols = [0xff5d8f, 0xffd43b, 0xffffff, 0xb197fc, 0xff8c42], n = 0;
+  for (var i = -w / 2 + 0.25; i < w / 2; i += 0.45) for (var j = -d / 2 + 0.25; j < d / 2; j += 0.45) { ball(p, 0.13, cols[(n++) % cols.length], x + i, GY + 0.28, z + j); }
+}
+function bench(p, x, z, turn) {
+  var g = new T.Group(); g.position.set(x, GY, z); g.rotation.y = turn || 0; p.add(g);
+  box(g, 1.8, 0.1, 0.55, 0xa8713f, 0, 0.45, 0); box(g, 1.8, 0.5, 0.08, 0xa8713f, 0, 0.78, -0.26);
+  [-0.75, 0.75].forEach(function (lx) { box(g, 0.1, 0.45, 0.5, 0x3d3b52, lx, 0.22, 0); });
+}
+function lamp(p, x, z) { cyl(p, 0.07, 2.4, 0x3d3b52, x, GY + 1.2, z, 8); ball(p, 0.24, 0xfff3bf, x, GY + 2.5, z); }
+function car(p, x, z, color) {
+  var g = new T.Group(); g.position.set(x, GY, z); p.add(g);
+  box(g, 3.0, 0.55, 1.5, color, 0, 0.55, 0); box(g, 1.6, 0.5, 1.38, color, -0.2, 1.07, 0);
+  box(g, 1.3, 0.34, 1.41, 0x9fd4ff, -0.2, 1.08, 0); box(g, 1.63, 0.3, 1.1, 0x9fd4ff, -0.2, 1.08, 0);
+  box(g, 0.06, 0.16, 0.3, 0xfff3bf, 1.52, 0.6, -0.45); box(g, 0.06, 0.16, 0.3, 0xfff3bf, 1.52, 0.6, 0.45);
+  [[-0.95, -0.76], [0.95, -0.76], [-0.95, 0.76], [0.95, 0.76]].forEach(function (w) { var t = cyl(g, 0.32, 0.22, 0x1e1e28, w[0], 0.32, w[1], 14); t.rotation.x = Math.PI / 2; });
+}
+function waterTexture() {
+  var c = document.createElement("canvas"); c.width = 64; c.height = 128; var g = c.getContext("2d");
+  g.fillStyle = "#4bb8ee"; g.fillRect(0, 0, 64, 128);
+  for (var i = 0; i < 90; i++) { g.fillStyle = i % 3 ? "rgba(255,255,255,.55)" : "rgba(190,235,255,.8)"; g.fillRect((i * 29) % 64, (i * 47) % 128, 2 + i % 3, 10 + (i * 7) % 22); }
+  var t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; return t;
+}
+function buildOutdoor(W, L) {
+  var o = L.out, cx = (o.minX + o.maxX) / 2, cz = (o.minZ + o.maxZ) / 2, ow = o.maxX - o.minX, od = o.maxZ - o.minZ;
+  R.water = { foam: [], tex: null };
+  // tanah berumput
+  box(W, ow, 0.5, od, 0x74c365, cx, GY - 0.25, cz); box(W, ow - 0.3, 0.5, od - 0.3, 0x8a6544, cx, GY - 0.75, cz);
+  // jalan setapak batu di sekeliling taman
+  box(W, 21, 0.04, 1.6, 0xd9d2c3, 0, GY + 0.02, L.minZ - 1.6); box(W, 1.6, 0.05, L.maxZ - L.minZ + 3, 0xd9d2c3, -11.4, GY + 0.025, (L.minZ + L.maxZ) / 2 - 1);
+  box(W, 1.6, 0.04, 16, 0xd9d2c3, 0, GY + 0.03, L.minZ - 10);
+
+  // ----- air terjun (di belakang gedung) -----
+  var back = o.minZ + 1.6;
+  [[-6.2, 2.6, 2.4, 0x8d8a86], [-3.9, 3.8, 2.2, 0x7b7874], [0, 4.6, 2.0, 0x6f6c69], [3.9, 3.6, 2.2, 0x807d79], [6.2, 2.2, 2.4, 0x938f8a]].forEach(function (k, i) {
+    var wd = i === 2 ? 5.8 : 2.6; box(W, wd, k[1], k[2], k[3], k[0], GY + k[1] / 2, back);
+    ball(W, 0.95, k[3], k[0] + (i < 2 ? -0.5 : i > 2 ? 0.5 : -2.6), GY + k[1], back);
+  });
+  tree(W, -8.6, back + 0.4, 0.9); tree(W, 8.6, back + 0.6, 1.1);
+  var tex = R.water.tex = waterTexture();
+  var fall = new T.Mesh(geoCache("fall", function () { return new T.PlaneGeometry(3.2, 4.45); }), new T.MeshBasicMaterial({ map: tex }));
+  fall.position.set(0, GY + 2.33, back + 1.02); fall.userData.ownMat = true; W.add(fall);
+  box(W, 3.2, 0.1, 1.9, 0x7fd0f5, 0, GY + 4.62, back);
+  // kolam + tepian batu
+  var pz = back + 3.6;
+  box(W, 8.6, 0.12, 5.0, 0x3aa8e0, 0, GY + 0.06, pz);
+  for (var i = -4.4; i <= 4.4; i += 0.8) ball(W, 0.4, 0xa29d96, i, GY + 0.12, pz + 2.6);
+  for (var j = -2.0; j <= 2.0; j += 0.8) { ball(W, 0.4, 0x97928b, -4.5, GY + 0.12, pz + j); ball(W, 0.4, 0x97928b, 4.5, GY + 0.12, pz + j); }
+  [[-2.6, 0.9], [2.4, 1.4], [3.1, -0.4]].forEach(function (q) { cyl(W, 0.35, 0.05, 0x3f9e4d, q[0], GY + 0.15, pz + q[1], 10); ball(W, 0.12, 0xff8fb3, q[0], GY + 0.25, pz + q[1]); });
+  for (var f = 0; f < 14; f++) { var b = ball(W, 0.22, 0xffffff, ((f * 7) % 14 - 7) * 0.22, GY + 0.15, back + 1.25 + (f % 3) * 0.22); R.water.foam.push(b); }
+
+  // ----- taman -----
+  [-8.4, 8.4].forEach(function (x) { flowers(W, x, L.minZ - 4.2, 3.2, 1.4); lamp(W, x, L.minZ - 2.7); });
+  bench(W, -7.6, L.minZ - 7, 0.5); bench(W, 7.6, L.minZ - 7, -0.5);
+  [[-15.5, -16], [-12, -9], [12.5, -15], [17, -10], [13, -6], [19.5, -16]].forEach(function (p, i) { tree(W, p[0], p[1], i % 2 ? 1.1 : 0.85); });
+  var k = 0;
+  for (var z = L.minZ + 1; z < L.maxZ - 1; z += 4.2) {
+    tree(W, -15.8 + (k % 2) * 1.2, z, k % 2 ? 0.85 : 1.1);
+    if (k % 2) bench(W, -13.3, z + 1.8, Math.PI / 2); else flowers(W, -13.3, z + 1.8, 1.2, 2.2);
+    k++;
+  }
+
+  // ----- parkir -----
+  var PK = new T.Group(); PK.position.x = 16; W.add(PK);
+  var p0 = 2, p1 = L.maxZ - 0.5, mid = (p0 + p1) / 2, len = p1 - p0;
+  box(PK, 9.4, 0.06, len, 0x565866, 16, GY + 0.03, mid);
+  box(PK, 0.18, 0.2, len, 0xe8e6de, 11.2, GY + 0.1, mid);
+  var colors = [0xe03131, 0x1c7ed6, 0xf8f9fa, 0xfab005, 0x7048e8, 0x2b2b35], n = 0;
+  for (var sz = p0 + 0.3; sz <= p1 - 0.2; sz += 2.4) {
+    box(PK, 4, 0.02, 0.1, 0xffffff, 18.4, GY + 0.07, sz);
+    if (sz + 2.4 <= p1 && n % 4 !== 2) car(PK, 18.3, sz + 1.2, colors[n % colors.length]);
+    n++;
+  }
+  for (var az = p0 + 1.5; az < p1 - 1; az += 2.6) box(PK, 0.12, 0.02, 1.3, 0xffd43b, 13.6, GY + 0.07, az);
+  lamp(PK, 21.2, p0 - 0.8); lamp(PK, 11.2, p0 - 0.8);
+  // tanda P
+  cyl(PK, 0.07, 2, 0x3d3b52, 12, GY + 1, p0 - 1.2, 8);
+  var sign = textSprite("P  Parkir", { w: 260, h: 72, bg: "#1c7ed6", stroke: "#ffffff", sw: 2.2 }); sign.position.set(12, GY + 2.4, p0 - 1.2); PK.add(sign);
+  buildChurch(W, L);
+}
+function applySun(L) {
+  var o = L.out, cx = (o.minX + o.maxX) / 2, cz = (o.minZ + o.maxZ) / 2, ext = Math.hypot(o.maxX - o.minX, o.maxZ - o.minZ) / 2 + 2;
+  var sun = R.sun, c = sun.shadow.camera;
+  sun.target.position.set(cx, 0, cz); sun.position.set(cx + 22, 42, cz - 4);
+  c.left = c.bottom = -ext; c.right = c.top = ext; c.near = 1; c.far = 140; c.updateProjectionMatrix();
+  R.world.traverse(function (m) { if (m.isMesh) { var mt = m.material; m.receiveShadow = true; m.castShadow = !mt.transparent && !mt.isMeshBasicMaterial; } });
+  R.renderer.shadowMap.needsUpdate = true;
+}
+function updateOutdoor(t) {
+  if (!R.water) return;
+  if (R.water.tex) R.water.tex.offset.y = (t * 0.7) % 1;
+  R.water.foam.forEach(function (b, i) { var s = 0.7 + 0.5 * Math.abs(Math.sin(t * 4 + i * 1.7)); b.scale.set(s, s, s); });
 }
 
 /* ---------- avatar ---------- */
@@ -617,6 +1045,20 @@ function makeAvatar(a) {
   var limb = function (x, y, w, hh, c) { var gr = new T.Group(); gr.position.set(x, y, 0); box(gr, w, hh, w + 0.02, c, 0, -hh / 2, 0); av.body.add(gr); return gr; };
   av.legL = limb(-0.13, 0.8, 0.2, 0.8, pants); av.legR = limb(0.13, 0.8, 0.2, 0.8, pants);
   av.armL = limb(-0.37, 1.4, 0.14, 0.58, shirt); av.armR = limb(0.37, 1.4, 0.14, 0.58, shirt);
+  [av.armL, av.armR].forEach(function (arm) { box(arm, 0.15, 0.13, 0.17, skin, 0, -0.62, 0); });
+  [av.legL, av.legR].forEach(function (leg) { box(leg, 0.22, 0.11, 0.34, 0x1c1b22, 0, -0.77, -0.06); });
+  var gaya = String(a.id).split("").reduce(function (n, ch) { return n + ch.charCodeAt(0); }, 0) % 4, rambut = [0x2b1d14, 0x0f0f12, 0x7a4a21, 0x4a2c2a][gaya];
+  if (gaya === 0) mk(0.42, 0.34, 0.12, rambut, 0, 0.02, 0.2, av.head);
+  else if (gaya === 1) mk(0.2, 0.18, 0.2, rambut, 0, 0.34, 0.08, av.head);
+  else if (gaya === 2) mk(0.44, 0.1, 0.44, rambut, 0, 0.27, 0, av.head);
+  else mk(0.14, 0.4, 0.14, rambut, 0, -0.08, 0.26, av.head);
+  var barang = function (parent) { var q = new T.Group(); q.visible = false; parent.add(q); return q; };
+  var P = av.props = { cup: barang(av.armR), sendok: barang(av.armR), bet: barang(av.armR), stik: barang(av.armR), konsol: barang(av.body) };
+  box(P.cup, 0.17, 0.19, 0.17, 0xffffff, 0, -0.74, -0.04); box(P.cup, 0.13, 0.03, 0.13, 0x6b3f1d, 0, -0.64, -0.04);
+  box(P.sendok, 0.04, 0.34, 0.04, 0xced4da, 0, -0.84, 0); box(P.sendok, 0.1, 0.08, 0.05, 0xced4da, 0, -1.02, 0);
+  box(P.bet, 0.3, 0.32, 0.05, 0xe03131, 0, -0.88, 0); box(P.bet, 0.07, 0.14, 0.05, 0xa8713f, 0, -0.69, 0);
+  box(P.stik, 0.05, 1.5, 0.05, 0xd9a566, 0, -1.2, 0);
+  box(P.konsol, 0.4, 0.13, 0.2, 0x212529, 0, 1.07, -0.5); box(P.konsol, 0.07, 0.04, 0.07, 0xe03131, 0.11, 1.15, -0.5); box(P.konsol, 0.07, 0.04, 0.07, 0x40c057, -0.11, 1.15, -0.5);
   var hit = new T.Mesh(new T.BoxGeometry(1.1, 2.2, 1.1), new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); hit.position.y = 1.1; hit.userData.agentId = a.id; g.add(hit); av.hit = hit;
   R.crowd.add(g);
   return av;
@@ -642,7 +1084,7 @@ function setBubble(av, a) {
 function syncWorld() {
   if (!R.ok) return;
   var sig = S.divisions.map(function (d) { return d.slug + ":" + d.color + ":" + S.agents.filter(function (a) { return a.division_slug === d.slug; }).length; }).join("|");
-  if (sig !== R.sig) { R.sig = sig; buildWorld(); fitCamera(); Object.keys(R.avatars).forEach(function (id) { R.avatars[id].key = ""; R.avatars[id].placed = false; }); }
+  if (sig !== R.sig) { stopPlay(); R.sig = sig; buildWorld(); fitCamera(); Object.keys(R.avatars).forEach(function (id) { R.avatars[id].key = ""; R.avatars[id].placed = false; }); }
   if (!R.L) return;
   var seen = {};
   S.agents.forEach(function (a) { seen[a.id] = 1; if (!R.avatars[a.id]) R.avatars[a.id] = makeAvatar(a); });
@@ -657,32 +1099,57 @@ function syncWorld() {
     var room = R.L.rooms[a.division_slug];
     if (st === "kerja" && room) {
       var dk = room.desks[divIdx[a.division_slug]];
-      if (dk) tgt = { zone: room.slug, x: dk.x, z: dk.z + 1.0, rot: 0, sit: true, sy: 0.3 };
+      if (dk) tgt = { zone: room.slug, x: dk.x, z: dk.z + 1.0, rot: 0, sit: true, sy: 0.3, use: "pc:" + room.slug + ":" + divIdx[a.division_slug] };
       else tgt = { zone: room.slug, x: room.cx + (divIdx[a.division_slug] % 4 - 1.5) * 0.9, z: room.cz + 2.8, rot: 0, sit: false };
     } else if (st === "ngobrol" && room) {
       counters.ngobrol = (counters.ngobrol || 0) + 0; var k = divIdx[a.division_slug] || 0;
       tgt = { zone: room.slug, x: room.cx + (k % 4 - 1.5) * 0.95, z: room.cz + 2.6 + (k > 3 ? 0.9 : 0), rot: k % 2 ? Math.PI / 2 : -Math.PI / 2, sit: false };
     } else if (R.L.spots[st]) {
-      var arr = R.L.spots[st], i = counters[st] || 0; counters[st] = i + 1; var sp = arr[i % arr.length];
-      tgt = { zone: "pantry", x: sp.x, z: sp.z, rot: sp.rot, sit: sp.sit, sy: sp.sy || 0.3 };
+      var arr = R.L.spots[st], i = counters[st] || 0; counters[st] = i + 1; var geser = st === "istirahat" || st === "main_game" ? Math.floor(Date.now() / 120000) : 0; var sp = arr[(i + geser) % arr.length];
+      tgt = { zone: "pantry", f: sp.f, x: sp.x, z: sp.z, rot: sp.rot, sit: sp.sit, sy: sp.sy || 0.3, use: sp.use, swim: sp.swim, lie: sp.lie };
     } else if (st === "ngobrol" || st === "kerja") {
       tgt = { zone: "corr", x: 0.4, z: 1, rot: 0, sit: false };
     }
+    if (st !== "kerja" && churchTime()) { // hari Minggu 08.00-10.00: yang tidak sedang kerja ke gereja
+      var kursi = churchSeats(R.L), n = counters.gereja || 0; counters.gereja = n + 1;
+      st = "gereja"; tgt = Object.assign({ zone: "gereja", f: 0 }, kursi[n % kursi.length]);
+    }
     av.status = st; av.agent = a;
     if (st === "jalan") {
-      if (!av.wander) { av.wander = true; av.key = "jalan"; av.path = []; av.sitTo = 0; av.wanderT = 0.5; if (!av.placed) placeAt(av, { zone: "corr", x: 0.2, z: R.L.pz0 * 0.5, rot: 0.6 }); }
+      if (!av.wander) { av.wander = true; av.key = "jalan"; av.tgt = null; av.path = []; av.sitTo = 0; av.wanderT = 0.5; if (!av.placed) placeAt(av, { zone: "corr", f: 2, x: 0.2, z: R.L.pz0 * 0.5, rot: 0.6 }); }
       return;
     }
     av.wander = false;
     if (!tgt) return;
-    var key = tgt.zone + ":" + tgt.x.toFixed(2) + ":" + tgt.z.toFixed(2);
+    if (tgt.f == null) tgt.f = 2;
+    var key = tgt.f + ":" + tgt.zone + ":" + tgt.x.toFixed(2) + ":" + tgt.z.toFixed(2);
     if (!av.placed) { placeAt(av, tgt); av.key = key; return; }
     if (av.key !== key) { av.key = key; av.tgt = tgt; av.sitTo = 0; av.path = planPath(av, tgt); if (!av.path.length) arrive(av); }
   });
 }
-function placeAt(av, t) { av.placed = true; av.pos.set(t.x, 0, t.z); av.zone = t.zone; av.yaw = av.tyaw = t.rot || 0; av.sitTo = t.sit ? 1 : 0; av.sitK = av.sitTo; av.sy = t.sy || 0.3; av.tgt = t; av.group.position.set(t.x, 0, t.z); av.group.rotation.y = av.yaw; }
+function placeAt(av, t) { av.placed = true; av.f = t.f == null ? 2 : t.f; av.pos.set(t.x, 0, t.z); av.zone = t.zone; av.yaw = av.tyaw = t.rot || 0; av.sitTo = t.sit ? 1 : 0; av.sitK = av.sitTo; av.path = []; av.sy = t.sy || 0.3; av.tgt = t; av.group.position.set(t.x, av.f * FH, t.z); av.group.rotation.y = av.yaw; }
 function arrive(av) { var t = av.tgt; if (!t) return; av.tyaw = t.rot || 0; av.sitTo = t.sit ? 1 : 0; av.sy = t.sy || 0.3; }
 function planPath(av, t) {
+  var tf = t.f == null ? 2 : t.f, fin = { x: t.x, z: t.z, zone: t.zone, f: tf };
+  var diLuar = av.zone === "gereja" || av.zone === "luar";
+  if (diLuar || t.zone === "gereja") {
+    var G = R.L, c = churchRect(G), jalan = G.maxZ + 1.5;
+    var depan = { x: 0, z: jalan, zone: "luar", f: 0 }, belok = { x: c.cx, z: jalan, zone: "luar", f: 0 }, pintu = { x: c.cx, z: c.z1 - 0.6, zone: "gereja", f: 0 };
+    if (t.zone === "gereja") {
+      if (av.zone === "gereja") return [fin];
+      if (av.zone === "luar") return [belok, pintu, fin];
+      return planPath(av, liftPos(G, 0)).concat([depan, belok, pintu, fin]);
+    }
+    var keluar = (av.zone === "gereja" ? [pintu] : []).concat([belok, depan, liftPos(G, 0)]);
+    return keluar.concat(planPath({ zone: "pantry", f: 0, pos: liftPos(G, 0) }, t));
+  }
+  if (av.f === tf) return tf < 2 ? [fin] : officePath(av, t);
+  // beda lantai: jalan ke lift, pindah lantai, lalu jalan ke tujuan
+  var L = R.L, a = av.f === 2 ? officePath(av, liftPos(L, 2)) : [liftPos(L, av.f)];
+  a.push(liftPos(L, tf));
+  return a.concat(tf === 2 ? officePath({ zone: "pantry", pos: liftPos(L, 2) }, t) : [fin]);
+}
+function officePath(av, t) {
   var L = R.L, out = [], z = av.zone, tz = t.zone;
   var fin = { x: t.x, z: t.z, zone: tz };
   if (z === tz && tz !== "corr") return [fin];
@@ -701,18 +1168,19 @@ function wanderPick(av) {
   if (r < 0.5) t = { zone: "corr", x: (Math.random() - 0.5) * 0.5, z: Math.random() * L.pz0, rot: 0 };
   else if (r < 0.8) t = { zone: "pantry", x: -8 + Math.random() * 16, z: L.pz0 + 2.2 + Math.random() * 3.5, rot: Math.random() * 6 };
   else { var ks = L.order, rm = L.rooms[ks[Math.floor(Math.random() * ks.length)]]; t = { zone: rm.slug, x: rm.cx + (Math.random() - 0.5) * 6, z: rm.cz + 2.4 + Math.random() * 0.6, rot: Math.random() * 6 }; }
+  t.f = t.zone === "pantry" ? Math.floor(Math.random() * 3) : 2;
   av.tgt = t; av.path = planPath(av, t);
 }
 function angLerp(a, b, k) { var d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; }
 
 function updateAvatars(dt, t) {
-  var ids = Object.keys(R.avatars);
+  var ids = Object.keys(R.avatars), used = {};
   for (var n = 0; n < ids.length; n++) {
     var av = R.avatars[ids[n]], walking = false;
     if (av.wander && !av.path.length) { av.wanderT -= dt; if (av.wanderT <= 0) { wanderPick(av); av.wanderT = 2 + Math.random() * 5; } }
     if (av.path.length) {
       var wp = av.path[0], dx = wp.x - av.pos.x, dz = wp.z - av.pos.z, d = Math.hypot(dx, dz), step = 2.6 * dt;
-      if (d <= step) { av.pos.x = wp.x; av.pos.z = wp.z; av.zone = wp.zone; av.path.shift(); if (!av.path.length) arrive(av); }
+      if (d <= step) { av.pos.x = wp.x; av.pos.z = wp.z; av.zone = wp.zone; if (wp.f != null) av.f = wp.f; av.path.shift(); if (!av.path.length) arrive(av); }
       else { av.pos.x += dx / d * step; av.pos.z += dz / d * step; av.tyaw = Math.atan2(-dx, -dz); walking = true; }
       av.sitTo = 0;
     }
@@ -723,6 +1191,7 @@ function updateAvatars(dt, t) {
     else {
       switch (av.status) {
         case "kerja": if (sit) { aL = 1.15 + Math.sin(t * 13 + av.ph) * 0.1; aR = 1.15 + Math.sin(t * 13 + av.ph + 1.7) * 0.1; hx = 0.12 + Math.sin(t * 0.9 + av.ph) * 0.05; } else hy = Math.sin(t * 0.7 + av.ph) * 0.3; break;
+        case "gereja": aL = aR = 0.9; hx = 0.18 + Math.sin(t * 0.8 + av.ph) * 0.05; break;
         case "ngobrol": aR = -0.3 + Math.sin(t * 3 + av.ph) * 0.55; hy = Math.sin(t * 1.3 + av.ph) * 0.5; break;
         case "ngopi": aR = 2.05 + Math.sin(t * 1.5 + av.ph) * 0.05; hy = Math.sin(t * 0.6 + av.ph) * 0.2; break;
         case "makan": aL = 1.0 + Math.sin(t * 3 + av.ph) * 0.15; aR = 1.0 + Math.sin(t * 3 + av.ph + 2) * 0.15; hx = 0.1; break;
@@ -733,10 +1202,32 @@ function updateAvatars(dt, t) {
     }
     av.legL.rotation.x = lL * (1 - k) + (Math.PI / 2) * k; av.legR.rotation.x = lR * (1 - k) + (Math.PI / 2) * k;
     av.armL.rotation.x = aL; av.armR.rotation.x = aR; av.head.rotation.y = hy; av.head.rotation.x = hx;
-    av.group.position.set(av.pos.x, -av.sy * k + bob, av.pos.z); av.group.rotation.y = av.yaw;
-    if (av.bubble) av.bubble.visible = !walking;
+    av.group.position.set(av.pos.x, av.f * FH - av.sy * k + bob, av.pos.z); av.group.visible = av.f === R.view || av.zone === "gereja" || av.zone === "luar"; av.group.rotation.y = av.yaw;
+    var diam = !walking && !av.path.length && av.tgt, renang = diam && av.tgt.swim;
+    if (diam && av.tgt.use && !av.wander) used[av.tgt.use] = true;
+    if (renang) { // bolak-balik di kolam
+      var fase = t * 0.55 + av.ph, arah = Math.cos(fase) >= 0 ? -Math.PI / 2 : Math.PI / 2;
+      av.pos.x = av.tgt.x + Math.sin(fase) * 3.6; av.yaw = av.tyaw = arah;
+      av.group.position.set(av.pos.x, av.f * FH + Math.sin(t * 3 + av.ph) * 0.03, av.pos.z); av.group.rotation.y = arah;
+      av.body.rotation.x = -1.45; av.body.position.set(0, 0.34, 0.95);
+      av.armL.rotation.x = t * 5 % (Math.PI * 2); av.armR.rotation.x = (t * 5 + Math.PI) % (Math.PI * 2);
+      av.legL.rotation.x = Math.sin(t * 9) * 0.35; av.legR.rotation.x = -Math.sin(t * 9) * 0.35; av.head.rotation.x = -0.6;
+    } else { av.body.rotation.x = 0; av.body.position.set(0, walking ? 0 : Math.sin(t * 2.2 + av.ph) * 0.012, 0); }
+    var tidur = diam && av.tgt.lie;
+    av.body.rotation.z = tidur ? Math.PI / 2 : 0;
+    if (tidur) { av.body.position.set(0.95, 0.82 + Math.sin(t * 1.4 + av.ph) * 0.015, 0); av.armL.rotation.x = av.armR.rotation.x = av.legL.rotation.x = av.legR.rotation.x = 0; av.head.rotation.set(0, 0, 0); }
+    var pakai = diam && !av.wander ? av.tgt.use : "", p = av.props;
+    p.cup.visible = diam && av.status === "ngopi"; p.sendok.visible = diam && av.status === "makan";
+    p.bet.visible = pakai === "pingpong"; p.stik.visible = pakai === "biliar"; p.konsol.visible = pakai === "tv:game";
+    if (p.cup.visible) { var teguk = Math.max(0, Math.sin(t * 1.3 + av.ph)); av.armR.rotation.x = 0.9 + teguk * 1.25; av.head.rotation.x = -teguk * 0.2; }
+    if (p.sendok.visible) { av.armR.rotation.x = 0.8 + Math.max(0, Math.sin(t * 3.2 + av.ph)) * 1.2; av.armL.rotation.x = 0.8; }
+    if (p.bet.visible) { av.armR.rotation.x = 1.1 + Math.sin(t * 5 + av.ph) * 0.8; av.body.position.x = Math.sin(t * 2.5 + av.ph) * 0.18; }
+    if (p.stik.visible) { av.armR.rotation.x = 1.25 + Math.sin(t * 2 + av.ph) * 0.2; av.armL.rotation.x = 1.3; av.body.rotation.x = -0.22; }
+    if (av.bubble) av.bubble.visible = !walking && !renang && av.status !== "gereja";
   }
-  if (S.selected && R.avatars[S.selected]) { var sa = R.avatars[S.selected]; R.ring.position.set(sa.pos.x, 0.1, sa.pos.z); }
+  updateDevices(t, used);
+  updateLife(t);
+  if (S.selected && R.avatars[S.selected]) { var sa = R.avatars[S.selected]; R.ring.position.set(sa.pos.x, sa.f * FH + 0.1, sa.pos.z); R.ring.visible = sa.f === R.view || sa.zone === "gereja" || sa.zone === "luar"; }
 }
 function setRing(id) { if (R.ring) R.ring.visible = !!id; }
 
@@ -752,17 +1243,17 @@ function resize() {
 function fitCamera(reset) {
   if (!R.ok || !R.L) return;
   var st = $("#stage"), w = st.clientWidth, hh = st.clientHeight; if (!w || !hh) return;
-  var asp = w / hh, L = R.L;
+  var asp = w / hh, L = R.L.out;
   R.cam.zoom = 1; R.cam.position.copy(R.target).add(ISO_DIR); R.cam.lookAt(R.target); R.cam.updateMatrixWorld(); R.cam.updateProjectionMatrix();
   var inv = R.cam.matrixWorldInverse, mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
-  [L.minX, L.maxX].forEach(function (x) { [L.minZ, L.maxZ].forEach(function (z) { [-0.6, 3.4].forEach(function (y) { var v = new T.Vector3(x, y, z).applyMatrix4(inv); mnx = Math.min(mnx, v.x); mxx = Math.max(mxx, v.x); mny = Math.min(mny, v.y); mxy = Math.max(mxy, v.y); }); }); });
+  [L.minX, L.maxX].forEach(function (x) { [L.minZ, L.maxZ].forEach(function (z) { [-0.6, 2 * FH + 3.4].forEach(function (y) { var v = new T.Vector3(x, y, z).applyMatrix4(inv); mnx = Math.min(mnx, v.x); mxx = Math.max(mxx, v.x); mny = Math.min(mny, v.y); mxy = Math.max(mxy, v.y); }); }); });
   var fw = mxx - mnx, fh = mxy - mny, bottomPad = 90 / hh * FRUS * 1.0;
   R.fit = Math.min((FRUS * asp) / (fw * 1.05), (FRUS - bottomPad) / (fh * 1.02));
-  R.minZ = R.fit * 0.85; R.maxZ = R.fit * 4.5;
-  if (reset || !R.fitted) { R.zoom = R.fit * (asp < 0.8 ? 1.75 : 1); R.fitted = true; R.target.set((L.minX + L.maxX) / 2, 0, (L.minZ + L.maxZ) / 2); R.cx = (mnx + mxx) / 2; }
+  R.minZ = R.fit * 0.85; R.maxZ = R.fit * 8;
+  if (reset || !R.fitted) { R.zoom = R.fit * (asp < 0.8 ? 2.4 : 1.2); R.fitted = true; R.target.set(4, 0, (R.L.minZ + R.L.maxZ) / 2); R.cx = (mnx + mxx) / 2; }
   R.zoom = clamp(R.zoom, R.minZ, R.maxZ); clampTarget(); placeCam();
 }
-function clampTarget() { if (!R.L) return; R.target.x = clamp(R.target.x, R.L.minX, R.L.maxX); R.target.z = clamp(R.target.z, R.L.minZ, R.L.maxZ); }
+function clampTarget() { if (!R.L) return; var o = R.L.out; R.target.x = clamp(R.target.x, o.minX, o.maxX); R.target.z = clamp(R.target.z, o.minZ, o.maxZ); }
 function panBy(dxPx, dyPx) {
   var st = $("#stage"), hh = st.clientHeight, unit = (FRUS / R.zoom) / hh; // unit kamera per px
   var m = R.cam.matrixWorld.elements, right = new T.Vector3(m[0], 0, m[2]).normalize(), up = new T.Vector3(m[4], 0, m[6]); var hl = up.length() || 1; up.normalize();
@@ -787,7 +1278,7 @@ function bindInput() {
 function tap(cx, cy) {
   var r = $("#cv").getBoundingClientRect(), ndc = new T.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
   var rc = new T.Raycaster(); rc.setFromCamera(ndc, R.cam);
-  var hits = rc.intersectObjects(R.hits, false);
+  var hits = rc.intersectObjects(R.hits.filter(function (m) { return m.parent.visible; }), false);
   if (hits.length) { S.selected = hits[0].object.userData.agentId; R.ring.visible = true; renderAgentCard(); }
   else closeAgentCard();
 }
@@ -797,7 +1288,9 @@ function loop(ts) {
   if (!R.ok || document.hidden || S.tab !== "kantor" || !R.L) { R.last = 0; return; }
   var dt = R.last ? Math.min(0.05, (ts - R.last) / 1000) : 0.016; R.last = ts;
   updateAvatars(dt, ts / 1000);
-  R.renderer.render(R.scene, R.cam);
+  updateOutdoor(ts / 1000);
+  if (R.play) updatePlay(dt, ts / 1000);
+  R.renderer.render(R.scene, R.play ? R.fp : R.cam);
 }
 
 window.__office = { S: S, R: R }; // untuk uji/diagnostik
