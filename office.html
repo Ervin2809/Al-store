@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0f0e1f">
+<title>Kantor AL-STORE</title>
+<link rel="stylesheet" href="office.css?v=1">
+</head>
+<body>
+
+<div id="boot"><div class="spin"></div><p>Memuat kantor…</p></div>
+
+<div id="gate" hidden>
+  <div class="gate-box">
+    <div class="gate-ico" aria-hidden="true">🔒</div>
+    <h1 id="gate-title">Khusus admin</h1>
+    <p id="gate-text">Halaman kantor hanya bisa dibuka oleh admin AL-STORE.</p>
+    <a class="btn" href="/">Ke halaman utama untuk login</a>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header id="bar">
+    <div class="bar-title"><span class="logo">AL</span><b>Kantor AL-STORE</b></div>
+    <div class="bar-right"><span id="count">0 karyawan</span><span id="conn" class="conn off" title="Koneksi realtime"></span></div>
+  </header>
+
+  <main id="stage">
+    <canvas id="cv"></canvas>
+    <div id="empty-office" hidden>Belum ada karyawan di database.</div>
+    <div id="agentcard" hidden></div>
+    <div id="statusbar"></div>
+  </main>
+
+  <!-- TUGAS -->
+  <section class="panel" id="p-tugas" hidden>
+    <div class="panel-in">
+      <div class="card">
+        <div class="card-h"><span class="ico">✈</span><b>Kasih tugas dari HP</b></div>
+        <div id="for-chip" class="for-chip" hidden></div>
+        <label class="lbl" for="t-title">Tugasnya apa, Bos?</label>
+        <textarea id="t-title" rows="3" maxlength="2000" placeholder="Contoh: Cek semua transaksi gagal hari ini dan kabari pembelinya."></textarea>
+        <div class="row2">
+          <div><label class="lbl" for="t-div">Ruangan</label><select id="t-div"></select></div>
+          <div><label class="lbl" for="t-prio">Prioritas</label>
+            <select id="t-prio"><option value="rendah">Rendah</option><option value="normal" selected>Normal</option><option value="tinggi">Tinggi</option><option value="urgent">Urgent</option></select></div>
+        </div>
+        <label class="lbl" for="t-dead">Deadline (opsional)</label>
+        <input id="t-dead" type="text" maxlength="80" placeholder="Contoh: Jumat sore">
+        <button id="t-send" class="btn primary wide" type="button">Kirim tugas</button>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><span class="ico">☑</span><b>Daftar tugas</b>
+          <div class="seg" id="t-seg"><button data-f="aktif" class="on" type="button">Aktif</button><button data-f="selesai" type="button">Selesai</button><button data-f="semua" type="button">Semua</button></div>
+        </div>
+        <div id="t-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INBOX -->
+  <section class="panel" id="p-inbox" hidden>
+    <div class="inbox">
+      <div class="chips" id="ib-chans"></div>
+      <div class="ib-head" id="ib-head"></div>
+      <div class="thread" id="ib-thread"></div>
+      <form class="compose" id="ib-form" autocomplete="off">
+        <input id="ib-input" type="text" maxlength="2000" placeholder="Tulis pesan…">
+        <button class="btn primary" type="submit">Kirim</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- LAPORAN -->
+  <section class="panel" id="p-laporan" hidden>
+    <div class="panel-in">
+      <div class="rep-top">
+        <b class="h2">Laporan</b>
+        <button id="r-ask" class="btn primary small" type="button">Minta laporan terbaru</button>
+      </div>
+      <div class="chips" id="r-chips"></div>
+      <div id="r-list"></div>
+    </div>
+  </section>
+
+  <!-- PERSETUJUAN -->
+  <section class="panel" id="p-setuju" hidden>
+    <div class="panel-in">
+      <b class="h2">Persetujuan</b>
+      <p class="mut">Perubahan berisiko dari agen menunggu di sini. Menyetujui hanya menandai disetujui; eksekusinya dijalankan runtime kantor.</p>
+      <div id="a-list"></div>
+    </div>
+  </section>
+
+  <nav id="tabs">
+    <button data-tab="kantor" class="on" type="button"><svg viewBox="0 0 24 24"><path d="M3 21V9l9-5 9 5v12M9 21v-6h6v6"/></svg><span>Kantor</span></button>
+    <button data-tab="tugas" type="button"><svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg><span>Tugas</span><i class="badge" id="b-tugas" hidden></i></button>
+    <button data-tab="inbox" type="button"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Inbox</span><i class="badge" id="b-inbox" hidden></i></button>
+    <button data-tab="laporan" type="button"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></svg><span>Laporan</span></button>
+    <button data-tab="setuju" type="button"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4"/></svg><span>Setuju</span><i class="badge" id="b-setuju" hidden></i></button>
+  </nav>
+  <div id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.150.1/build/three.min.js" integrity="sha384-eWPGgBROV7OvRpuavxpzaTSoHT/gkcVjZ94JzXW7WDFZB9qEb4Q9k+8bfx/c1rTM" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
+<script src="office.js?v=1"></script>
+</body>
+</html>
